@@ -716,7 +716,9 @@ MCP server reach the service through it. The console bundle reads the TypeScript
 ## The harness plugin
 
 The plugin is `bmo-artifact`: the MCP server `bmo-artifact mcp` starts and the skill
-`skills/bmo-artifact/SKILL.md`, which tells a harness when and how to use it. The server reaches the
+`skills/bmo-artifact/SKILL.md`, which says how each tool is used: filing a document for a person and handing
+over its link, the pictures its body draws, rewriting a topic already filed, the plain-writing habits a document
+avoids, and every tool's arguments and refusals. When to reach for the service is not the skill's. The server reaches the
 service at `--address`, or at the settings' `server.listen` where none is given, with the settings' token.
 Each tool is one call of the client, answered as structured content; a refusal is a tool result marked
 `isError` whose text is the route's status, `code` and `error`. A tool's input schema states what a caller may
