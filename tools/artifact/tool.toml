@@ -18,18 +18,20 @@ mode = "call"
 namespace = "artifact"
 name = "artifact_attach"
 title = "Attach a file"
-description = "Attach a file to a document, a sound to be heard at its head among them."
+description = "Attach a file to a document."
 input = "artifact_attach.json"
 output = "artifact_attach.output.json"
+manual = "artifact_attach.md"
 capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
 name = "artifact_content"
 title = "A document's file"
-description = "The document's body as filed."
+description = "Read a document's file as filed, in base64."
 input = "artifact_content.json"
 output = "artifact_content.output.json"
+manual = "artifact_content.md"
 hints = { read_only = true }
 capabilities = ["documents.file"]
 
@@ -37,9 +39,10 @@ capabilities = ["documents.file"]
 namespace = "artifact"
 name = "artifact_document"
 title = "One document"
-description = "One document and its head."
+description = "Read one document's record: title, kind, labels, owner and counts."
 input = "artifact_document.json"
 output = "artifact_document.output.json"
+manual = "artifact_document.md"
 hints = { read_only = true }
 capabilities = ["documents.file"]
 
@@ -47,9 +50,10 @@ capabilities = ["documents.file"]
 namespace = "artifact"
 name = "artifact_documents"
 title = "List documents"
-description = "Documents by kind, scope, label and time; q searches their words."
+description = "List documents by kind, scope, label or words, a page at a time."
 input = "artifact_documents.json"
 output = "artifact_documents.output.json"
+manual = "artifact_documents.md"
 hints = { read_only = true }
 capabilities = ["documents.file"]
 
@@ -57,18 +61,20 @@ capabilities = ["documents.file"]
 namespace = "artifact"
 name = "artifact_file"
 title = "File a document"
-description = "File a document: a record, a learning book, an import or a page."
+description = "File a document: a markdown record or learning book, or an HTML page."
 input = "artifact_file.json"
 output = "artifact_file.output.json"
+manual = "artifact_file.md"
 capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
 name = "artifact_import"
 title = "Import a page"
-description = "Import a page: fetched through the explorer client and filed as a document."
+description = "Import a web page as a document, read in the background."
 input = "artifact_import.json"
 output = "artifact_import.output.json"
+manual = "artifact_import.md"
 hints = { open_world = true }
 capabilities = ["documents.file"]
 
@@ -76,27 +82,30 @@ capabilities = ["documents.file"]
 namespace = "artifact"
 name = "artifact_publish"
 title = "Publish a document"
-description = "Publish a document as an artifact: file it and answer with a permanent share link to hand to a reader. Takes its title, a short description, and its words as markdown `body` or as the `path` of a file on this machine. The link has no end and opens with no console login; it keeps opening across restarts and redeployments, and it names the document rather than a body, so a rewrite keeps the same link serving the newest body. Run by a tool host at home, it reads no file of the caller's machine: `path` is refused, and the words go as `body`."
+description = "File a document and answer with its permanent share link. The tool host reads no file of the caller's machine: `path` is refused; pass the words as `body`."
 input = "artifact_publish.json"
 output = "artifact_publish.output.json"
+manual = "artifact_publish.md"
 capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
 name = "artifact_rewrite"
 title = "Rewrite a document"
-description = "Rewrite a document under its number; its share links stay."
+description = "Rewrite a document under its number; its attachments and share links stay."
 input = "artifact_rewrite.json"
 output = "artifact_rewrite.output.json"
+manual = "artifact_rewrite.md"
 capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
 name = "artifact_search"
 title = "Search documents"
-description = "Search documents by words, newest first."
+description = "Search documents by a phrase, newest first."
 input = "artifact_search.json"
 output = "artifact_search.output.json"
+manual = "artifact_search.md"
 hints = { read_only = true }
 capabilities = ["documents.file"]
 
@@ -104,18 +113,20 @@ capabilities = ["documents.file"]
 namespace = "artifact"
 name = "artifact_share"
 title = "Share a document"
-description = "Make a share link that ends at a time, or never; the standing link is answered when one is open."
+description = "Make a share link to a document, with an end time or none."
 input = "artifact_share.json"
 output = "artifact_share.output.json"
+manual = "artifact_share.md"
 capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
 name = "artifact_shares"
 title = "List share links"
-description = "Share links, by document."
+description = "List live share links, of one document or of all."
 input = "artifact_shares.json"
 output = "artifact_shares.output.json"
+manual = "artifact_shares.md"
 hints = { read_only = true }
 capabilities = ["documents.file"]
 
@@ -126,5 +137,6 @@ title = "End a share link"
 description = "End a share link."
 input = "artifact_unshare.json"
 output = "artifact_unshare.output.json"
+manual = "artifact_unshare.md"
 hints = { destructive = true }
 capabilities = ["documents.file"]

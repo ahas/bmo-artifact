@@ -716,16 +716,16 @@ MCP server reach the service through it. The console bundle reads the TypeScript
 ## The harness plugin
 
 The plugin is `bmo-artifact`: the MCP server `bmo-artifact mcp` starts and the skill
-`skills/bmo-artifact/SKILL.md`, which says how each tool is used: filing a document for a person and handing
-over its link, the pictures its body draws, rewriting a topic already filed, the plain-writing habits a document
-avoids, and every tool's arguments and refusals. When to reach for the service is not the skill's. The server reaches the
-service at `--address`, or at the settings' `server.listen` where none is given, with the settings' token.
-Each tool is one call of the client, answered as structured content; a refusal is a tool result marked
-`isError` whose text is the route's status, `code` and `error`. A tool's input schema states what a caller may
-send, an argument the tool reads with a default left optional, and its output schema what the service answers.
-A harness publishes what it wrote with `artifact_publish`, which hands it back the document's number and the
-link to hand to a reader; finds earlier documents with `artifact_search`; and opens a link on a document already
-filed with `artifact_share`.
+`skills/bmo-artifact/SKILL.md`, which says how the tools are used: filing a document for a person and handing over
+its link, the pictures its body draws, labels, rewriting a topic already filed, the plain-writing habits a
+document avoids, each tool's required arguments, and the refusals with what to do next. When to reach for the
+service is not the skill's. The server reaches the service at `--address`, or at the settings' `server.listen`
+where none is given, with the settings' token. Each tool is one call of the client, answered as structured
+content; a refusal is a tool result marked `isError` whose text is the route's status, `code` and `error`. A
+tool's input schema states what a caller may send, an argument the tool reads with a default left optional, and
+its output schema what the service answers. A harness publishes what it wrote with `artifact_publish`, which hands
+it back the document's number and the link to hand to a reader; finds earlier documents with `artifact_search`;
+and opens a link on a document already filed with `artifact_share`.
 
 **The server acts for the account `BMO_OWNER_ACCOUNT` holds in the environment it is started in,** naming it in
 `Owner-Key` on every call as the archive verb does (「The archive verb」): a supervisor of an account files its
@@ -770,9 +770,11 @@ is handed. Its folder is `tools/artifact/`; its executable is `artifact-tool`.
 - **Its entries stand in the namespace `artifact`,** one for each harness tool and named as it is, from
   `artifact_attach` to `artifact_unshare` (「The harness plugin」), so a program calls the same name through the
   tool host as through the MCP server. Each takes the tool's input and answers its output, the schema files beside
-  the manifest being what the tool generates, and states the tool's description. Those that call a `GET` route —
-  `artifact_documents`, `artifact_search`, `artifact_document`, `artifact_content` and `artifact_shares` — are
-  marked read-only; `artifact_unshare` is marked destructive and `artifact_import` as reaching outside the machine.
+  the manifest being what the tool generates, states the tool's description, and names its manual, the file
+  `<entry>.md` beside the manifest: how it is called, its arguments, its answer and each refusal with what to do
+  next. Those that call a `GET` route — `artifact_documents`, `artifact_search`, `artifact_document`,
+  `artifact_content` and `artifact_shares` — are marked read-only; `artifact_unshare` is marked destructive and
+  `artifact_import` as reaching outside the machine.
 - **Each entry asks the capability `documents.file`,** so a session is shown them only where its issuer grants it.
 - **Each call acts for the record's `ownerAccount`,** named in `Owner-Key` as the MCP server names
   `BMO_OWNER_ACCOUNT`, so the documents it files are that account's and it finds and reads only what that account
@@ -780,8 +782,8 @@ is handed. Its folder is `tools/artifact/`; its executable is `artifact-tool`.
   session acts for no account: the hosted tools never reach every document.
 - **No file of the caller's machine is read.** The tool runs at home, so an argument naming a file on the machine
   the caller stands on — `artifact_publish`'s `path` — is refused with a failed tool result saying so and naming
-  the argument the words go as instead, `body`; the entry's description says the same. A file attached goes as its
-  bytes in base64, as `artifact_attach` takes it.
+  the argument the words go as instead, `body`; the entry's description and its manual say the same. A file
+  attached goes as its bytes in base64, as `artifact_attach` takes it.
 - **The service's address and token are the deployment's own settings, read at home by each call,** never handed
   in the record, a variable or a log: the defaults from the `settings.toml` the deployment places beside the
   executable, the deployment's local settings at `env/artifact.toml` under the data root laid over them, and the
@@ -791,7 +793,7 @@ is handed. Its folder is `tools/artifact/`; its executable is `artifact-tool`.
 - **A failed call is a failed tool result** whose text is the route's status, `code` and `error`, or the sentence
   saying why nothing answered, as the MCP server's refusals are.
 - **The deployment places and registers it** before it flips the release: the executable, the release's
-  `settings.toml`, the manifest and the schema files laid into one folder and put with
+  `settings.toml`, the manifest, the schema files and the manuals laid into one folder and put with
   `bmo pocket put --placed --service bmo-artifact --allow documents.file` (bmo-pocket's `docs/registry.md`,
   「Put」), served from the tool host's next call.
 

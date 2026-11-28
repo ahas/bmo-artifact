@@ -109,7 +109,7 @@ pub struct SearchInput {
 fn documents() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_documents",
-    "Documents by kind, scope, label and time; q searches their words.",
+    "List documents by kind, scope, label or words, a page at a time.",
     "GET /documents",
     |client, query: DocumentsQuery| async move {
       Ok::<DocumentPage, ToolFailure>(client.documents(&query).await?)
@@ -122,7 +122,7 @@ crate::tool!(documents);
 fn file() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_file",
-    "File a document: a record, a learning book, an import or a page.",
+    "File a document: a markdown record or learning book, or an HTML page.",
     "POST /documents",
     |client, input: FileInput| async move { Ok::<Document, ToolFailure>(client.file(&input.body).await?) },
   )
@@ -187,11 +187,7 @@ fn publish_input(input: PublishInput) -> Result<DocumentInput, ToolFailure> {
 fn publish() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_publish",
-    "Publish a document as an artifact: file it and answer with a permanent share link to hand to a reader. \
-     Takes its title, a short description, and its words as markdown `body` or as the `path` of a file on this \
-     machine. The link has no end and opens with no console login; it keeps opening across restarts and \
-     redeployments, and it names the document rather than a body, so a rewrite keeps the same link serving the \
-     newest body.",
+    "File a document and answer with its permanent share link.",
     "POST /publications",
     |client, input: PublishInput| async move {
       Ok::<Publication, ToolFailure>(client.publish(&publish_input(input)?).await?)
@@ -208,7 +204,7 @@ crate::tool!(publish);
 fn document() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_document",
-    "One document and its head.",
+    "Read one document's record: title, kind, labels, owner and counts.",
     "GET /documents/{documentId}",
     |client, key: DocumentKey| async move {
       Ok::<Document, ToolFailure>(client.document(key.document_id).await?)
@@ -221,7 +217,7 @@ crate::tool!(document);
 fn rewrite() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_rewrite",
-    "Rewrite a document under its number; its share links stay.",
+    "Rewrite a document under its number; its attachments and share links stay.",
     "PATCH /documents/{documentId}",
     |client, input: RewriteInput| async move {
       Ok::<Document, ToolFailure>(client.rewrite(input.document_id, &input.change).await?)
@@ -234,7 +230,7 @@ crate::tool!(rewrite);
 fn content() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_content",
-    "The document's body as filed.",
+    "Read a document's file as filed, in base64.",
     "GET /documents/{documentId}/content",
     |client, key: DocumentKey| async move {
       let asked = ContentQuery {
@@ -297,7 +293,7 @@ async fn drawn_by_its_body(client: &ArtifactClient, input: &AttachInput) -> Resu
 fn attach() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_attach",
-    "Attach a file to a document, a sound to be heard at its head among them.",
+    "Attach a file to a document.",
     "POST /documents/{documentId}/attachments",
     |client, input: AttachInput| async move {
       drawn_by_its_body(&client, &input).await?;
@@ -312,7 +308,7 @@ crate::tool!(attach);
 fn shares() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_shares",
-    "Share links, by document.",
+    "List live share links, of one document or of all.",
     "GET /shares",
     |client, query: SharesQuery| async move { Ok::<SharePage, ToolFailure>(client.shares(&query).await?) },
   )
@@ -323,7 +319,7 @@ crate::tool!(shares);
 fn share() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_share",
-    "Make a share link that ends at a time, or never; the standing link is answered when one is open.",
+    "Make a share link to a document, with an end time or none.",
     "POST /shares",
     |client, input: ShareInput| async move { Ok::<Share, ToolFailure>(client.share(&input).await?) },
   )
@@ -349,7 +345,7 @@ crate::tool!(unshare);
 fn import() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_import",
-    "Import a page: fetched through the explorer client and filed as a document.",
+    "Import a web page as a document, read in the background.",
     "POST /imports",
     |client, input: ImportInput| async move { Ok::<Import, ToolFailure>(client.import(&input).await?) },
   )
@@ -360,7 +356,7 @@ crate::tool!(import);
 fn search() -> ArtifactTool {
   ArtifactTool::new(
     "artifact_search",
-    "Search documents by words, newest first.",
+    "Search documents by a phrase, newest first.",
     "GET /documents",
     |client, input: SearchInput| async move {
       let query = DocumentsQuery {

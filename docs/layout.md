@@ -60,6 +60,7 @@ tools/
   artifact/                the tool a tool host places (docs/api.md, "The tool a tool host places")
     tool.toml              its manifest: one entry for each harness tool
     *.json                 each entry's input schema, and *.output.json its output schema, as the tools generate them
+    artifact_*.md          each entry's manual: how it is called, its arguments, its answer and its refusals
     main.rs                its executable, `artifact-tool`: one call on standard input answered on standard output
 lang/
   documents.en.yaml        the document wording file's English default
@@ -279,8 +280,8 @@ belong to the testbed.
     the two reads this service makes from the users and units the test places, and the settings name it.
 - **The MCP server** is started as a harness starts it and held to its twelve tools; one test reaches a
   listening service through it, and one publishes a document from a file.
-- **The tool a tool host places** has its manifest held to the harness tools, entry by entry, and each schema
-  file to the schema the tool generates; its executable is handed calls as the tool host hands them, in a clean
+- **The tool a tool host places** has its manifest held to the harness tools, entry by entry, each schema
+  file to the schema the tool generates and each entry to a manual of its own name; its executable is handed calls as the tool host hands them, in a clean
   environment, and is held to acting for the record's account, to refusing a record naming none and a file of
   the caller's machine, and to reading the service's settings from a data root of the test's own.
 - **The console face** is stood up over a bundle folder of the test's own holding a module, a stylesheet,

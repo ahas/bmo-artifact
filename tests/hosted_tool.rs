@@ -80,6 +80,8 @@ fn the_manifest_holds_one_entry_for_each_harness_tool_with_the_schemas_it_genera
     assert_eq!(read_only.unwrap_or(false), tool.read_only, "{name}");
     assert_eq!(entry["input"].as_str(), Some(format!("{name}.json").as_str()), "{name}");
     assert_eq!(entry["output"].as_str(), Some(format!("{name}.output.json").as_str()), "{name}");
+    assert_eq!(entry["manual"].as_str(), Some(format!("{name}.md").as_str()), "{name}");
+    assert!(folder().join(format!("{name}.md")).is_file(), "{name}'s manual is beside the manifest");
     assert_eq!(
       schema_file(&format!("{name}.json")),
       Value::Object(tool.input.clone()),

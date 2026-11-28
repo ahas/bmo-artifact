@@ -4694,7 +4694,7 @@
   "x-stage": 3,
   "x-tools": [
     {
-      "description": "Attach a file to a document, a sound to be heard at its head among them.",
+      "description": "Attach a file to a document.",
       "input": {
         "description": "A file attached to a document.",
         "properties": {
@@ -4734,7 +4734,7 @@
       "route": "POST /documents/{documentId}/attachments"
     },
     {
-      "description": "The document's body as filed.",
+      "description": "Read a document's file as filed, in base64.",
       "input": {
         "additionalProperties": false,
         "description": "One document, by its number.",
@@ -4756,7 +4756,7 @@
       "route": "GET /documents/{documentId}/content"
     },
     {
-      "description": "One document and its head.",
+      "description": "Read one document's record: title, kind, labels, owner and counts.",
       "input": {
         "additionalProperties": false,
         "description": "One document, by its number.",
@@ -4778,7 +4778,7 @@
       "route": "GET /documents/{documentId}"
     },
     {
-      "description": "Documents by kind, scope, label and time; q searches their words.",
+      "description": "List documents by kind, scope, label or words, a page at a time.",
       "input": {
         "description": "What `GET /documents` is filtered and paged by.",
         "properties": {
@@ -4851,7 +4851,7 @@
       "route": "GET /documents"
     },
     {
-      "description": "File a document: a record, a learning book, an import or a page.",
+      "description": "File a document: a markdown record or learning book, or an HTML page.",
       "input": {
         "additionalProperties": false,
         "description": "A document to file.",
@@ -4872,7 +4872,7 @@
       "route": "POST /documents"
     },
     {
-      "description": "Import a page: fetched through the explorer client and filed as a document.",
+      "description": "Import a web page as a document, read in the background.",
       "input": {
         "description": "A page to import.",
         "properties": {
@@ -4909,7 +4909,7 @@
       "route": "POST /imports"
     },
     {
-      "description": "Publish a document as an artifact: file it and answer with a permanent share link to hand to a reader. Takes its title, a short description, and its words as markdown `body` or as the `path` of a file on this machine. The link has no end and opens with no console login; it keeps opening across restarts and redeployments, and it names the document rather than a body, so a rewrite keeps the same link serving the newest body.",
+      "description": "File a document and answer with its permanent share link.",
       "input": {
         "additionalProperties": false,
         "description": "A document to publish: what it is called, what it reads as, and its words, given or read off this machine.",
@@ -4981,7 +4981,7 @@
       "route": "POST /publications"
     },
     {
-      "description": "Rewrite a document under its number; its share links stay.",
+      "description": "Rewrite a document under its number; its attachments and share links stay.",
       "input": {
         "description": "A document rewritten under its number.",
         "properties": {
@@ -5027,7 +5027,7 @@
       "route": "PATCH /documents/{documentId}"
     },
     {
-      "description": "Search documents by words, newest first.",
+      "description": "Search documents by a phrase, newest first.",
       "input": {
         "additionalProperties": false,
         "description": "Documents searched by their words.",
@@ -5065,7 +5065,7 @@
       "route": "GET /documents"
     },
     {
-      "description": "Make a share link that ends at a time, or never; the standing link is answered when one is open.",
+      "description": "Make a share link to a document, with an end time or none.",
       "input": {
         "description": "A link to make.",
         "properties": {
@@ -5094,7 +5094,7 @@
       "route": "POST /shares"
     },
     {
-      "description": "Share links, by document.",
+      "description": "List live share links, of one document or of all.",
       "input": {
         "description": "What `GET /shares` is filtered and paged by.",
         "properties": {

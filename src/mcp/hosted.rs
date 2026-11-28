@@ -83,8 +83,8 @@ pub fn entries() -> Vec<Entry> {
 pub fn description(tool: &ArtifactTool) -> String {
   tool.local_files().iter().fold(tool.description.to_owned(), |description, file| {
     format!(
-      "{description} Run by a tool host at home, it reads no file of the caller's machine: `{}` is refused, \
-       and the words go as `{}`.",
+      "{description} The tool host reads no file of the caller's machine: `{}` is refused; pass the words \
+       as `{}`.",
       file.argument, file.instead
     )
   })
