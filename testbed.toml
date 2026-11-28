@@ -80,8 +80,8 @@ bmo pocket app deploy/app.toml
 '''
 
 # The tool a tool host places, as one folder: its release executable, the release's settings.toml its calls read
-# the defaults from, its manifest and its schemas, registered with the tool host as this repository's own and
-# allowed the one capability its entries ask for (docs/api.md, "The tool a tool host places"; bmo-pocket's
+# the defaults from, its manifest, its schemas and its manuals, registered with the tool host as this repository's
+# own and allowed the one capability its entries ask for (docs/api.md, "The tool a tool host places"; bmo-pocket's
 # docs/registry.md, "Put").
 [[deploy.step]]
 id = "register-artifact-tool"
@@ -90,7 +90,7 @@ command = '''
 set -eu
 rm -rf tools/artifact/.placed
 mkdir -p tools/artifact/.placed
-cp bin/artifact-tool settings.toml tools/artifact/tool.toml tools/artifact/*.json tools/artifact/.placed/
+cp bin/artifact-tool settings.toml tools/artifact/tool.toml tools/artifact/*.json tools/artifact/*.md tools/artifact/.placed/
 bmo pocket put tools/artifact/.placed --placed --service bmo-artifact --allow documents.file
 '''
 
