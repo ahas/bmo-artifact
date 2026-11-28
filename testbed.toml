@@ -47,13 +47,13 @@ units = ["deploy/*.service"]
 # by default (docs/api.md, 「Health」).
 health = "cd ~/.local/share/bmo-artifact/deploy && bin/bmo-artifact health"
 
-# The console bundle, built in the release into the folder the settings name by default, and bmo-ui's audio
+# The console bundle, built in the build tree and written into the release's folder the settings name by default, and bmo-ui's audio
 # player with its words into the player folder beside it, where the service reads them when it starts
 # (docs/api.md, 「The console」 and 「Readings」).
-[[deploy.step]]
+[[build.step]]
 id = "console-module"
-command = "cd client && bun run module"
-phase = "before-flip"
+dir = "client"
+command = "bun install --frozen-lockfile && bun run module && release=\"$(git rev-parse --show-toplevel)/../deploy-releases/$(git rev-parse HEAD | cut -c1-12)/client\" && mkdir -p \"$release\" && rm -rf \"$release/dist\" \"$release/player\" && cp -r dist player \"$release/\""
 
 # The console probe a deployment runs once the service answers (bmo-testbed's docs/deploy.md): the address, the
 # console's token and the service's token, as the release's settings name them.
@@ -105,3 +105,7 @@ brain="$HOME/.local/share/bmo-brain/deploy/bin/bmo-brain"
 [ -x "$brain" ] || exit 0
 "$brain" holder declare deploy/brain-holder.toml
 '''
+
+# the release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md)
+[artifact]
+keep = ["client/dist", "client/player", "skills", "settings.toml"]

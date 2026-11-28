@@ -231,9 +231,10 @@ flowchart TD
   bmo-console-face, bmo-explorer and bmo-web's client allowed, and bmo-chat's shared versions as the ones held to;
 - the test database: the migration files that name its template, and the `migrate` command that makes it;
 - the two executables a release carries: the service's binary and the placed tool's;
-- the steps before the flip: the document tables brought to the schema the release carries; the console
-  bundle's module and the player folder built in the release, into the folders the settings name by default;
-  and the tool a tool host places, laid into one folder with the release's `settings.toml` and registered with
+- the build step: the console bundle's module and the player folder built in the build tree with its own
+  packages and written into the release, into the folders the settings name by default, so a release, and an
+  artifact packed from one (bmo-testbed's `docs/artifacts.md`), carries them built;
+- the steps before the flip: the document tables brought to the schema the release carries; and the tool a tool host places, laid into one folder with the release's `settings.toml` and registered with
   `bmo pocket put --placed --service bmo-artifact --allow documents.file` (docs/api.md, 「The tool a tool host
   places」);
 - the console probe a deployment runs once the service answers (bmo-testbed's `docs/deploy.md`, 「The console
