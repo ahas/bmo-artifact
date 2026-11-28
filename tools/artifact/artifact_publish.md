@@ -6,8 +6,9 @@ File a document and get back a share link to hand to a reader, in one call.
 
 - `title` (required): the document's title.
 - `actorName` (required): who files it; the name you call yourself.
-- `body`: the words, markdown for `record` and `learning`, HTML for `page`. Required here: `path` is refused on
-  the tool host.
+- `body`: the words, markdown for `record` and `learning`, HTML for `page`. Required here.
+- `path`: a file whose whole text is the body. The tool host reads no file of the caller's machine:
+  `path` is refused; pass the words as `body`.
 - `description`: a line or two shown before the document is opened; default: read out of the body.
 - `kind`: `record`, `learning` or `page`; default: `record`.
 - `scope`: your own grouping string, such as a project; default: none.

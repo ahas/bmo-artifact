@@ -106,13 +106,10 @@ fn an_argument_read_with_a_default_is_optional_in_an_entrys_input() {
 }
 
 #[test]
-fn the_publish_entry_says_it_reads_no_file_of_the_callers_machine() {
-  let publish = entries()
-    .into_iter()
-    .find(|entry| entry.name == "artifact_publish")
-    .expect("artifact_publish");
+fn the_publish_manual_says_the_tool_host_reads_no_file_of_the_callers_machine() {
+  let manual = std::fs::read_to_string(folder().join("artifact_publish.md")).expect("the manual stands");
 
-  assert!(publish.description.contains("`path` is refused"), "{}", publish.description);
+  assert!(manual.contains("`path` is refused; pass the words as `body`."), "{manual}");
 }
 
 /// A data root whose local settings name the service at `listen` and its token.

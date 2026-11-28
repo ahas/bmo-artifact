@@ -782,7 +782,7 @@ is handed. Its folder is `tools/artifact/`; its executable is `artifact-tool`.
   session acts for no account: the hosted tools never reach every document.
 - **No file of the caller's machine is read.** The tool runs at home, so an argument naming a file on the machine
   the caller stands on — `artifact_publish`'s `path` — is refused with a failed tool result saying so and naming
-  the argument the words go as instead, `body`; the entry's description and its manual say the same. A file
+  the argument the words go as instead, `body`; the entry's manual says the same. A file
   attached goes as its bytes in base64, as `artifact_attach` takes it.
 - **The service's address and token are the deployment's own settings, read at home by each call,** never handed
   in the record, a variable or a log: the defaults from the `settings.toml` the deployment places beside the

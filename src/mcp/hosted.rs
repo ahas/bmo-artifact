@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
-use super::tool::{ArtifactTool, LocalFile, tools};
+use super::tool::{LocalFile, tools};
 use super::{failed, listed};
 use crate::client::ArtifactClient;
 use crate::settings::Settings;
@@ -69,25 +69,13 @@ pub fn entries() -> Vec<Entry> {
 
       Entry {
         name: tool.name,
-        description: description(tool),
+        description: tool.description.to_owned(),
         read_only: tool.read_only(),
         input: listed.input_schema.as_ref().clone(),
         output: listed.output_schema.as_deref().cloned().unwrap_or_default(),
       }
     })
     .collect()
-}
-
-/// A tool's description as its entry states it: the harness tool's own, and for each argument naming a file on
-/// the caller's machine, that it is refused here.
-pub fn description(tool: &ArtifactTool) -> String {
-  tool.local_files().iter().fold(tool.description.to_owned(), |description, file| {
-    format!(
-      "{description} The tool host reads no file of the caller's machine: `{}` is refused; pass the words \
-       as `{}`.",
-      file.argument, file.instead
-    )
-  })
 }
 
 fn refused(why: impl Into<String>) -> CallToolResult {
