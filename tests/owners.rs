@@ -1,8 +1,9 @@
 //! Owners and unit shares (`docs/artifact.md`, "Owners" and "Unit shares"; `docs/api.md`, "Readers" and "Unit
 //! shares"): a document filed for an account read by that account alone, shared with a unit and read by everyone
 //! under it, a share kept inside the owner's company, a move and a withdrawal counted from the next call, a
-//! document with no owner kept the administrator's, every document read by the administrator, the owner's company's
-//! tree, and the units asked of a stand-in account service.
+//! document with no owner kept the administrator's, another account's document read by the administrator through a
+//! share alone, the administrator's standing asked of the account service and never taken from `Owner-Role`, the
+//! owner's company's tree, and the units asked of a stand-in account service.
 
 use crate::support;
 
@@ -12,7 +13,7 @@ use axum::http::{Method, StatusCode};
 use bmo_artifact::store::unit_shares;
 use serde_json::{Value, json};
 use support::accounts::Directory;
-use support::service::{CONSOLE_TOKEN, Service};
+use support::service::{CONSOLE_TOKEN, Service, TOKEN};
 
 /// The company the owner stands in.
 const COMPANY: i64 = 1;
@@ -35,7 +36,7 @@ const ABOVE: &str = "13";
 const ASIDE: &str = "14";
 /// A person of another company.
 const OUTSIDER: &str = "15";
-/// The platform administrator.
+/// The platform administrator, standing in the company itself.
 const ADMINISTRATOR: &str = "1";
 
 // The company's tree, another company, and the people placed in them.
@@ -53,6 +54,9 @@ async fn organisation() -> (Arc<Directory>, String) {
   {
     directory.place(user, unit);
   }
+
+  directory.place(ADMINISTRATOR, COMPANY);
+  directory.administrator(ADMINISTRATOR);
 
   let address = directory.listening().await;
 
@@ -137,20 +141,24 @@ async fn a_new_document_is_read_by_its_owner_alone() {
   assert_eq!(status, StatusCode::OK);
   assert!(read.get("permission").is_none(), "the owner reads it wholly: {read}");
 
-  // No other account but the administrator reads it before it is shared: not a colleague, not the head above.
-  for user in [COLLEAGUE, ABOVE, ASIDE] {
-    let (status, absent) = reads(&service, user, &path).await;
+  // No other account reads it before it is shared: not a colleague, not the head above, not the administrator.
+  for (role, user) in [
+    ("member", COLLEAGUE),
+    ("member", ABOVE),
+    ("member", ASIDE),
+    ("administrator", ADMINISTRATOR),
+  ] {
+    for listing in ["/documents".to_owned(), format!("/documents?q=%23{id}")] {
+      let (_, listed) = as_reader(&service, role, user, Method::GET, &listing, None).await;
+
+      assert!(!ids(&listed).contains(&id), "{user} {listing}");
+    }
+
+    let (status, absent) = as_reader(&service, role, user, Method::GET, &path, None).await;
 
     assert_eq!(status, StatusCode::NOT_FOUND, "{user}");
     assert_eq!(absent["error"], format!("there is no document {id}"));
-    assert!(!ids(&reads(&service, user, "/documents").await.1).contains(&id), "{user}");
-    assert!(!ids(&reads(&service, user, &format!("/documents?q=%23{id}")).await.1).contains(&id));
   }
-
-  let (status, read) = as_reader(&service, "administrator", ADMINISTRATOR, Method::GET, &path, None).await;
-
-  assert_eq!(status, StatusCode::OK, "{read}");
-  assert_eq!(read["permission"], "read", "the administrator reads it alone");
 
   // A supervisor acting for another account reads no more than that account; the service's own token reads it.
   let other = service.call_with(Method::GET, &path, None, &[("owner-key", COLLEAGUE)]).await;
@@ -192,6 +200,9 @@ async fn a_unit_share_opens_the_document_to_everyone_under_the_unit() {
   assert_eq!(reads(&service, ASIDE, &path).await.0, StatusCode::NOT_FOUND);
   assert_eq!(reads(&service, OUTSIDER, &path).await.0, StatusCode::NOT_FOUND);
 
+  // The administrator stands in the company, above the team: the team's share does not reach him.
+  assert_eq!(reads(&service, ADMINISTRATOR, &path).await.0, StatusCode::NOT_FOUND);
+
   // One who reads through the unit shares nothing on.
   let (status, refused) =
     as_reader(&service, "member", COLLEAGUE, Method::POST, &units, Some(json!({ "units": [BESIDE] })))
@@ -221,6 +232,12 @@ async fn a_unit_share_opens_the_document_to_everyone_under_the_unit() {
   as_reader(&service, "member", OWNER, Method::POST, &units, Some(json!({ "units": [COMPANY] }))).await;
 
   assert_eq!(reads(&service, ASIDE, &path).await.0, StatusCode::OK);
+
+  // The administrator reads it through the company's share, to read alone, as anyone standing there.
+  let (status, read) = reads(&service, ADMINISTRATOR, &path).await;
+
+  assert_eq!(status, StatusCode::OK, "{read}");
+  assert_eq!(read["permission"], "read");
   assert_eq!(reads(&service, OUTSIDER, &path).await.0, StatusCode::NOT_FOUND);
 
   let (_, listed) = as_reader(&service, "member", OWNER, Method::GET, &units, None).await;
@@ -305,7 +322,7 @@ async fn every_share_stays_inside_the_owners_company() {
 
 #[tokio::test]
 async fn a_document_with_no_owner_stays_the_administrators() {
-  let (_directory, accounts) = organisation().await;
+  let (directory, accounts) = organisation().await;
   let service = Service::with_accounts(&accounts).await;
   let document = filed(&service, "Earlier", None).await;
   let id = id_of(&document);
@@ -313,10 +330,18 @@ async fn a_document_with_no_owner_stays_the_administrators() {
 
   assert_eq!(document["owner"], Value::Null);
 
-  let (status, read) = as_reader(&service, "administrator", ADMINISTRATOR, Method::GET, &path, None).await;
+  // The administrator reads it wholly, his standing asked of the account service once for the read.
+  let asked = directory.views();
+  let (status, read) = administers(&service, Method::GET, &path, None).await;
 
   assert_eq!(status, StatusCode::OK);
   assert!(read.get("permission").is_none());
+  assert_eq!(directory.views(), asked + 1);
+
+  let (_, listed) = administers(&service, Method::GET, "/documents", None).await;
+
+  assert_eq!(ids(&listed), [id]);
+  assert!(listed["items"][0].get("permission").is_none(), "{listed}");
   assert_eq!(reads(&service, OWNER, &path).await.0, StatusCode::NOT_FOUND);
 
   // The administrator shares it with members as before, and with no unit, since it belongs to no company.
@@ -347,53 +372,54 @@ async fn a_document_with_no_owner_stays_the_administrators() {
 }
 
 #[tokio::test]
-async fn the_administrator_reads_every_document_of_every_company_and_changes_none_it_does_not_own() {
+async fn the_administrator_reads_another_accounts_document_through_a_share_alone() {
   let (_directory, accounts) = organisation().await;
   let service = Service::with_accounts(&accounts).await;
-  let id = id_of(&filed(&service, "Elsewhere alone", Some(OUTSIDER)).await);
+  let id = id_of(&filed(&service, "Handed up", Some(OWNER)).await);
   let path = format!("/documents/{id}");
-
-  // Owned by a person of another company and shared with nobody, it is in the administrator's list, search and
-  // reads, under `read`.
-  let (status, listed) = administers(&service, Method::GET, "/documents", None).await;
+  let (status, _) = as_reader(
+    &service,
+    "member",
+    OWNER,
+    Method::POST,
+    &format!("{path}/members"),
+    Some(json!({ "users": [ADMINISTRATOR], "permission": "read" })),
+  )
+  .await;
 
   assert_eq!(status, StatusCode::OK);
-  assert_eq!(ids(&listed), [id]);
-  assert_eq!(listed["items"][0]["permission"], "read");
-
-  let (_, found) = administers(&service, Method::GET, "/documents?q=Elsewhere", None).await;
-
-  assert_eq!(ids(&found), [id]);
 
   let (status, read) = administers(&service, Method::GET, &path, None).await;
 
   assert_eq!(status, StatusCode::OK, "{read}");
-  assert_eq!(read["owner"], OUTSIDER);
   assert_eq!(read["permission"], "read");
-  assert_eq!(
-    administers(&service, Method::GET, &format!("{path}/content"), None).await.0,
-    StatusCode::OK
-  );
 
-  // Sharing, rewriting and letting go of it stay its owner's.
-  for (method, at, body) in [
-    (
-      Method::POST,
-      format!("{path}/members"),
-      Some(json!({ "users": [ADMINISTRATOR], "permission": "read" })),
-    ),
-    (Method::GET, format!("{path}/units"), None),
-    (Method::GET, format!("{path}/company-units"), None),
-    (Method::POST, "/shares".to_owned(), Some(json!({ "documentId": id }))),
-    (Method::PATCH, path.clone(), Some(json!({ "title": "Taken", "labels": {} }))),
-    (Method::DELETE, path.clone(), None),
-  ] {
-    let (status, refused) = administers(&service, method.clone(), &at, body).await;
+  let (_, listed) = administers(&service, Method::GET, "/documents", None).await;
 
-    assert_eq!(status, StatusCode::FORBIDDEN, "{method} {at}: {refused}");
+  assert_eq!(ids(&listed), [id]);
+  assert_eq!(listed["items"][0]["permission"], "read");
+}
+
+#[tokio::test]
+async fn owner_role_from_the_caller_makes_no_account_the_administrator() {
+  let (_directory, accounts) = organisation().await;
+  let service = Service::with_accounts(&accounts).await;
+  let platform = id_of(&filed(&service, "The platform's", None).await);
+  let theirs = id_of(&filed(&service, "Elsewhere alone", Some(OUTSIDER)).await);
+  let claimed = [("owner-role", "administrator"), ("owner-key", COLLEAGUE)];
+
+  // Through the console and on the service's token alike, the header claims what the account service denies.
+  for token in [Some(CONSOLE_TOKEN), Some(TOKEN)] {
+    for id in [platform, theirs] {
+      let read = service.call_by(token, Method::GET, &format!("/documents/{id}"), None, &claimed).await;
+
+      assert_eq!(read.status, StatusCode::NOT_FOUND, "{token:?} {id}");
+    }
+
+    let listed = service.call_by(token, Method::GET, "/documents", None, &claimed).await;
+
+    assert_eq!(ids(&listed.json()), Vec::<i64>::new(), "{token:?}");
   }
-
-  assert_eq!(reads(&service, OUTSIDER, &path).await.1["title"], "Elsewhere alone");
 }
 
 #[tokio::test]
@@ -439,15 +465,8 @@ async fn the_owner_picks_units_from_its_companys_tree() {
 
   // A document with no owner belongs to no company.
   let earlier = id_of(&filed(&service, "Earlier", None).await);
-  let (status, refused) = as_reader(
-    &service,
-    "administrator",
-    ADMINISTRATOR,
-    Method::GET,
-    &format!("/documents/{earlier}/company-units"),
-    None,
-  )
-  .await;
+  let (status, refused) =
+    administers(&service, Method::GET, &format!("/documents/{earlier}/company-units"), None).await;
 
   assert_eq!(status, StatusCode::CONFLICT, "{refused}");
 }
@@ -514,8 +533,8 @@ async fn only_the_owner_changes_a_document_and_an_account_reaches_no_whole_store
 
 #[tokio::test]
 async fn a_unit_read_the_account_service_does_not_answer_is_refused() {
-  // An account service that answers nothing: the owner's own read never asks it, and a read a unit share decides
-  // is refused rather than guessed.
+  // An account service that answers nothing: the owner's own read never asks it, and a read a unit share or the
+  // administrator's standing decides is refused rather than guessed.
   let service = Service::with_accounts("http://127.0.0.1:9").await;
 
   // Filing an owned document asks the account service where its files are kept, so none is filed while it answers
@@ -535,6 +554,7 @@ async fn a_unit_read_the_account_service_does_not_answer_is_refused() {
 
   let mine = id_of(&filed(&service, "Mine", None).await);
   let theirs = id_of(&filed(&service, "Theirs", None).await);
+  let platform = id_of(&filed(&service, "The platform's", None).await);
 
   for (id, owner) in [(mine, OWNER), (theirs, ASIDE)] {
     service
@@ -549,16 +569,13 @@ async fn a_unit_read_the_account_service_does_not_answer_is_refused() {
 
   assert_eq!(reads(&service, OWNER, &format!("/documents/{mine}")).await.0, StatusCode::OK);
 
-  // The administrator reads every document, so no unit is asked for it.
-  let (status, read) = administers(&service, Method::GET, &format!("/documents/{theirs}"), None).await;
+  for (role, user, id) in [("member", OWNER, theirs), ("administrator", ADMINISTRATOR, platform)] {
+    let (status, failed) =
+      as_reader(&service, role, user, Method::GET, &format!("/documents/{id}"), None).await;
 
-  assert_eq!(status, StatusCode::OK, "{read}");
-  assert_eq!(ids(&administers(&service, Method::GET, "/documents", None).await.1).len(), 2);
-
-  let (status, failed) = reads(&service, OWNER, &format!("/documents/{theirs}")).await;
-
-  assert_eq!(status, StatusCode::BAD_GATEWAY, "{failed}");
-  assert_eq!(failed["code"], "upstream-failed");
+    assert_eq!(status, StatusCode::BAD_GATEWAY, "{user}: {failed}");
+    assert_eq!(failed["code"], "upstream-failed");
+  }
 
   let answered = service
     .call(Method::POST, &format!("/documents/{mine}/units"), Some(json!({ "units": [TEAM] })))

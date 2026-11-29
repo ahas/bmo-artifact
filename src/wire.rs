@@ -96,9 +96,8 @@ pub struct Document {
   pub created_at: i64,
   /// Epoch milliseconds.
   pub changed_at: i64,
-  /// For an account reader that reads the document alone, through a share or as the administrator reading one
-  /// another account owns, the permission it reads it under; absent where the reader reaches it wholly, and in
-  /// every event (`docs/api.md`, "Readers").
+  /// For an account reader that reads the document alone, through a share, the permission it reads it under;
+  /// absent where the reader reaches it wholly, and in every event (`docs/api.md`, "Readers").
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub permission: Option<Permission>,
 }

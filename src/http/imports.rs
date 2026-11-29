@@ -141,7 +141,7 @@ impl Route for ReadImport {
     // An account reads the imports it asked for alone; any other reads to it as one that does not stand.
     let asked = imports::read(call.standing().db().await?, id)
       .await?
-      .filter(|asked| matches!(reader, Reader::Every) || asked.owner.as_deref() == reader.owner())
+      .filter(|asked| matches!(reader, Reader::Platform) || asked.owner.as_deref() == reader.owner())
       .ok_or_else(|| Refusal::absent(format!("there is no import {id}")))?;
 
     Ok(answer(StatusCode::OK, &asked.import))

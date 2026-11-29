@@ -28,18 +28,16 @@ async fn filed(service: &Service, title: &str, owner: Option<&str>) -> i64 {
     .expect("an id")
 }
 
-// A read kept through the console for the account named: a member, or the administrator where the account is one of
-// the administrators the tests name, who reads the documents with no owner.
+// A read kept through the console for the account named: a member, or the administrator where the test's account
+// service answers it is one, who reads the documents with no owner.
 async fn read_by(service: &Service, id: i64, account: &str) -> StatusCode {
-  let role = if account.starts_with('2') { "administrator" } else { "member" };
-
   service
     .call_by(
       Some(CONSOLE_TOKEN),
       Method::POST,
       &format!("/documents/{id}/reads"),
       None,
-      &[("owner-role", role), ("owner-key", account)],
+      &[("owner-role", "member"), ("owner-key", account)],
     )
     .await
     .status
@@ -64,7 +62,7 @@ async fn most_read(service: &Service, headers: &[(&str, &str)]) -> Vec<(String, 
 
 #[tokio::test]
 async fn a_read_is_kept_once_a_day_for_each_reader_and_ranks_the_documents_most_read() {
-  let service = Service::new().await;
+  let service = Service::with_administrators(&["21", "22"]).await;
   let first = filed(&service, "First", None).await;
   let second = filed(&service, "Second", None).await;
   let third = filed(&service, "Third", None).await;
@@ -234,7 +232,7 @@ async fn a_share_page_keeps_a_read_for_its_browser_and_a_visitor_of_another_shap
 
 #[tokio::test]
 async fn only_the_last_seven_days_are_kept_and_the_reads_go_with_their_document() {
-  let service = Service::new().await;
+  let service = Service::with_administrators(&["24"]).await;
   let id = filed(&service, "Kept", None).await;
   let scratch: &Scratch = &service.scratch;
   let today = chrono::Utc::now().timestamp_millis().div_euclid(86_400_000);

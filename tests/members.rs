@@ -126,10 +126,10 @@ async fn a_document_shared_with_a_member_reads_to_them_and_to_no_stranger() {
 
   assert_eq!(ids(&member_reads(&service, STRANGER, "/documents").await.1), Vec::<i64>::new());
 
-  // The administrator and the service's token read every document, under no permission.
-  let (status, every) = read_as(&service, "administrator", STRANGER, Method::GET, "/documents", None).await;
+  // The service's token reads every document, under no permission.
+  let every = service.call(Method::GET, "/documents", None).await.json();
 
-  assert_eq!((status, ids(&every)), (StatusCode::OK, vec![kept, handed]));
+  assert_eq!(ids(&every), vec![kept, handed]);
   assert!(
     every["items"]
       .as_array()
@@ -175,15 +175,13 @@ async fn ending_a_share_refuses_the_read_again() {
 }
 
 #[tokio::test]
-async fn the_administrator_shares_through_the_console_and_a_member_shares_nothing_on() {
+async fn a_member_shares_nothing_on() {
   let service = Service::new().await;
   let id = filed(&service, "Handed", "brief").await;
   let members = format!("/documents/{id}/members");
   let body = json!({ "users": [MEMBER], "permission": "read" });
-  let (status, _) =
-    read_as(&service, "administrator", STRANGER, Method::POST, &members, Some(body.clone())).await;
 
-  assert_eq!(status, StatusCode::OK);
+  shared(&service, id, MEMBER).await;
 
   let link = service.call(Method::POST, "/shares", Some(json!({ "documentId": id }))).await.json();
   let token = link["token"].as_str().expect("a token").to_owned();

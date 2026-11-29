@@ -917,9 +917,8 @@ export interface components {
              */
             owner: string | null;
             /**
-             * @description For an account reader that reads the document alone, through a share or as the administrator reading one
-             *     another account owns, the permission it reads it under; absent where the reader reaches it wholly, and in
-             *     every event (`docs/api.md`, "Readers").
+             * @description For an account reader that reads the document alone, through a share, the permission it reads it under;
+             *     absent where the reader reaches it wholly, and in every event (`docs/api.md`, "Readers").
              */
             permission?: components["schemas"]["Permission"] | null;
             /** @description What it is held under; null where none was given. */

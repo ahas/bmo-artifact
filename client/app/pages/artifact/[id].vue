@@ -252,8 +252,8 @@ const writtenActions = useWrittenActions({
 // Each kind of document offers what it holds of its own.
 const ownActions = computed(() => (hosted.value ? pageActions.value : writtenActions.value));
 
-// A document read under a permission is one the reader reads alone, through a share or as the administrator reading
-// one another account owns, and shares nothing of (`docs/artifact.md`, "Owners").
+// A document read under a permission is one the reader reads alone, through a share, and shares nothing of
+// (`docs/artifact.md`, "Owners").
 const shareable = computed(() => held.value !== null && (held.value.document.permission ?? null) === null);
 // Only its owner shares a document with units of the owner's company; a document with no owner belongs to none
 // (`docs/artifact.md`, "Unit shares").

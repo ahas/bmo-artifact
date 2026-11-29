@@ -87,18 +87,23 @@ flowchart TD
 A call reads for one of two readers, and the reader decides which documents it reaches (docs/artifact.md,
 「Owners」).
 
-- **A reader of every document** is a caller holding the service's token that names no account. It reaches every
+- **A reader of every document** is the platform's own call: a caller holding the service's token that names no
+  account. Holding the service's own credential is the grant; no header widens or narrows it. It reaches every
   document as each route below states.
 - **An account reader** is the account a call names in `Owner-Key`: the console relaying for any signed-in reader,
   and a caller holding the service's token that names an account, as a supervisor's MCP server and archive verb do
-  for the user they work for. `Owner-Role` `administrator` marks the platform administrator. It reaches:
-  - **wholly,** the documents it owns, and, for the administrator, the documents with no owner: it reads them, and
-    rewrites, attaches to, lets go of and shares them on the routes it reaches;
+  for the user they work for. It reaches:
+  - **wholly,** the documents it owns, and, where it is the platform administrator, the documents with no owner: it
+    reads them, and rewrites, attaches to, lets go of and shares them on the routes it reaches;
   - **to read alone,** the documents shared with its account (「Member shares」) or with a unit it stands in or under
-    (「Unit shares」), and, for the administrator, every document another account owns, shared or not, each
-    answered with `permission` `read`;
-  - and no other document: the administrator therefore reads every document of every company, in lists, searches
-    and label counts as in each document's own reads.
+    (「Unit shares」), each answered with `permission` `read`;
+  - and no other document: a document another account owns reaches the administrator only through a share, as it
+    reaches any account.
+- **Whether an account reader is the platform administrator is the account service's answer** (「What this service
+  calls」), read through `GET /users/{user}` where it decides the call: a read of a document with no owner that the
+  reader does not own, and a list, which may hold such documents; it is asked at most once a call. A user the account service does not know is no administrator, and neither is a call naming no
+  account; where the account service fails, the call is refused 502 `upstream-failed`; where the settings name no
+  account service, no account is the administrator.
 - **What an account reader does not reach is not there for it:**
   - `GET /documents` lists what it reaches alone, `GET /label-values` counts those alone, and `GET /shares` lists
     their live links alone;
@@ -114,10 +119,11 @@ A call reads for one of two readers, and the reader decides which documents it r
   calls」): a unit share opens a document to a reader whose unit is that unit or one under it, read through `GET
   /users/{user}/unit` whenever a unit share decides a read. A user the account service does not know stands in no
   unit; where it fails, the read is refused 502 `upstream-failed`; where the settings name no account service, no
-  reader stands in any unit. The administrator's reads ask it nothing, since no unit decides them.
-- **The headers are trusted as the caller's credential vouches for them.** The console's are its word for its
-  signed-in reader (bmo-ui's `docs/console-bundles.md`, 「Roles and the owner key」); a holder of the service's token
-  names the account it acts for. No body field names a reader or an owner.
+  reader stands in any unit.
+- **`Owner-Key` is trusted as the caller's credential vouches for it.** The console's is its word for its signed-in
+  reader (bmo-ui's `docs/console-bundles.md`, 「Roles and the owner key」); a holder of the service's token names the
+  account it acts for. `Owner-Role` is the console face's guard alone, which holds a screen's call to a role allowing
+  `member` (「The console」), and decides no document's reach. No body field names a reader or an owner.
 - **The share reads, the share head and the readings** are held to their token alone, whoever reads.
 
 ## Documents
@@ -138,7 +144,7 @@ lives」).
 | `attachmentCount` | how many files it keeps |
 | `hasPicture` | whether it keeps a picture, so `GET /documents/{documentId}/picture` has a cover to send |
 | `createdAt`, `changedAt` | when it was filed and last rewritten |
-| `permission` | for an account reader that reads the document alone, through a share or as the administrator reading one another account owns, the permission it reads it under, `read` (「Readers」); absent where the reader reaches it wholly, and in every event |
+| `permission` | for an account reader that reads the document alone, through a share, the permission it reads it under, `read` (「Readers」); absent where the reader reaches it wholly, and in every event |
 
 ### Kinds
 
@@ -495,7 +501,9 @@ The units a document may be shared with are its owner's company's tree, read fro
 
 The platform administrator deleting an account or an organisation unit for good takes what the service keeps of it
 (docs/artifact.md, 「Owners」). The service's token reaches these routes, and the console's under the screens' guard
-with `Owner-Role` `administrator` alone; a console call with any other role is refused 403 `forbidden`. An account
+for the account `Owner-Key` names where the account service answers it is the platform administrator (「Readers」);
+a console call for any other account, or naming none, is refused 403 `forbidden`, and one the account service
+fails 502 `upstream-failed`. An account
 and a unit are their ids as the account service names them, positive whole numbers; any other is refused 400
 `bad-request`.
 
@@ -849,7 +857,7 @@ flowchart TD
 | Unit | Through | For |
 |---|---|---|
 | bmo-explorer | its published client crate, `bmo_explorer::client` | an import's page and figures; a reference's preview and picture |
-| the account service, bmo-web's server | its published client crate, `bmo_web_client` | the unit a reader stands in and the units above it; the company a member, a unit and a document's owner stand in; the units of an owner's company; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login |
+| the account service, bmo-web's server | its published client crate, `bmo_web_client` | the unit a reader stands in and the units above it; whether an account reader is the platform administrator; the company a member, a unit and a document's owner stand in; the units of an owner's company; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login |
 | an optional page-token service | its page token road, `POST /page-tokens` | the Graph token it lends for a person, for the SharePoint place |
 | Microsoft Graph | HTTPS, with that token | a SharePoint place's files written, read, asked after and let go of |
 | bmo-node | its published client crate, `bmo_node_client` | a synced place's one read of the node's host; one command each to open a folder, to state a file and to let one go; a file's bytes written to the node and read back |
@@ -860,13 +868,15 @@ flowchart TD
 - **An import** reads the page's markup with `fetch_page` and each of its pictures with `fetch_raster`.
 - **A reference's preview** is `link_preview`, and its picture `fetch_raster`.
 - **The account service is reached at the settings' `accounts.address` with `accounts.token`,** its server's
-  token (bmo-web's `docs/boundary.md`, 「Wire conventions」), through two reads and nothing else:
+  token (bmo-web's `docs/boundary.md`, 「Wire conventions」), through three reads and nothing else:
   - `GET /users/{user}/unit`, the user's unit, its company and the path from the company down to it: which units a
     reader stands in or under, for a unit share (「Readers」), and the company of a member and of a document's
     owner, for a member or unit share made;
   - `GET /units/{unit}`, a unit with its company, its name and the units directly under it: the company of a unit,
     for a unit share made, and the tree of an owner's company, walked down from the company for the units a
-    document may be shared with (「Unit shares」).
+    document may be shared with (「Unit shares」);
+  - `GET /users/{user}`, a user's view: whether an account reader is the platform administrator, its
+    `administrator` flag (「Readers」), and an owner's login, as a SharePoint document's folder is laid out.
   - A 404 is a user or a unit that does not stand; any other failure is refused 502 `upstream-failed`. Nothing it
     answers is kept: each read asks again, so a move or a new unit counts from the next call on.
 - **The delegation chain is reached the same way,** for the setting this service declares (docs/artifact.md, 「The
@@ -877,8 +887,7 @@ flowchart TD
     place, and the first unit of the answer's `path` the company the document keeps; a person who does not stand
     is answered with the local place;
   - `PUT /chain/kinds/artifact.storage/links/{link}/value` with `Owner-Key` and `Declared-By` `artifact`, for
-    `PUT /storage/{link}`;
-  - `GET /users/{user}`, the owner's login, as a SharePoint document's folder is laid out.
+    `PUT /storage/{link}`.
 - **The optional page-token service's page token road** is reached at the settings' `sharepoint.tokens` with `sharepoint.token`, the
   caller token of this service's own the deployment gives it there, its body `account` and `scopes` `Files.ReadWrite.All` and `Sites.ReadWrite.All`, its answer
   `token` and `expiresAt` read and nothing else. The page-token service is no unit of this set, so no client crate of it is a

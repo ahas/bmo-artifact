@@ -1,7 +1,8 @@
 //! The platform administrator's deletion of an account or a unit for good (`docs/api.md`, 「Removing an account or
 //! a unit」): the count changes nothing and names what the removal then takes; the account's documents go, its
 //! share of another's document goes while that document stays, a unit is taken off what was shared with it, a
-//! second removal takes nothing, and a member's console call is refused.
+//! second removal takes nothing, and the console call of an account the account service does not answer is the
+//! administrator is refused, whatever role it claims.
 
 use crate::support;
 
@@ -12,6 +13,8 @@ use support::service::{CONSOLE_TOKEN, Service};
 
 const GOING: &str = "7";
 const STAYING: &str = "8";
+/// The account the account service answers is the platform administrator.
+const ADMINISTRATOR: &str = "1";
 
 async fn filed(service: &Service, title: &str) -> i64 {
   let made = service
@@ -41,7 +44,7 @@ async fn as_administrator(service: &Service, method: Method, path: &str) -> (Sta
       method,
       path,
       None,
-      &[("owner-role", "administrator"), ("owner-key", "1")],
+      &[("owner-role", "administrator"), ("owner-key", ADMINISTRATOR)],
     )
     .await;
   (answered.status, answered.json())
@@ -49,7 +52,7 @@ async fn as_administrator(service: &Service, method: Method, path: &str) -> (Sta
 
 #[tokio::test]
 async fn an_accounts_documents_and_shares_go_and_nothing_else_does() {
-  let service = Service::new().await;
+  let service = Service::with_administrators(&[ADMINISTRATOR]).await;
   let first = filed(&service, "First").await;
   let second = filed(&service, "Second").await;
   let theirs = filed(&service, "Theirs").await;
@@ -96,7 +99,7 @@ async fn an_accounts_documents_and_shares_go_and_nothing_else_does() {
 
 #[tokio::test]
 async fn a_unit_is_taken_off_what_was_shared_with_it() {
-  let service = Service::new().await;
+  let service = Service::with_administrators(&[ADMINISTRATOR]).await;
   let id = filed(&service, "Shared").await;
   owned_by(&service, id, STAYING).await;
   let db = service.standing.db().await.expect("the database");
@@ -116,14 +119,14 @@ async fn a_unit_is_taken_off_what_was_shared_with_it() {
 
 #[tokio::test]
 async fn a_removal_is_the_administrators_alone_and_names_an_id() {
-  let service = Service::new().await;
+  let service = Service::with_administrators(&[ADMINISTRATOR]).await;
   let refused = service
     .call_by(
       Some(CONSOLE_TOKEN),
       Method::DELETE,
       "/accounts/7",
       None,
-      &[("owner-role", "member"), ("owner-key", "7")],
+      &[("owner-role", "administrator"), ("owner-key", "7")],
     )
     .await;
   assert_eq!(refused.status, StatusCode::FORBIDDEN);

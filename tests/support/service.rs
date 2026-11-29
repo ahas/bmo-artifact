@@ -17,7 +17,7 @@ use serde_json::Value;
 use tower::ServiceExt;
 
 use super::ROOT;
-use super::accounts::ACCOUNTS_TOKEN;
+use super::accounts::{ACCOUNTS_TOKEN, Directory};
 use super::scratch::Scratch;
 
 /// The token every call of the tests presents.
@@ -210,6 +210,18 @@ impl Service {
   /// The service over a built bundle, asking the account service at `accounts` the readers' units.
   pub async fn with_accounts(accounts: &str) -> Self {
     Self::with_folders(&built_bundle(), &[], Some(accounts)).await
+  }
+
+  /// The service over a built bundle, asking a stand-in account service that answers these users are the platform
+  /// administrator and knows no other.
+  pub async fn with_administrators(users: &[&str]) -> Self {
+    let directory = Arc::new(Directory::default());
+
+    for user in users {
+      directory.administrator(user);
+    }
+
+    Self::with_accounts(&directory.listening().await).await
   }
 
   /// The service asking the account service at `accounts`, with these settings set beside the ones every test's

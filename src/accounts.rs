@@ -1,7 +1,8 @@
 //! The account service, reached through bmo-web's published client (`docs/api.md`, "What this service calls"):
-//! the units a reader stands in or under, the company a user or a unit belongs to, a company's tree, a user's
-//! login, and the storage setting of the delegation chain, declared, resolved and written. Nothing it answers is
-//! kept, so a move, a new unit or a changed setting counts from the next call on.
+//! the units a reader stands in or under, whether a user is the platform administrator, the company a user or a
+//! unit belongs to, a company's tree, a user's login, and the storage setting of the delegation chain, declared,
+//! resolved and written. Nothing it answers is kept, so a move, a new unit or a changed setting counts from the next
+//! call on.
 
 use axum::http::StatusCode;
 use bmo_web_client::{AccountClient, ChainEntry, ChainResolveAsk, ChainValueAsk, ClientFailure};
@@ -72,6 +73,23 @@ impl Accounts {
       Err(ClientFailure::Answered {
         status: NOT_FOUND, ..
       }) => Ok(Vec::new()),
+      Err(why) => Err(failed(why)),
+    }
+  }
+
+  /// Whether `user` is the platform administrator, as the account service answers it. No where the call names no
+  /// user, where no account service is named, or where the account service knows no such user; refused where it
+  /// fails.
+  pub async fn is_administrator(&self, user: &str) -> Result<bool, Refusal> {
+    if user.is_empty() || matches!(self.client, Ok(None)) {
+      return Ok(false);
+    }
+
+    match self.client()?.user(user).await {
+      Ok(view) => Ok(view.administrator),
+      Err(ClientFailure::Answered {
+        status: NOT_FOUND, ..
+      }) => Ok(false),
       Err(why) => Err(failed(why)),
     }
   }

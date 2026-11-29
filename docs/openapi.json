@@ -272,7 +272,7 @@
                 "type": "null"
               }
             ],
-            "description": "For an account reader that reads the document alone, through a share or as the administrator reading one\nanother account owns, the permission it reads it under; absent where the reader reaches it wholly, and in\nevery event (`docs/api.md`, \"Readers\")."
+            "description": "For an account reader that reads the document alone, through a share, the permission it reads it under;\nabsent where the reader reaches it wholly, and in every event (`docs/api.md`, \"Readers\")."
           },
           "scope": {
             "description": "What it is held under; null where none was given.",
@@ -1430,7 +1430,8 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
-          "forbidden"
+          "forbidden",
+          "upstream-failed"
         ],
         "x-console": "screen"
       }
@@ -1471,7 +1472,8 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
-          "forbidden"
+          "forbidden",
+          "upstream-failed"
         ],
         "x-console": "screen"
       }
@@ -3316,7 +3318,8 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
-          "forbidden"
+          "forbidden",
+          "upstream-failed"
         ],
         "x-console": "screen"
       }
@@ -3368,7 +3371,8 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
-          "forbidden"
+          "forbidden",
+          "upstream-failed"
         ],
         "x-console": "screen"
       }

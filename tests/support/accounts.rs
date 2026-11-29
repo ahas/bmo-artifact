@@ -1,8 +1,9 @@
-//! A stand-in account service, listening on a port of the test's own: the two reads this service makes of it
-//! (`docs/api.md`, "What this service calls"), answered from the units and users the test places, behind the
-//! account service's bearer token.
+//! A stand-in account service, listening on a port of the test's own: the three reads this service makes of it
+//! (`docs/api.md`, "What this service calls"), answered from the units, users and administrators the test places,
+//! behind the account service's bearer token.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
@@ -10,7 +11,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
-use bmo_web_client::{Unit, UnitRef, UserUnit};
+use bmo_web_client::{Unit, UnitRef, UserUnit, UserView};
 use serde_json::json;
 
 /// The token the stand-in takes as its bearer.
@@ -23,6 +24,10 @@ pub struct Directory {
   units: Mutex<HashMap<i64, (String, Option<i64>)>>,
   /// The unit each user stands in.
   users: Mutex<HashMap<String, i64>>,
+  /// The users who are the platform administrator.
+  administrators: Mutex<HashSet<String>>,
+  /// How many times a user's view was asked.
+  views: AtomicUsize,
 }
 
 impl Directory {
@@ -34,6 +39,16 @@ impl Directory {
   /// A user standing in `unit`, moved there where they stood elsewhere.
   pub fn place(&self, user: &str, unit: i64) {
     self.users.lock().expect("the users").insert(user.to_owned(), unit);
+  }
+
+  /// A user the account service answers is the platform administrator.
+  pub fn administrator(&self, user: &str) {
+    self.administrators.lock().expect("the administrators").insert(user.to_owned());
+  }
+
+  /// How many times a user's view was asked so far.
+  pub fn views(&self) -> usize {
+    self.views.load(Ordering::SeqCst)
   }
 
   // The units from the company down to `unit`, none where it does not stand.
@@ -77,6 +92,7 @@ impl Directory {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port");
     let address = format!("http://{}", listener.local_addr().expect("an address"));
     let router = Router::new()
+      .route("/users/{user}", get(user_view))
       .route("/users/{user}/unit", get(user_unit))
       .route("/units/{unit}", get(unit))
       .with_state(Arc::clone(self));
@@ -114,6 +130,34 @@ async fn user_unit(
     unit: path.last().cloned().expect("a unit"),
     company: path.first().cloned().expect("a company"),
     path,
+  })
+  .into_response()
+}
+
+async fn user_view(
+  State(directory): State<Arc<Directory>>,
+  headers: HeaderMap,
+  Path(user): Path<String>,
+) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  directory.views.fetch_add(1, Ordering::SeqCst);
+
+  let administrator = directory.administrators.lock().expect("the administrators").contains(&user);
+  let placed = directory.users.lock().expect("the users").contains_key(&user);
+
+  if !administrator && !placed {
+    return refused(StatusCode::NOT_FOUND, "not-found");
+  }
+
+  Json(UserView {
+    name: format!("user-{user}"),
+    user,
+    full_name: String::new(),
+    administrator,
+    senders: Vec::new(),
   })
   .into_response()
 }

@@ -9,8 +9,7 @@ The artifact service keeps documents: markdown records and learning books, HTML 
 Each document has its file, its attached files, the web pages it refers to, and on request a share link. Call the
 tools as `artifact/artifact_<name>`, through `bmo use artifact/artifact_<name> --json '{...}'` when your session
 does not list them. Each tool's manual has its full arguments, answer and refusals. A call files and reads the
-documents of the account your session acts for; nobody else reads them but the administrator until they are
-shared.
+documents of the account your session acts for; nobody else reads them until they are shared.
 
 ## The tools
 

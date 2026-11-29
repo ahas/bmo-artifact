@@ -11,8 +11,7 @@ repository.
 - **The files beside each document.** Pictures, sound, video, text files and any other file, shown or
   played where the document is read.
 - **The pages each document refers to,** with what each page says of itself for a preview.
-- **Each document's owner,** the account that filed it, which alone reads it until it shares it, but for the
-  administrator, who reads every document (「Owners」).
+- **Each document's owner,** the account that filed it, which alone reads it until it shares it (「Owners」).
 - **Share links,** each opening one document for whoever holds it.
 - **Member shares,** each opening one document to read to one member of the owner's company.
 - **Unit shares,** each opening one document to read to everyone standing in or under one organisation unit of
@@ -283,29 +282,28 @@ settings; no other unit reads or writes the database, and no other unit writes a
   - **A caller naming no account files a document with no owner:** a research run, a supervisor of no account and
     any other service. A row that keeps no owner reads as such a document.
 - **A new document is its owner's alone.** Its owner reads it, rewrites it, attaches to it, lets go of it and shares
-  it; no other account but the administrator reads it until it is shared, not even the head of the owner's unit.
-  Lists, searches, label counts and the share links listed hold only what a reader reads, and a document a reader
-  does not read answers as one that does not stand, so its number tells them nothing.
-- **The administrator reads every document,** as the platform's superadmin reaches everything and changes nothing
-  of another's (`STRUCTURE.md`, 「Accounts, companies and units」): of every company, owned or not, shared or not, in
-  lists, searches, label counts and the share links listed as in each document's own reads. The administrator's read
-  of another's document leaves nothing its owner can see.
-  - **A document with no owner is the administrator's wholly,** read, shared and changed by the administrator alone
-    among the accounts.
-  - **A document another account owns the administrator reads alone,** under `read` as a share's reader does:
-    rewriting it, attaching to it, letting go of it and sharing it stay its owner's.
-- **A caller holding the service's token and naming no account reaches every document,** owned or not: the
-  services that file, settle and let go of documents.
+  it; no other account reads it until it is shared, not even the head of the owner's unit, nor the platform
+  administrator. Lists, searches, label counts and the share links listed hold only what a reader reads, and a
+  document a reader does not read answers as one that does not stand, so its number tells them nothing.
+- **The platform administrator has no reach of his own into another account's documents.** A document another
+  account owns reaches him only where it was named to him: shared with his account, or with a unit he stands in or
+  under, read alone under the share's permission as any account reads it.
+  - **What he keeps is the platform's own documents,** those with no owner: he reads, shares and changes them wholly,
+    alone among the accounts, and they stand in his lists, searches and label counts.
+  - **Whether an account is the administrator is the account service's answer** (docs/api.md, 「Readers」), asked
+    where it decides a call, never a header a caller sets.
+- **A caller holding the service's token and naming no account is the platform's own call,** and reaches every
+  document, owned or not: the deployment's services that file, settle and let go of documents, granted the whole
+  store by holding the service's own credential.
 - **A document is shared three ways, each by its owner** (the administrator for a document with no owner): a share
   link, a member share and a unit share, each standing on its own terms and none ending another.
-  - Whoever reads a document through a member share or a unit share, and the administrator reading one another
-    account owns, reads it alone: never rewrites, attaches, lets go of or shares it on.
+  - Whoever reads a document through a member share or a unit share reads it alone: never rewrites, attaches, lets
+    go of or shares it on.
   - **Everything shared stays within the owner's company:** a member share and a unit share name an account or a
     unit of the company the owner stands in, as the account service answers it when the share is made, and one of
     another company is refused. A share link opens the document to whoever holds its token, wherever they stand.
 - **An owner who leaves** keeps their documents: what was shared stays read through its shares, and what was never
-  shared is sealed, since the departed account signs in no more and no other account but the administrator reads
-  it.
+  shared is sealed, since the departed account signs in no more and no other account reads it.
 - **An account deleted for good takes its documents with it.** The platform administrator's removal of an account
   lets go of every document it owns as one document is let go of, takes it off every document shared with it, and
   forgets its imports and its reads; a unit's removal takes the unit off every document shared with it (docs/api.md,
@@ -770,9 +768,9 @@ its name stands among them too, so it can be saved.
   tooltip; a unit the tree no longer holds stands by its number. Each change stands as it is made, the control that made it spinning until
   it does, and a refused read, share or removal says why inside the dialog.
 - **Every reader's screens are the same screens over what they read** (「Owners」): the list holds the documents
-  the reader owns and those shared with them, the administrator's every document, and a document read under a
-  permission (docs/api.md, 「Documents」, `permission`), one read through a share or the administrator's reading of
-  one another account owns, offers no sharing among the actions on it.
+  the reader owns and those shared with them, and for the administrator the documents with no owner too; a document
+  read under a permission (docs/api.md, 「Documents」, `permission`), one read through a share, offers no sharing
+  among the actions on it.
 - **The screens' former path, `/archive`, still reaches them.** The manifest names it among its former screen paths,
   so a console answers every address under it — the list, a document, a share link handed out under it — with a
   308 to the same address under `/artifact` (bmo-ui's `docs/console-bundles.md`, 「A screen that moved」).

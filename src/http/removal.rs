@@ -13,19 +13,25 @@ use crate::plumbing::openapi::{Operation, id_parameter, json_answer, query};
 use crate::store::removal;
 use crate::wire::{AccountHeld, RemovalCounts, Removed, UnitHeld, UnitRemovalQuery};
 
-const CODES: &[&str] = &["unauthorized", "bad-request", "forbidden"];
+const CODES: &[&str] = &["unauthorized", "bad-request", "forbidden", "upstream-failed"];
 
-// The service's token, or the console's naming the administrator; any other reader is refused.
-fn administrator(call: &Call) -> Result<(), Refused> {
+// The service's token, or the console's naming an account the account service answers is the administrator; any
+// other reader is refused. The call is read before the answer is awaited, so no reference to it is held across it.
+fn administrator(call: &Call) -> impl Future<Output = Result<(), Refused>> + Send + '_ {
   let service = call.request.extensions().get::<Credential>() == Some(&Credential::Service);
-  match Reader::of(call) {
-    _ if service => Ok(()),
-    Reader::Account(reader) if reader.administrator => Ok(()),
-    _ => Err(Refused::new(
-      StatusCode::FORBIDDEN,
-      "forbidden",
-      "a removal is the platform administrator's alone",
-    )),
+  let reader = Reader::of(call);
+  let standing = call.standing();
+
+  async move {
+    match reader {
+      _ if service => Ok(()),
+      Reader::Account(reader) if reader.administrator(standing).await? => Ok(()),
+      _ => Err(Refused::new(
+        StatusCode::FORBIDDEN,
+        "forbidden",
+        "a removal is the platform administrator's alone",
+      )),
+    }
   }
 }
 
@@ -47,7 +53,7 @@ impl Route for CountAccountRemoval {
   const CONSOLE: ConsoleReach = ConsoleReach::Screen;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    administrator(&call)?;
+    administrator(&call).await?;
     let account = key(&mut call, "account").await?.to_string();
     let counts = removal::account_held(call.standing().db().await?, &account).await?;
     Ok(answer(StatusCode::OK, &RemovalCounts { counts }))
@@ -76,7 +82,7 @@ impl Route for RemoveAccount {
   const CONSOLE: ConsoleReach = ConsoleReach::Screen;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    administrator(&call)?;
+    administrator(&call).await?;
     let account = key(&mut call, "account").await?.to_string();
     let standing = call.standing();
     let db = standing.db().await?;
@@ -115,7 +121,7 @@ impl Route for CountUnitRemoval {
   const CONSOLE: ConsoleReach = ConsoleReach::Screen;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    administrator(&call)?;
+    administrator(&call).await?;
     call.query::<UnitRemovalQuery>()?;
     let unit = key(&mut call, "unit").await?;
     let counts = removal::unit_held(call.standing().db().await?, unit).await?;
@@ -147,7 +153,7 @@ impl Route for RemoveUnit {
   const CONSOLE: ConsoleReach = ConsoleReach::Screen;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    administrator(&call)?;
+    administrator(&call).await?;
     call.query::<UnitRemovalQuery>()?;
     let unit = key(&mut call, "unit").await?;
     let unit_shares = removal::forget_unit(call.standing().db().await?, unit).await?;
