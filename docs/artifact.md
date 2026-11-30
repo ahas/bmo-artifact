@@ -276,11 +276,15 @@ settings; no other unit reads or writes the database, and no other unit writes a
 - **A document's owner is the account that filed it.** The account is the one the filing call names in
   `Owner-Key` on the service's token (docs/api.md, 「Readers」), never a field of the body: a caller's body is its
   own word, and the header is set by whoever holds the service's credential.
-  - **A supervisor files for its user as that user.** Agency holds the account a supervisor of an account works for in
-    its program's `BMO_OWNER_ACCOUNT`; the MCP server and the archive verb, started in that program, name that
-    account on every call, so what the supervisor files is its user's and what it reads is what its user reads.
-  - **A caller naming no account files a document with no owner:** a research run, a supervisor of no account and
-    any other service. A row that keeps no owner reads as such a document.
+  - **A supervisor files under the account its program holds.** Agency writes the account a supervisor acts for
+    into its program's `BMO_OWNER_ACCOUNT`, and the MCP server and the archive verb, started in that program, name
+    that account on every call. A supervisor of an account acts for its user: what it files is its user's, and
+    what it reads is what its user reads. A supervisor of no account and no unit holds the administrator's account,
+    so it files the platform's own documents and reads as the administrator reads.
+  - **A caller naming no account files a document with no owner:** a research run, every other service that calls
+    on this service's token without `Owner-Key`, and a supervisor whose program holds no account, which is one
+    filed under a unit or one of no account where no administrator is recorded. A row that keeps no owner reads as
+    such a document.
 - **A new document is its owner's alone.** Its owner reads it, rewrites it, attaches to it, lets go of it and shares
   it; no other account reads it until it is shared, not even the head of the owner's unit, nor the platform
   administrator. Lists, searches, label counts and the share links listed hold only what a reader reads, and a

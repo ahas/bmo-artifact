@@ -987,10 +987,11 @@ worker:
   road's callers, with the token the deployment's `sharepoint.token` holds, before a document is
   filed at a SharePoint place.
 - **Agency's chat line** starts `bmo-artifact mcp` in the supervisor's program, whose environment carries
-  `BMO_OWNER_ACCOUNT`; whatever wraps the start keeps that variable, or the supervisor's documents are filed
-  with no owner. A supervisor whose program runs where the service's address and token are not, on a person's PC
-  or an isolation node, is handed the tool host's namespace `artifact` in its place (「The tool a tool host
-  places」), and its session's record names its account in `ownerAccount`, holds `documents.file`, and hands
-  `BMO_DATA_DIR` in its variables.
+  `BMO_OWNER_ACCOUNT` for the account that supervisor acts for: its user's account for one of an account, the
+  administrator's for one of no account and no unit. Whatever wraps the start keeps that variable, or the
+  supervisor's documents are filed with no owner. A supervisor whose program runs where the service's address
+  and token are not, on a person's PC or an isolation node, is handed the tool host's namespace `artifact` in
+  its place (「The tool a tool host places」), and its session's record names its account in `ownerAccount`,
+  holds `documents.file`, and hands `BMO_DATA_DIR` in its variables.
 - **bmo-ui's share dialog** has a link part and a member part and takes no part a host brings, so the document screen
   offers unit shares in a dialog of its own beside it (docs/artifact.md, 「Where a person reads it」).
