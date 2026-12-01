@@ -1017,6 +1017,11 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
   could not be captured among them, come from the wording file, each filled in by its `{name}` marks. A
   file holds every key the English default holds and no other; the service does not start on one that
   cannot be read, lacks a key or holds one more, and the refusal names the file and the key.
+- **A deployment names the file bmo-web's server renders from its language pack** in the language its documents
+  are written in, which stands in bmo-web's deploy tree as `documents.<language>.yaml` (bmo-web's
+  `docs/boundary.md`, 「The document wording file」); the install declaration names it by the input
+  `artifact.language`, English where none is given. bmo-web is deployed before this service, so the file stands
+  when the service first starts.
 
 ## Missing in siblings
 

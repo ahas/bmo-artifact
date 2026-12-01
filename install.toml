@@ -32,6 +32,14 @@ file = "env/artifact.token"
 name = "artifact.console"
 file = "env/artifact-console.token"
 
+# The language a document's own lines are written in, which names bmo-web's document wording file
+# (docs/api.md, "The document wording").
+[[input]]
+name = "artifact.language"
+what = "The language a document's own lines are written in, as a language code such as en or ko, naming the document wording file bmo-web renders in it."
+file = "install/inputs/artifact.language"
+default = "en"
+
 [[database]]
 name = "bmo_artifact"
 
@@ -63,6 +71,9 @@ token = "{{token.web.server}}"
 
 [share]
 address = "{{input.web.public-address}}artifact/share"
+
+[wording]
+file = "{{prefix}}/bmo-web/deploy/documents.{{input.artifact.language}}.yaml"
 """
 
 [[line]]
