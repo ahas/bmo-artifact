@@ -25,7 +25,7 @@ An answer with `isError: true` is a refusal; its text says why.
 | `bad-request`: `expiresAt is a time still to come` | Pass a future time, or leave `expiresAt` out. |
 | `not-found` | Check `documentId` with `artifact/artifact_search`. |
 | `forbidden`: `this reader reads document <id> alone` | It is shared with you to read; only its owner shares it. |
-| `the session acts for no account` | Stop: this session cannot reach documents. Report it; do not retry. |
+| `the session acts for no account and no unit` | Stop: this session cannot reach documents. Report it; do not retry. |
 | Text starting `ERROR:` | The tool's deployment is broken. Report the text; do not retry. |
 | `bad-request`: `the arguments are not the shape this tool takes` | Fix the argument the text names and call again. |
 | `unauthorized` | The deployment's token is wrong. Report it; do not retry. |

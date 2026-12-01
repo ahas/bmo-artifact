@@ -54,10 +54,10 @@ impl Route for WriteStorage {
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let link = call.path_text("link").await?;
     let asked: StorageInput = call.json().await?;
-    let owner = Reader::of(&call)
-      .owner()
-      .map(str::to_owned)
-      .ok_or_else(|| Refusal::forbidden("a storage setting is written in the name of an account"))?;
+    let owner = match Reader::of(&call)? {
+      Reader::Account(account) if !account.key.is_empty() => account.key,
+      _ => return Err(Refusal::forbidden("a storage setting is written in the name of an account").into()),
+    };
     let value = match &asked.value {
       Some(value) => Some(judged(value).map_err(Refusal::bad)?),
       None => None,

@@ -1,13 +1,13 @@
 //! `bmo archive doc` as a job's shell runs it (`docs/api.md`, "The archive verb"): a document filed with its link
-//! printed, a page filed as it stands, one rewritten under its number keeping its link, the files it attaches, and
-//! the words it refuses.
+//! printed, a page filed as it stands, one rewritten under its number keeping its link, the files it attaches, the
+//! owner its environment names, and the words it refuses.
 
 use crate::support;
 
 use axum::http::Method;
 use serde_json::Value;
 use support::cli::{Ran, cli};
-use support::service::{SHARE_ADDRESS, Service, TOKEN};
+use support::service::{CALLER, SHARE_ADDRESS, Service, TOKEN};
 
 fn file(root: &tempfile::TempDir, name: &str, words: &str) -> String {
   let path = root.path().join(name);
@@ -18,18 +18,18 @@ fn file(root: &tempfile::TempDir, name: &str, words: &str) -> String {
 }
 
 async fn run(address: &str, args: &[&str]) -> Ran {
-  run_for(address, None, args).await
+  run_for(address, Some(("BMO_OWNER_ACCOUNT", CALLER)), args).await
 }
 
-// The verb run in a supervisor's program, which holds the account it works for where one is given.
-async fn run_for(address: &str, account: Option<&str>, args: &[&str]) -> Ran {
+// The verb run in a supervisor's program, which holds the owner it works for, by its variable, where one is given.
+async fn run_for(address: &str, owner: Option<(&'static str, &str)>, args: &[&str]) -> Ran {
   let mut env = vec![
     ("BMO_ARTIFACT_SERVER__LISTEN", address.trim_start_matches("http://").to_owned()),
     ("BMO_ARTIFACT_SERVER__TOKEN", TOKEN.to_owned()),
     ("USER", "tester".to_owned()),
   ];
 
-  env.extend(account.map(|account| ("BMO_OWNER_ACCOUNT", account.to_owned())));
+  env.extend(owner.map(|(variable, owner)| (variable, owner.to_owned())));
 
   let args: Vec<String> = ["archive", "doc"]
     .iter()
@@ -97,17 +97,22 @@ async fn a_supervisor_of_an_account_files_as_its_user_and_rewrites_only_what_it_
   let address = service.listening().await;
   let root = tempfile::tempdir().expect("a folder");
   let body = file(&root, "note.md", "# Words\n\nThe first words.\n");
-  let filed = run_for(&address, Some("31"), &["--title", "Mine", "--body", &body]).await;
+  let filed =
+    run_for(&address, Some(("BMO_OWNER_ACCOUNT", "31")), &["--title", "Mine", "--body", &body]).await;
 
   assert!(filed.ok, "{}", filed.err);
 
   let id = number(&filed).to_string();
-  let document: Value = service.call(Method::GET, &format!("/documents/{id}"), None).await.json();
+  let document: Value = service
+    .call_with(Method::GET, &format!("/documents/{id}"), None, &[("owner-key", "31")])
+    .await
+    .json();
 
   assert_eq!(document["owner"], "31");
 
   let again = file(&root, "again.md", "# Words\n\nOther words.\n");
-  let other = run_for(&address, Some("32"), &["--replace", &id, "--body", &again]).await;
+  let other =
+    run_for(&address, Some(("BMO_OWNER_ACCOUNT", "32")), &["--replace", &id, "--body", &again]).await;
 
   assert_eq!(
     other.code,
@@ -116,17 +121,35 @@ async fn a_supervisor_of_an_account_files_as_its_user_and_rewrites_only_what_it_
     other.out
   );
 
-  let own = run_for(&address, Some("31"), &["--replace", &id, "--body", &again]).await;
+  let own =
+    run_for(&address, Some(("BMO_OWNER_ACCOUNT", "31")), &["--replace", &id, "--body", &again]).await;
 
   assert!(own.ok, "{}", own.err);
+}
 
-  let unowned = run(&address, &["--title", "Nobody's", "--body", &body]).await;
+#[tokio::test(flavor = "multi_thread")]
+async fn a_supervisor_of_a_unit_files_as_its_unit_and_one_of_no_owner_files_nothing() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let root = tempfile::tempdir().expect("a folder");
+  let body = file(&root, "note.md", "# Words\n\nThe first words.\n");
+  let filed =
+    run_for(&address, Some(("BMO_OWNER_UNIT", "77")), &["--title", "Ours", "--body", &body]).await;
+
+  assert!(filed.ok, "{}", filed.err);
+
   let document: Value = service
-    .call(Method::GET, &format!("/documents/{}", number(&unowned)), None)
+    .call_with(Method::GET, &format!("/documents/{}", number(&filed)), None, &[("owner-unit", "77")])
     .await
     .json();
 
-  assert_eq!(document["owner"], Value::Null);
+  assert_eq!((&document["ownerUnit"], &document["owner"]), (&Value::from(77), &Value::Null));
+
+  let refused = run_for(&address, None, &["--title", "Nobody's", "--body", &body]).await;
+
+  assert_eq!(refused.code, Some(1), "{}", refused.out);
+  assert!(refused.err.contains("names no owner"), "{}", refused.err);
+  assert!(refused.out.is_empty(), "{}", refused.out);
 }
 
 #[tokio::test(flavor = "multi_thread")]

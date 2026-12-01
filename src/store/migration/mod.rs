@@ -7,6 +7,7 @@ use sea_orm_migration::sea_orm::{
 };
 
 pub mod m20261124_000002_baseline;
+pub mod m20261201_000001_owner_units;
 
 /// The table the migrator keeps its record in.
 pub const MIGRATIONS_TABLE: &str = "seaql_migrations";
@@ -36,7 +37,10 @@ pub struct Migrator;
 #[async_trait::async_trait]
 impl MigratorTrait for Migrator {
   fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-    vec![Box::new(m20261124_000002_baseline::Migration)]
+    vec![
+      Box::new(m20261124_000002_baseline::Migration),
+      Box::new(m20261201_000001_owner_units::Migration),
+    ]
   }
 }
 

@@ -8,10 +8,22 @@ use crate::support;
 use axum::http::{Method, StatusCode};
 use bmo_artifact::store::member_shares;
 use serde_json::{Value, json};
-use support::service::{CONSOLE_TOKEN, Service};
+use support::service::{COMPANY, CONSOLE_TOKEN, Service};
 
 const MEMBER: &str = "101";
 const STRANGER: &str = "202";
+
+// The service, the member and the stranger standing in the company of the account its calls act for.
+async fn service() -> Service {
+  let service = Service::new().await;
+  let directory = service.directory.as_ref().expect("the service's own account service");
+
+  for user in [MEMBER, STRANGER] {
+    directory.place(user, COMPANY);
+  }
+
+  service
+}
 
 async fn filed(service: &Service, title: &str, category: &str) -> i64 {
   service
@@ -74,7 +86,7 @@ fn ids(page: &Value) -> Vec<i64> {
 
 #[tokio::test]
 async fn a_document_shared_with_a_member_reads_to_them_and_to_no_stranger() {
-  let service = Service::new().await;
+  let service = service().await;
   let handed = filed(&service, "Handed", "brief").await;
   let kept = filed(&service, "Kept", "report").await;
   let page = shared(&service, handed, MEMBER).await;
@@ -146,7 +158,7 @@ async fn a_document_shared_with_a_member_reads_to_them_and_to_no_stranger() {
 
 #[tokio::test]
 async fn ending_a_share_refuses_the_read_again() {
-  let service = Service::new().await;
+  let service = service().await;
   let id = filed(&service, "Handed", "brief").await;
 
   shared(&service, id, MEMBER).await;
@@ -176,7 +188,7 @@ async fn ending_a_share_refuses_the_read_again() {
 
 #[tokio::test]
 async fn a_member_shares_nothing_on() {
-  let service = Service::new().await;
+  let service = service().await;
   let id = filed(&service, "Handed", "brief").await;
   let members = format!("/documents/{id}/members");
   let body = json!({ "users": [MEMBER], "permission": "read" });
@@ -213,7 +225,7 @@ async fn a_member_shares_nothing_on() {
 
 #[tokio::test]
 async fn a_member_is_given_reading_alone() {
-  let service = Service::new().await;
+  let service = service().await;
   let id = filed(&service, "Handed", "brief").await;
   let members = format!("/documents/{id}/members");
   let refused = service
@@ -264,7 +276,7 @@ async fn a_member_is_given_reading_alone() {
 
 #[tokio::test]
 async fn a_link_opens_its_document_whoever_it_is_shared_with() {
-  let service = Service::new().await;
+  let service = service().await;
   let handed = filed(&service, "Handed", "brief").await;
   let kept = filed(&service, "Kept", "report").await;
   let mut tokens = Vec::new();
@@ -306,7 +318,7 @@ async fn a_link_opens_its_document_whoever_it_is_shared_with() {
 
 #[tokio::test]
 async fn a_document_let_go_of_takes_its_member_shares_with_it() {
-  let service = Service::new().await;
+  let service = service().await;
   let id = filed(&service, "Handed", "brief").await;
 
   shared(&service, id, MEMBER).await;

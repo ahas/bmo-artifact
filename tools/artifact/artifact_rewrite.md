@@ -19,7 +19,7 @@ bmo use artifact/artifact_rewrite --json '{"documentId": <id>, "labels": {"categ
 
 ## Answer
 
-The document as rewritten: `id`, `kind`, `title`, `description`, `labels`, `scope`, `actorName`, `owner`,
+The document as rewritten: `id`, `kind`, `title`, `description`, `labels`, `scope`, `actorName`, `owner`, `ownerUnit`,
 `createdAt`, `changedAt`, `attachmentCount`, `hasPicture`, `permission`.
 
 ## Refusals
@@ -35,7 +35,7 @@ An answer with `isError: true` is a refusal; its text says why.
 | `bad-request`: `a title, where one is given, is not empty` | Leave `title` out, or pass a real one. |
 | `bad-request`: `the body is empty` | Pass the whole new body. |
 | `too-large` | The call is over 96 MiB. Shorten the body. |
-| `the session acts for no account` | Stop: this session cannot reach documents. Report it; do not retry. |
+| `the session acts for no account and no unit` | Stop: this session cannot reach documents. Report it; do not retry. |
 | Text starting `ERROR:` | The tool's deployment is broken. Report the text; do not retry. |
 | `bad-request`: `the arguments are not the shape this tool takes` | Fix the argument the text names and call again. |
 | `unauthorized` | The deployment's token is wrong. Report it; do not retry. |

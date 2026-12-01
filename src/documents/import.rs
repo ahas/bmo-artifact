@@ -18,6 +18,7 @@ use crate::Refusal;
 use crate::helpers::marks::fill_marks;
 use crate::places::Places;
 use crate::reader::{PageReader, Picture};
+use crate::store::reach::Owner;
 use crate::wire::{Attachment, DocumentInput, Labels};
 use crate::wording::Import;
 
@@ -30,8 +31,8 @@ pub struct Asked<'a> {
   pub title: Option<&'a str>,
   pub scope: Option<&'a str>,
   pub actor_name: &'a str,
-  /// The account the document is filed for, none for a document with no owner.
-  pub owner: Option<&'a str>,
+  /// The account or the unit the document is filed for, none for a document with no owner.
+  pub owner: Option<Owner<'a>>,
 }
 
 /// A page imported: its document's number and the files it keeps.

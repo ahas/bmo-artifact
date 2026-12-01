@@ -13,9 +13,9 @@ use crate::wire::{
   Attachment, AttachmentInput, AttachmentPage, ContentQuery, Document, DocumentChange, DocumentInput,
   DocumentKindPage, DocumentPage, DocumentReadsPage, DocumentReadsQuery, DocumentsQuery, DryRunQuery,
   EventPage, EventsQuery, Health, Import, ImportInput, LabelValuePage, LabelValuesQuery, MemberShare,
-  MemberShareChange, MemberShareInput, MemberSharePage, PageQuery, Publication, RecentReadsPage, Reference,
-  ReferencePage, ScopeHolding, Share, ShareInput, SharePage, SharesQuery, StorageEntry, StorageInput,
-  StoragePlaces, UnitShareInput, UnitSharePage, WireError,
+  MemberShareChange, MemberShareInput, MemberSharePage, OWNER_UNIT_HEADER, PageQuery, Publication,
+  RecentReadsPage, Reference, ReferencePage, ScopeHolding, Share, ShareInput, SharePage, SharesQuery,
+  StorageEntry, StorageInput, StoragePlaces, UnitShareInput, UnitSharePage, WireError,
 };
 
 // Everything but the unreserved characters is written percent-encoded in a path segment.
@@ -69,12 +69,28 @@ pub struct Content {
 /// archive verb act for (`docs/api.md`, "The harness plugin").
 pub const OWNER_ACCOUNT_VARIABLE: &str = "BMO_OWNER_ACCOUNT";
 
-/// The client of one service, at its address, presenting its token, acting for an account where it names one.
+/// The environment variable a supervisor's program filed under a unit holds that unit's number in, which the MCP
+/// server and the archive verb act for where the program holds no account (`docs/api.md`, "The harness plugin").
+pub const OWNER_UNIT_VARIABLE: &str = "BMO_OWNER_UNIT";
+
+/// Whom a client acts for on every call.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ActingFor {
+  /// No owner: the service reads it only what a live share link opens, and files nothing for it.
+  Nobody,
+  /// An account, named in `Owner-Key`.
+  Account(String),
+  /// An organisation unit, named in `Owner-Unit`.
+  Unit(i64),
+}
+
+/// The client of one service, at its address, presenting its token, acting for an account or a unit where it names
+/// one.
 #[derive(Clone, Debug)]
 pub struct ArtifactClient {
   address: String,
   token: String,
-  account: Option<String>,
+  acting_for: ActingFor,
   http: reqwest::Client,
 }
 
@@ -84,22 +100,54 @@ impl ArtifactClient {
     Self {
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
-      account: None,
+      acting_for: ActingFor::Nobody,
       http: reqwest::Client::new(),
     }
   }
 
-  /// The same client acting for `account` on every call, named in `Owner-Key`; none, or an empty one, acts for
-  /// no account and reaches every document.
-  pub fn for_account(mut self, account: Option<String>) -> Self {
-    self.account = account.filter(|account| !account.is_empty());
+  /// The same client acting for `acting_for` on every call.
+  pub fn acting(mut self, acting_for: ActingFor) -> Self {
+    self.acting_for = acting_for;
     self
   }
 
-  /// The same client acting for the account the process's environment holds in `BMO_OWNER_ACCOUNT`, none where it
-  /// is unset or empty.
-  pub fn for_environment_account(self) -> Self {
-    self.for_account(std::env::var(OWNER_ACCOUNT_VARIABLE).ok())
+  /// The same client acting for `account` on every call, named in `Owner-Key`; none, or an empty one, acts for
+  /// no owner and reads only what a live share link opens.
+  pub fn for_account(self, account: Option<String>) -> Self {
+    self.acting(match account.filter(|account| !account.is_empty()) {
+      Some(account) => ActingFor::Account(account),
+      None => ActingFor::Nobody,
+    })
+  }
+
+  /// The same client acting for `unit` on every call, named in `Owner-Unit`; none acts for no owner and reads only
+  /// what a live share link opens.
+  pub fn for_unit(self, unit: Option<i64>) -> Self {
+    self.acting(unit.map_or(ActingFor::Nobody, ActingFor::Unit))
+  }
+
+  /// The same client acting for the owner the process's environment names: the account `BMO_OWNER_ACCOUNT` holds,
+  /// else the unit `BMO_OWNER_UNIT` holds, a variable unset or empty naming nothing. Refused where the unit's
+  /// variable holds no whole number.
+  pub fn for_environment_owner(self) -> Result<Self, String> {
+    let named = |name: &str| {
+      std::env::var(name)
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+    };
+
+    if let Some(account) = named(OWNER_ACCOUNT_VARIABLE) {
+      return Ok(self.for_account(Some(account)));
+    }
+
+    match named(OWNER_UNIT_VARIABLE) {
+      Some(unit) => match unit.parse() {
+        Ok(unit) => Ok(self.for_unit(Some(unit))),
+        Err(_) => Err(format!("{OWNER_UNIT_VARIABLE} names a unit by its number, not {unit:?}")),
+      },
+      None => Ok(self),
+    }
   }
 
   /// The client of the service the settings name: at `address` where one is given, else at the settings'
@@ -113,9 +161,10 @@ impl ArtifactClient {
   fn request(&self, method: Method, path: &str) -> RequestBuilder {
     let request = self.http.request(method, format!("{}{path}", self.address)).bearer_auth(&self.token);
 
-    match &self.account {
-      Some(account) => request.header(OWNER_KEY_HEADER, account),
-      None => request,
+    match &self.acting_for {
+      ActingFor::Account(account) => request.header(OWNER_KEY_HEADER, account),
+      ActingFor::Unit(unit) => request.header(OWNER_UNIT_HEADER, unit.to_string()),
+      ActingFor::Nobody => request,
     }
   }
 

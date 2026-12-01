@@ -257,9 +257,18 @@
             "type": "object"
           },
           "owner": {
-            "description": "The account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document\nwith no owner (`docs/artifact.md`, \"Owners\").",
+            "description": "The account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document\nan account does not own (`docs/artifact.md`, \"Owners\").",
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "ownerUnit": {
+            "default": null,
+            "description": "The number of the organisation unit that owns it, as `Owner-Unit` named it when it was filed; null for a\ndocument a unit does not own. A document has at most one of `owner` and `ownerUnit`, and one with neither has\nno owner.",
+            "format": "int64",
+            "type": [
+              "integer",
               "null"
             ]
           },
@@ -272,7 +281,7 @@
                 "type": "null"
               }
             ],
-            "description": "For an account reader that reads the document alone, through a share, the permission it reads it under;\nabsent where the reader reaches it wholly, and in every event (`docs/api.md`, \"Readers\")."
+            "description": "For a reader that reads the document alone, through a share or a share link, the permission it reads it under;\nabsent where the reader reaches it wholly, and in every event (`docs/api.md`, \"Readers\")."
           },
           "scope": {
             "description": "What it is held under; null where none was given.",
@@ -292,6 +301,7 @@
           "scope",
           "actorName",
           "owner",
+          "ownerUnit",
           "labels",
           "description",
           "attachmentCount",
@@ -1317,14 +1327,32 @@
       "UnitHeld": {
         "description": "What a unit's removal counts and takes.",
         "properties": {
+          "documents": {
+            "description": "The documents it owns.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "imports": {
+            "description": "The imports it asked for.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "reads": {
+            "description": "Its reads of documents.",
+            "format": "int64",
+            "type": "integer"
+          },
           "unit-shares": {
-            "description": "The documents shared with it.",
+            "description": "The documents of other owners shared with it.",
             "format": "int64",
             "type": "integer"
           }
         },
         "required": [
-          "unit-shares"
+          "documents",
+          "unit-shares",
+          "imports",
+          "reads"
         ],
         "type": "object"
       },
@@ -1397,7 +1425,7 @@
     },
     "securitySchemes": {
       "bearer": {
-        "description": "The service's token, or the console's, as the settings name them; the console's reaches each operation as its x-console says, under the Owner-Role and Owner-Key headers where it is a screen's; the console face, its x-console face, takes the console's alone.",
+        "description": "The service's token, or the console's, as the settings name them. The service's acts for the account Owner-Key names or the unit Owner-Unit names, and reads only what a live share link opens where it names neither; the console's reaches each operation as its x-console says, under the Owner-Role and Owner-Key headers where it is a screen's; the console face, its x-console face, takes the console's alone.",
         "scheme": "bearer",
         "type": "http"
       }
@@ -1821,7 +1849,8 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
-          "forbidden"
+          "forbidden",
+          "upstream-failed"
         ],
         "x-console": "closed"
       }
@@ -3113,8 +3142,9 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "forbidden",
           "gone",
-          "forbidden"
+          "upstream-failed"
         ],
         "x-console": "closed"
       }
@@ -3321,13 +3351,13 @@
                 }
               }
             },
-            "description": "Remove the unit for good: it is taken off every document shared with it."
+            "description": "Remove the unit for good: its documents let go of, its shares, imports and reads forgotten."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Remove the unit for good: it is taken off every document shared with it.",
+        "summary": "Remove the unit for good: its documents let go of, its shares, imports and reads forgotten.",
         "tags": [
           "removal"
         ],
@@ -3619,7 +3649,8 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
-          "forbidden"
+          "forbidden",
+          "upstream-failed"
         ],
         "x-console": "closed"
       }
@@ -3798,8 +3829,9 @@
         "x-codes": [
           "unauthorized",
           "bad-request",
+          "forbidden",
           "not-found",
-          "forbidden"
+          "upstream-failed"
         ],
         "x-console": "closed"
       },
@@ -3837,8 +3869,10 @@
         ],
         "x-codes": [
           "unauthorized",
+          "bad-request",
+          "forbidden",
           "not-found",
-          "forbidden"
+          "upstream-failed"
         ],
         "x-console": "closed"
       }

@@ -21,7 +21,7 @@ An answer with `isError: true` is a refusal; its text says why.
 | Refusal | What to do |
 |---|---|
 | `not-found`: `no share link has this token` | List the live links with `artifact/artifact_shares` and use a token from there. |
-| `the session acts for no account` | Stop: this session cannot reach documents. Report it; do not retry. |
+| `the session acts for no account and no unit` | Stop: this session cannot reach documents. Report it; do not retry. |
 | Text starting `ERROR:` | The tool's deployment is broken. Report the text; do not retry. |
 | `bad-request`: `the arguments are not the shape this tool takes` | Fix the argument the text names and call again. |
 | `unauthorized` | The deployment's token is wrong. Report it; do not retry. |

@@ -21,6 +21,7 @@ use serde_json::{Map, Value};
 use crate::Refusal;
 use crate::accounts::{Accounts, DECLARED_BY};
 use crate::settings::Settings;
+use crate::store::reach::Owner;
 use crate::wire::{StorageField, StorageFieldShape, StoragePlace};
 
 /// The delegation chain's setting that chooses a new document's place (`docs/artifact.md`, "The setting").
@@ -146,6 +147,7 @@ pub fn setting() -> ChainKind {
     unit_permission: "manage".to_owned(),
     person_writer: ChainPersonWriter::Heads,
     person_raises: false,
+    titles: Default::default(),
   }
 }
 
@@ -329,24 +331,29 @@ impl Places {
     })
   }
 
-  /// The place a new document of `owner` is filed at, as the delegation chain's storage setting resolves for them:
-  /// the local place for a document with no owner and wherever the chain says nothing.
-  pub async fn choose(&self, owner: Option<&str>) -> Result<Chosen, Refusal> {
-    let Some(owner) = owner else {
-      return Ok(Chosen {
-        place: self.local(),
-        value: None,
-        company: None,
-      });
+  /// The place a new document of `owner` is filed at, as the delegation chain's storage setting resolves for the
+  /// account that owns it, or at the unit that owns it: the local place for a document with no owner and wherever
+  /// the chain says nothing.
+  pub async fn choose(&self, owner: Option<Owner<'_>>) -> Result<Chosen, Refusal> {
+    let accounts = &self.grounds.accounts;
+    let (storage, named) = match owner {
+      Some(Owner::Account(account)) => (accounts.storage_of(account).await?, format!("account {account}")),
+      Some(Owner::Unit(unit)) => (accounts.storage_of_unit(unit).await?, format!("unit {unit}")),
+      None => {
+        return Ok(Chosen {
+          place: self.local(),
+          value: None,
+          company: None,
+        });
+      }
     };
-    let storage = self.grounds.accounts.storage_of(owner).await?;
     let value = match storage.value {
       Some(value) => Some(judged(&value).map_err(|why| {
-        Refusal::upstream(format!("the storage setting standing for account {owner} does not read: {why}"))
+        Refusal::upstream(format!("the storage setting standing for {named} does not read: {why}"))
       })?),
       None => None,
     };
-    let place = self.open(value.as_ref(), Some(owner))?;
+    let place = self.open(value.as_ref(), owner.and_then(Owner::account))?;
 
     Ok(Chosen {
       place,

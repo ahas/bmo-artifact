@@ -77,6 +77,22 @@ impl Accounts {
     }
   }
 
+  /// The units an account standing in `unit` would stand in or under: the company first and every unit down to
+  /// `unit` itself. None where no account service is named, or where the account service knows no such unit.
+  pub async fn units_of_unit(&self, unit: i64) -> Result<Vec<i64>, Refusal> {
+    if matches!(self.client, Ok(None)) {
+      return Ok(Vec::new());
+    }
+
+    match self.client()?.unit(unit).await {
+      Ok(standing) => Ok(standing.path.iter().map(|unit| unit.id).collect()),
+      Err(ClientFailure::Answered {
+        status: NOT_FOUND, ..
+      }) => Ok(Vec::new()),
+      Err(why) => Err(failed(why)),
+    }
+  }
+
   /// Whether `user` is the platform administrator, as the account service answers it. No where the call names no
   /// user, where no account service is named, or where the account service knows no such user; refused where it
   /// fails.
@@ -149,15 +165,30 @@ impl Accounts {
   /// undeclared. Nothing is said where no account service is named, where `user` does not stand, and where the
   /// setting stays undeclared.
   pub async fn storage_of(&self, user: &str) -> Result<Storage, Refusal> {
+    self
+      .storage_resolved(ChainResolveAsk {
+        person: Some(user.to_owned()),
+        ..ChainResolveAsk::default()
+      })
+      .await
+  }
+
+  /// The storage setting resolved at `unit`, as `storage_of` resolves it for a person.
+  pub async fn storage_of_unit(&self, unit: i64) -> Result<Storage, Refusal> {
+    self
+      .storage_resolved(ChainResolveAsk {
+        unit: Some(unit),
+        ..ChainResolveAsk::default()
+      })
+      .await
+  }
+
+  async fn storage_resolved(&self, ask: ChainResolveAsk) -> Result<Storage, Refusal> {
     if matches!(self.client, Ok(None)) {
       return Ok(Storage::default());
     }
 
     let client = self.client()?;
-    let ask = ChainResolveAsk {
-      person: Some(user.to_owned()),
-      ..ChainResolveAsk::default()
-    };
     let key = crate::places::SETTING;
     let resolved = match client.resolve_chain(key, &ask).await {
       Err(ClientFailure::Answered {

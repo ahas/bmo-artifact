@@ -1,12 +1,17 @@
 //! The schema's starting point (docs/layout.md, "Storage"): a blank database gets the baseline whole, an install holding the
 //! record of the last release before 1.0.0 is taken as it stands, and one holding part of it is refused.
 
+use bmo_artifact::store::migration::m20261201_000001_owner_units::NAME as OWNER_UNITS;
 use bmo_artifact::store::migration::{BASELINE, BEFORE, MIGRATIONS_TABLE};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
 use crate::support::scratch::Scratch;
 
 const SCHEMA: &str = include_str!("../src/store/migration/baseline.sql");
+/// The migrations after the baseline, in their order.
+const AFTER: &[&str] = &[include_str!("../src/store/migration/owner_units.sql")];
+/// Every migration's name, in its order.
+const RECORDED: [&str; 2] = [BASELINE, OWNER_UNITS];
 
 // Every column and index of the store but the record's, in one line.
 fn shape_sql() -> String {
@@ -69,26 +74,36 @@ async fn a_blank_database_gets_the_baseline_whole() {
   let scratch = &laid_scratch;
   let laid = scratch.db().clone();
   laid.execute_unprepared(SCHEMA).await.unwrap();
+  for migration in AFTER {
+    laid.execute_unprepared(migration).await.unwrap();
+  }
 
   assert_eq!(shape(&migrated).await, shape(&laid).await);
-  assert_eq!(recorded(&migrated).await, [BASELINE]);
+  assert_eq!(recorded(&migrated).await, RECORDED);
 }
 
 #[tokio::test]
 async fn an_install_at_the_last_release_before_the_baseline_only_has_its_record_rewritten() {
   let scratch = Scratch::blank().await;
   let db = installed(&scratch, BEFORE.len()).await;
-  let before = shape(&db).await;
+  let laid_scratch = Scratch::blank().await;
+  let laid = laid_scratch.db().clone();
+  laid.execute_unprepared(SCHEMA).await.unwrap();
+  for migration in AFTER {
+    laid.execute_unprepared(migration).await.unwrap();
+  }
+  let after = shape(&laid).await;
 
+  // The baseline's schema stands as it was, and only the migrations after it run.
   bmo_artifact::store::migration::migrate(&db).await.unwrap();
-  assert_eq!(recorded(&db).await, [BASELINE]);
-  assert_eq!(shape(&db).await, before);
+  assert_eq!(recorded(&db).await, RECORDED);
+  assert_eq!(shape(&db).await, after);
   assert_eq!(texts(&db, "SELECT COUNT(*)::text FROM events").await, ["1"]);
 
-  // A second start finds the baseline recorded and changes nothing.
+  // A second start finds every migration recorded and changes nothing.
   bmo_artifact::store::migration::migrate(&db).await.unwrap();
-  assert_eq!(recorded(&db).await, [BASELINE]);
-  assert_eq!(shape(&db).await, before);
+  assert_eq!(recorded(&db).await, RECORDED);
+  assert_eq!(shape(&db).await, after);
 }
 
 #[tokio::test]

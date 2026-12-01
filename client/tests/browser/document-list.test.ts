@@ -34,6 +34,7 @@ function documentOf(id: number) {
     scope: null,
     actorName: "tester",
     owner: null,
+    ownerUnit: null,
     labels: {},
     description: null,
     attachmentCount: 0,

@@ -24,11 +24,12 @@ impl Route for PublishDocument {
   const PATH: &'static str = "/publications";
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    let reader = Reader::of(&call);
+    let reader = Reader::of(&call)?;
+    let owner = reader.owner()?;
     let input: DocumentInput = call.json().await?;
     let standing = call.standing();
     let db = standing.db().await?;
-    let id = filing::file(db, &standing.places, &input, reader.owner()).await?;
+    let id = filing::file(db, &standing.places, &input, Some(owner)).await?;
     let filed = document(standing, id).await?.document;
 
     standing
@@ -70,7 +71,7 @@ impl Route for PublishDocument {
       parameters: Vec::new(),
       body: json_body::<DocumentInput>(generator),
       answers: vec![(201, json_answer::<Publication>(generator))],
-      codes: &["unauthorized", "bad-request"],
+      codes: &["unauthorized", "bad-request", "forbidden", "upstream-failed"],
     }
   }
 }

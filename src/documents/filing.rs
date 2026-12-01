@@ -13,6 +13,7 @@ use crate::Refusal;
 use crate::kinds::{self, Kind};
 use crate::places::{Located, Places};
 use crate::store::documents::{self, NewRow};
+use crate::store::reach::Owner;
 use crate::store::references;
 use crate::wire::{DocumentChange, DocumentInput};
 
@@ -136,7 +137,7 @@ pub async fn file(
   db: &DatabaseConnection,
   places: &Places,
   input: &DocumentInput,
-  owner: Option<&str>,
+  owner: Option<Owner<'_>>,
 ) -> Result<i64, Refusal> {
   let kind = kind_of(&input.kind)?;
   let body = input.body.as_deref().unwrap_or_default();
@@ -168,7 +169,7 @@ pub async fn file_markdown(
   db: &DatabaseConnection,
   places: &Places,
   input: &DocumentInput,
-  owner: Option<&str>,
+  owner: Option<Owner<'_>>,
   references: Vec<(String, Option<String>)>,
 ) -> Result<i64, Refusal> {
   let kind = kind_of(&input.kind)?;
@@ -183,7 +184,7 @@ async fn file_written(
   places: &Places,
   kind: &dyn Kind,
   input: &DocumentInput,
-  owner: Option<&str>,
+  owner: Option<Owner<'_>>,
   written: &Written,
 ) -> Result<i64, Refusal> {
   // The description the filer gives stands over the one read out of the body or the page.
@@ -206,7 +207,7 @@ async fn file_written(
 
   write_body(&tx, id, written).await?;
 
-  let folder = chosen.place.folder(id, owner).await?;
+  let folder = chosen.place.folder(id, owner.and_then(Owner::account)).await?;
   let at = Located {
     place: chosen.place,
     at: format!("{folder}/{}", written.file_name),

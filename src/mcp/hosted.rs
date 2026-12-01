@@ -1,7 +1,7 @@
 //! The tool a tool host places (`docs/api.md`, "The tool a tool host places"): the harness tools served as the
 //! entries of the tool host's namespace `artifact`. Each call is one process the host starts at home, handed the
 //! call and the session record on standard input and answered with one tool result on standard output, made
-//! through the service's own client acting for the record's `ownerAccount`.
+//! through the service's own client acting for the record's `ownerAccount`, else the unit its `labels.unit` names.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -13,7 +13,7 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 use super::tool::{LocalFile, tools};
 use super::{failed, listed};
-use crate::client::ArtifactClient;
+use crate::client::{ActingFor, ArtifactClient};
 use crate::settings::Settings;
 
 /// The call protocol the tool speaks.
@@ -27,9 +27,9 @@ pub const DATA_ROOT_VARIABLE: &str = "BMO_DATA_DIR";
 /// The deployment's local settings, under the data root.
 pub const LOCAL_SETTINGS: &str = "env/artifact.toml";
 
-/// What a hosted call is refused with where its record names no account.
-const NO_ACCOUNT: &str = "the session acts for no account, so the hosted artifact tools refuse it: they act \
-  for the account a session's record names and never reach every document";
+/// What a hosted call is refused with where its record names no account and no unit.
+const NO_OWNER: &str = "the session acts for no account and no unit, so the hosted artifact tools refuse it: they \
+  act for the account a session's record names, else the unit its labels name, and never call naming no owner";
 
 /// What the tool host hands a call, as far as this tool reads it.
 #[derive(Debug, Deserialize)]
@@ -49,6 +49,28 @@ struct Handed {
 struct Record {
   #[serde(default)]
   owner_account: Option<String>,
+  /// The issuer's own metadata, read leniently: a record whose labels are absent, null or of any other shape names no
+  /// unit.
+  #[serde(default)]
+  labels: Option<Value>,
+}
+
+impl Record {
+  /// Whom a call acts for: the account the record names, else the unit its `unit` label names, a positive whole
+  /// number written as a number or as its digits; none where it names neither.
+  fn owner(&self) -> Option<ActingFor> {
+    if let Some(account) = self.owner_account.clone().filter(|account| !account.is_empty()) {
+      return Some(ActingFor::Account(account));
+    }
+
+    let unit = match self.labels.as_ref()?.get("unit")? {
+      Value::Number(number) => number.as_i64(),
+      Value::String(digits) => digits.trim().parse().ok(),
+      _ => None,
+    };
+
+    unit.filter(|unit| *unit > 0).map(ActingFor::Unit)
+  }
 }
 
 /// One entry of the tool's manifest, as the harness tool it serves states it.
@@ -124,9 +146,10 @@ async fn called(handed: Handed, settings_dir: &Path, data_root: Option<&Path>) -
   else {
     return refused(format!("this tool holds no entry {entry}"));
   };
-  let Some(account) = handed.session.owner_account.filter(|account| !account.is_empty()) else {
-    return refused(NO_ACCOUNT);
+  let Some(owner) = handed.session.owner() else {
+    return refused(NO_OWNER);
   };
+
   let arguments = handed.arguments.unwrap_or_else(|| Value::Object(Map::new()));
 
   if let Some(file) = tool
@@ -149,7 +172,7 @@ async fn called(handed: Handed, settings_dir: &Path, data_root: Option<&Path>) -
        ${DATA_ROOT_VARIABLE}/{LOCAL_SETTINGS}"
     ));
   };
-  let client = ArtifactClient::of_settings(&settings, None).for_account(Some(account));
+  let client = ArtifactClient::of_settings(&settings, None).acting(owner);
 
   match tool.call(client, arguments).await {
     Ok(answer) => CallToolResult::structured(answer),

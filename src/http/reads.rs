@@ -11,23 +11,30 @@ use crate::plumbing::openapi::{Operation, id_parameter, json_answer, query};
 use crate::store::{page_limit, reads};
 use crate::wire::{DocumentReadsPage, DocumentReadsQuery, RecentReadsPage};
 
-/// Who a read is kept for: an account by its key, or a browser reading through a share link by the token it keeps
-/// for itself. The two never meet, so an account key never counts as a browser's token.
+/// Who a read is kept for: an account by its key, a unit by its number, or a browser reading through a share link
+/// by the token it keeps for itself. None of them meets another, so an account key never counts as a unit's number
+/// or a browser's token.
 pub enum ReadBy<'a> {
   Account(&'a str),
+  Unit(i64),
   Visitor(&'a str),
 }
 
 impl<'a> ReadBy<'a> {
-  /// The reader a console call keeps reads for and reads its own back as: its account, or the one reader standing
+  /// The reader a call keeps reads for and reads its own back as: its account, its unit, or the one reader standing
   /// for every caller without an account.
   fn of(reader: &'a Reader) -> Self {
-    Self::Account(reader.owner().unwrap_or_default())
+    match reader {
+      Reader::Unit(unit) => Self::Unit(*unit),
+      Reader::Account(_) | Reader::Keyless => Self::Account(reader.key()),
+    }
   }
 
-  fn key(&self) -> String {
+  /// The key the reads of this reader are kept under.
+  pub fn key(&self) -> String {
     match self {
       Self::Account(key) => format!("account:{key}"),
+      Self::Unit(unit) => format!("unit:{unit}"),
       Self::Visitor(token) => format!("visitor:{token}"),
     }
   }
@@ -55,7 +62,7 @@ impl Route for KeepRead {
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let id = reached(&mut call).await?;
-    let reader = Reader::of(&call);
+    let reader = Reader::of(&call)?;
 
     keep_read(call.standing(), id, ReadBy::of(&reader)).await?;
 
@@ -87,9 +94,8 @@ impl Route for ListDocumentReads {
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: DocumentReadsQuery = call.query()?;
     let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
-    let listing = Reader::of(&call).listing(call.standing()).await?;
-    let account = listing.as_ref().map(|listing| listing.account());
-    let (items, more) = reads::most_read(call.standing().db().await?, limit, account.as_ref()).await?;
+    let listing = Reader::of(&call)?.listing(call.standing()).await?;
+    let (items, more) = reads::most_read(call.standing().db().await?, limit, &listing.reader()).await?;
 
     Ok(answer(StatusCode::OK, &DocumentReadsPage { items, more }))
   }
@@ -119,11 +125,10 @@ impl Route for ListRecentReads {
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: DocumentReadsQuery = call.query()?;
     let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
-    let reader = Reader::of(&call);
+    let reader = Reader::of(&call)?;
     let listing = reader.listing(call.standing()).await?;
-    let account = listing.as_ref().map(|listing| listing.account());
     let by = ReadBy::of(&reader).key();
-    let (items, more) = reads::recent(call.standing().db().await?, &by, limit, account.as_ref()).await?;
+    let (items, more) = reads::recent(call.standing().db().await?, &by, limit, &listing.reader()).await?;
 
     Ok(answer(StatusCode::OK, &RecentReadsPage { items, more }))
   }

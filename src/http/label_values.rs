@@ -27,10 +27,9 @@ impl Route for ListLabelValues {
       return Err(Refused::bad("key names the label whose values are asked"));
     }
 
-    let listing = Reader::of(&call).listing(call.standing()).await?;
-    let account = listing.as_ref().map(|listing| listing.account());
-    let (items, more) =
-      documents::label_values(call.standing().db().await?, key, limit, account.as_ref()).await?;
+    let listing = Reader::of(&call)?.listing(call.standing()).await?;
+    let reader = listing.reader();
+    let (items, more) = documents::label_values(call.standing().db().await?, key, limit, &reader).await?;
 
     Ok(answer(StatusCode::OK, &LabelValuePage { items, more }))
   }

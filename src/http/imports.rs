@@ -44,7 +44,7 @@ async fn run(standing: Arc<Standing>, asked: imports::Asked) -> Result<(), Refus
       title: asked.title.as_deref(),
       scope,
       actor_name: &asked.actor_name,
-      owner: asked.owner.as_deref(),
+      owner: asked.owned_by(),
     },
   )
   .await;
@@ -88,10 +88,11 @@ impl Route for MakeImport {
       return Err(Refused::bad("an import needs an actorName"));
     }
 
-    let reader = Reader::of(&call);
+    let reader = Reader::of(&call)?;
+    let owner = reader.owner()?;
     let standing = call.shared();
     let db = standing.db().await?;
-    let asked = imports::insert(db, &input, reader.owner()).await?;
+    let asked = imports::insert(db, &input, owner).await?;
     let made = asked.import.clone();
 
     standing
@@ -122,7 +123,7 @@ impl Route for MakeImport {
       parameters: Vec::new(),
       body: json_body::<ImportInput>(generator),
       answers: vec![(201, json_answer::<Import>(generator))],
-      codes: &["unauthorized", "bad-request"],
+      codes: &["unauthorized", "bad-request", "forbidden"],
     }
   }
 }
@@ -137,11 +138,13 @@ impl Route for ReadImport {
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let id = call.path_id("importId").await?;
-    let reader = Reader::of(&call);
-    // An account reads the imports it asked for alone; any other reads to it as one that does not stand.
+    let reader = Reader::of(&call)?;
+    // An owner reads the imports it asked for alone; any other reads to it as one that does not stand, and so does
+    // every import to a call naming no owner.
+    let owner = reader.owner().ok();
     let asked = imports::read(call.standing().db().await?, id)
       .await?
-      .filter(|asked| matches!(reader, Reader::Platform) || asked.owner.as_deref() == reader.owner())
+      .filter(|asked| owner.is_some() && asked.owned_by() == owner)
       .ok_or_else(|| Refusal::absent(format!("there is no import {id}")))?;
 
     Ok(answer(StatusCode::OK, &asked.import))

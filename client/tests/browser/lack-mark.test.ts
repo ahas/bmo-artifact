@@ -43,6 +43,7 @@ function filed(id: number, kind: string, title: string, labels: Record<string, s
     scope: null,
     actorName: "tester",
     owner: null,
+    ownerUnit: null,
     labels,
     description: `About ${title.toLowerCase()}`,
     attachmentCount: 0,

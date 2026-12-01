@@ -11,7 +11,8 @@ repository.
 - **The files beside each document.** Pictures, sound, video, text files and any other file, shown or
   played where the document is read.
 - **The pages each document refers to,** with what each page says of itself for a preview.
-- **Each document's owner,** the account that filed it, which alone reads it until it shares it (「Owners」).
+- **Each document's owner,** the account or the organisation unit that filed it, which alone reads it until it
+  shares it (「Owners」).
 - **Share links,** each opening one document for whoever holds it.
 - **Member shares,** each opening one document to read to one member of the owner's company.
 - **Unit shares,** each opening one document to read to everyone standing in or under one organisation unit of
@@ -81,7 +82,7 @@ settings; no other unit reads or writes the database, and no other unit writes a
 
 | Table | One row per | What it holds |
 |---|---|---|
-| `searches` | document | its kind, title, scope, actor, owner, labels, description, its file's path, the company and the place it was filed under, and its times |
+| `searches` | document | its kind, title, scope, actor, owning account or owning unit, labels, description, its file's path, the company and the place it was filed under, and its times |
 | `search_findings` | piece of a document's body | the body's words the search reads; a document filed here keeps its body as one piece |
 | `search_sources` | reference | the page's address and title, and the piece of the body that refers to it |
 | `archive_attachments` | kept file | what it is read as, its type, size, name, role, path and when it was kept |
@@ -91,7 +92,7 @@ settings; no other unit reads or writes the database, and no other unit writes a
 | `artifact_member_shares` | document shared with one member | its document, the member's account key, the permission and when it was shared |
 | `artifact_unit_shares` | document shared with one organisation unit | its document, the unit's number as the account service keeps it, and when it was shared |
 | `artifact_reads` | one reader's day on one document | its document, the reader, the day and when the reader last opened it that day |
-| `imports` | import | the address asked, the title, scope, actor and owner asked, its state, its document or why it failed |
+| `imports` | import | the address asked, the title, scope, actor and owning account or unit asked, its state, its document or why it failed |
 | `events` | event | its kind, when it was kept, the scope of its member and the member |
 
 - **The tables keep their names and their old columns,** since the documents a deployment brings in from
@@ -125,9 +126,12 @@ settings; no other unit reads or writes the database, and no other unit writes a
   names no kind is a location of the local place as it stands, so the files kept before places were named are
   read where they are and never moved.
 - **The place is chosen when a document is filed,** by the setting `artifact.storage` of the account
-  service's delegation chain, resolved for the document's owner (「The setting」).
+  service's delegation chain, resolved for the account that owns the document (「The setting」).
   - A document with no owner, an owner the account service does not know, a chain that says nothing, and a
     service whose settings name no account service, all file at the local place.
+  - A document a unit owns is placed by the setting resolved at that unit. A place that needs a person refuses
+    it, as it refuses a document with no owner: a SharePoint place whose folder names `{login}`, or that names no
+    `account` to borrow the token for, and every synced place.
   - Where the account service is named and fails, the filing is refused and nothing is written, so a document
     whose company keeps its files elsewhere is never left on this machine instead.
 - **A document keeps what it was filed under:** its owner's company, the first unit of the owner's chain, and
@@ -273,45 +277,51 @@ settings; no other unit reads or writes the database, and no other unit writes a
 
 ## Owners
 
-- **A document's owner is the account that filed it.** The account is the one the filing call names in
-  `Owner-Key` on the service's token (docs/api.md, 「Readers」), never a field of the body: a caller's body is its
-  own word, and the header is set by whoever holds the service's credential.
-  - **A supervisor files under the account its program holds.** Agency writes the account a supervisor acts for
-    into its program's `BMO_OWNER_ACCOUNT`, and the MCP server and the archive verb, started in that program, name
-    that account on every call. A supervisor of an account acts for its user: what it files is its user's, and
-    what it reads is what its user reads. A supervisor of no account and no unit holds the administrator's account,
-    so it files the platform's own documents and reads as the administrator reads.
-  - **A caller naming no account files a document with no owner:** a research run, every other service that calls
-    on this service's token without `Owner-Key`, and a supervisor whose program holds no account, which is one
-    filed under a unit or one of no account where no administrator is recorded. A row that keeps no owner reads as
-    such a document.
+- **A document's owner is the account or the organisation unit that filed it,** one of the two and never both. The
+  owner is the one the filing call names on the service's token, an account in `Owner-Key` or a unit in
+  `Owner-Unit` (docs/api.md, 「Readers」), never a field of the body: a caller's body is its own word, and the header
+  is set by whoever holds the service's credential.
+  - **A supervisor files under the owner its program holds.** Agency writes the owner a supervisor acts for into its
+    program's environment, an account in `BMO_OWNER_ACCOUNT` or a unit in `BMO_OWNER_UNIT`, and a job's program
+    carries the variables of the supervisor that ordered it. The MCP server and the archive verb, started in that
+    program, name that owner on every call. A supervisor of an account acts for its user: what it files is its
+    user's, and what it reads is what its user reads. A supervisor filed under a unit acts for the unit: what it
+    files is the unit's, and what it reads is what the unit reads. A supervisor of no account and no unit holds the
+    administrator's account, so it files the platform's own documents and reads as the administrator reads.
+  - **Every caller names an owner.** A call on the service's token naming none files nothing and changes nothing; it
+    reads only what a live share link opens, as anyone holding the link could (docs/api.md, 「Readers」). A row
+    that keeps neither an owning account nor an owning unit is a document with no owner, which no call files.
 - **A new document is its owner's alone.** Its owner reads it, rewrites it, attaches to it, lets go of it and shares
-  it; no other account reads it until it is shared, not even the head of the owner's unit, nor the platform
+  it; no other account or unit reads it until it is shared, not even the head of the owner's unit, nor the platform
   administrator. Lists, searches, label counts and the share links listed hold only what a reader reads, and a
   document a reader does not read answers as one that does not stand, so its number tells them nothing.
-- **The platform administrator has no reach of his own into another account's documents.** A document another
-  account owns reaches him only where it was named to him: shared with his account, or with a unit he stands in or
+- **A unit reads as an account standing in it would,** through the unit shares of its own unit and the units above
+  it, and owns the documents filed in its name. The heads of a unit reach the documents the unit owns through the
+  console only as any account does: through a share.
+- **The platform administrator has no reach of his own into another owner's documents.** A document an account or
+  a unit owns reaches him only where it was named to him: shared with his account, or with a unit he stands in or
   under, read alone under the share's permission as any account reads it.
   - **What he keeps is the platform's own documents,** those with no owner: he reads, shares and changes them wholly,
     alone among the accounts, and they stand in his lists, searches and label counts.
+  - **The routes that reach every document,** the events and the scopes, are his account's alone.
   - **Whether an account is the administrator is the account service's answer** (docs/api.md, 「Readers」), asked
     where it decides a call, never a header a caller sets.
-- **A caller holding the service's token and naming no account is the platform's own call,** and reaches every
-  document, owned or not: the deployment's services that file, settle and let go of documents, granted the whole
-  store by holding the service's own credential.
+- **No caller reaches every document.** The deployment's services that file, settle and let go of documents each
+  name the account or the unit the work is for, or the administrator's account for the platform's own work.
 - **A document is shared three ways, each by its owner** (the administrator for a document with no owner): a share
   link, a member share and a unit share, each standing on its own terms and none ending another.
   - Whoever reads a document through a member share or a unit share reads it alone: never rewrites, attaches, lets
     go of or shares it on.
   - **Everything shared stays within the owner's company:** a member share and a unit share name an account or a
-    unit of the company the owner stands in, as the account service answers it when the share is made, and one of
-    another company is refused. A share link opens the document to whoever holds its token, wherever they stand.
+    unit of the company the owning account or the owning unit stands in, as the account service answers it when
+    the share is made, and one of another company is refused. A share link opens the document to whoever holds its
+    token, wherever they stand.
 - **An owner who leaves** keeps their documents: what was shared stays read through its shares, and what was never
   shared is sealed, since the departed account signs in no more and no other account reads it.
-- **An account deleted for good takes its documents with it.** The platform administrator's removal of an account
-  lets go of every document it owns as one document is let go of, takes it off every document shared with it, and
-  forgets its imports and its reads; a unit's removal takes the unit off every document shared with it (docs/api.md,
-  「Removing an account or a unit」).
+- **An owner deleted for good takes its documents with it.** The platform administrator's removal of an account lets
+  go of every document it owns as one document is let go of, takes it off every document shared with it, and forgets
+  its imports and its reads; a unit's removal lets go of every document the unit owns, takes the unit off every
+  document shared with it, and forgets its imports and its reads (docs/api.md, 「Removing an account or a unit」).
 
 ## Share links
 

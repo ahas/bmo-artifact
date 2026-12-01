@@ -104,10 +104,10 @@ impl Route for ListShares {
 
     // A cursor in milliseconds: the links made in the second it names were on the page it came from.
     let after = asked.after.map(|after| after.div_euclid(1000));
-    let listing = Reader::of(&call).listing(standing).await?;
-    let account = listing.as_ref().map(|listing| listing.account());
+    let listing = Reader::of(&call)?.listing(standing).await?;
+    let reader = listing.reader();
     let (links, more) =
-      shares::list(standing.db().await?, asked.document_id, after, limit, account.as_ref()).await?;
+      shares::list(standing.db().await?, asked.document_id, after, limit, &reader).await?;
     let address = &standing.settings.share.address;
 
     Ok(answer(
@@ -142,7 +142,7 @@ impl Route for MakeShare {
   const CONSOLE: ConsoleReach = ConsoleReach::Screen;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    let reader = Reader::of(&call);
+    let reader = Reader::of(&call)?;
     let asked: ShareInput = call.json().await?;
     let standing = call.standing();
     let now = now_ms();
@@ -232,7 +232,7 @@ impl Route for EndShare {
   const CONSOLE: ConsoleReach = ConsoleReach::Screen;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    let reader = Reader::of(&call);
+    let reader = Reader::of(&call)?;
     let token = call.path_text("token").await?;
     let standing = call.standing();
     let db = standing.db().await?;

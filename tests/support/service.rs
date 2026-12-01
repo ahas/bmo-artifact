@@ -1,6 +1,8 @@
 //! The service as a caller reaches it, stood up for one test: its router over a scratch database and a file
 //! root of the test's own, the web read through a stand-in reader whose pages and pictures the test names,
-//! every call presenting the token.
+//! every call presenting the token. A call on the service's token that names no owner of its own acts for
+//! `CALLER`, which a service with no account service of the test's own stands up as the platform administrator, in
+//! a stand-in account service of its own; a call meant to name no owner says so.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -10,9 +12,12 @@ use std::sync::{Arc, Mutex, OnceLock};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, Method, Request, StatusCode};
+use bmo_artifact::documents::filing;
 use bmo_artifact::plumbing::http::{Standing, router};
 use bmo_artifact::reader::{PageMarkup, PageReader, Picture, Preview, Reading};
 use bmo_artifact::settings::Settings;
+use bmo_artifact::store::documents;
+use bmo_artifact::wire::DocumentInput;
 use serde_json::Value;
 use tower::ServiceExt;
 
@@ -24,6 +29,11 @@ use super::scratch::Scratch;
 pub const TOKEN: &str = "service-token";
 /// The console's token.
 pub const CONSOLE_TOKEN: &str = "console-token";
+/// The account a call on the service's token acts for where it names no owner of its own.
+pub const CALLER: &str = "1";
+/// The company the stand-in account service of a service with no account service of the test's own places `CALLER`
+/// in.
+pub const COMPANY: i64 = 900;
 /// The address the settings put share links under.
 pub const SHARE_ADDRESS: &str = "https://documents.invalid/share";
 
@@ -194,8 +204,10 @@ pub struct Service {
   pub player: tempfile::TempDir,
   pub web: Arc<Web>,
   pub standing: Arc<Standing>,
-  /// The account service the settings name, where the test stands one up.
+  /// The account service the settings name.
   accounts: Option<String>,
+  /// The stand-in account service the service stood up for itself, where the test named none.
+  pub directory: Option<Arc<Directory>>,
   /// The settings the test sets beside the ones every test's service stands on.
   extra: Vec<(String, String)>,
   router: Router,
@@ -257,6 +269,20 @@ impl Service {
     extra: Vec<(String, String)>,
   ) -> Self {
     let scratch = Scratch::new().await;
+    let directory = match accounts {
+      Some(_) => None,
+      None => Some(Arc::new(Directory::default())),
+    };
+    let listening = match &directory {
+      Some(directory) => {
+        directory.unit(COMPANY, "Company", None);
+        directory.place(CALLER, COMPANY);
+        directory.administrator(CALLER);
+        Some(directory.listening().await)
+      }
+      None => None,
+    };
+    let accounts = accounts.or(listening.as_deref());
     let files = tempfile::tempdir().expect("a file root");
     let console = folder_of(bundle);
     let player = folder_of(player);
@@ -278,6 +304,7 @@ impl Service {
       web,
       standing: Arc::new(standing),
       accounts: accounts.map(str::to_owned),
+      directory,
       extra,
       router,
     }
@@ -330,8 +357,34 @@ impl Service {
     self.call_by(Some(TOKEN), method, uri, body, headers).await
   }
 
-  /// A call presenting `token`, or none, with the headers named.
+  /// A call presenting `token`, or none, with the headers named; one presenting the service's token and naming no
+  /// owner acts for `CALLER`.
   pub async fn call_by(
+    &self,
+    token: Option<&str>,
+    method: Method,
+    uri: &str,
+    body: Option<Value>,
+    headers: &[(&str, &str)],
+  ) -> Answered {
+    let names_owner = headers
+      .iter()
+      .any(|(name, _)| name.eq_ignore_ascii_case("owner-key") || name.eq_ignore_ascii_case("owner-unit"));
+    let mut headers = headers.to_vec();
+
+    if token == Some(TOKEN) && !names_owner {
+      headers.push(("owner-key", CALLER));
+    }
+
+    self.send(token, method, uri, body, &headers).await
+  }
+
+  /// A call on the service's token naming no owner.
+  pub async fn call_naming_no_owner(&self, method: Method, uri: &str, body: Option<Value>) -> Answered {
+    self.send(Some(TOKEN), method, uri, body, &[]).await
+  }
+
+  async fn send(
     &self,
     token: Option<&str>,
     method: Method,
@@ -377,7 +430,10 @@ impl Service {
   pub async fn first_frame(&self, uri: &str, headers: &[(&str, &str)]) -> (StatusCode, String) {
     use futures_util::StreamExt;
 
-    let mut request = Request::builder().uri(uri).header("authorization", format!("Bearer {TOKEN}"));
+    let mut request = Request::builder()
+      .uri(uri)
+      .header("authorization", format!("Bearer {TOKEN}"))
+      .header("owner-key", CALLER);
 
     for (name, value) in headers {
       request = request.header(*name, *value);
@@ -407,7 +463,10 @@ impl Service {
   pub async fn stream_ends_on_stop(&self, uri: &str) -> bool {
     use futures_util::StreamExt;
 
-    let request = Request::builder().uri(uri).header("authorization", format!("Bearer {TOKEN}"));
+    let request = Request::builder()
+      .uri(uri)
+      .header("authorization", format!("Bearer {TOKEN}"))
+      .header("owner-key", CALLER);
     let response = self
       .router
       .clone()
@@ -427,6 +486,22 @@ impl Service {
     }
 
     true
+  }
+
+  /// A document with no owner, written by the filing itself, since no call files one; the document as the routes
+  /// answer it.
+  pub async fn unowned(&self, title: &str) -> Value {
+    let db = self.standing.db().await.expect("the database");
+    let input: DocumentInput = serde_json::from_value(
+      serde_json::json!({ "kind": "record", "title": title, "body": "Words.", "actorName": "tester", "labels": {} }),
+    )
+    .expect("a document's input");
+    let id = filing::file(db, &self.standing.places, &input, None)
+      .await
+      .expect("the document is filed");
+    let row = documents::read(db, id).await.expect("the row reads").expect("the row stands");
+
+    serde_json::to_value(row.document).expect("the document as JSON")
   }
 
   /// The kinds of the events kept, oldest first.

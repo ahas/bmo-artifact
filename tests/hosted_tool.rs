@@ -181,16 +181,30 @@ fn text(result: &Value) -> &str {
   result["content"][0]["text"].as_str().unwrap_or_default()
 }
 
+/// The session record a call is handed, naming no account and the labels given.
+fn labelled(labels: Value) -> Value {
+  let mut record = record(None);
+
+  record["labels"] = labels;
+  record
+}
+
 #[test]
-fn a_record_acting_for_no_account_is_refused() {
+fn a_record_acting_for_no_account_and_no_unit_is_refused() {
   let root = data_root("127.0.0.1:9");
   let arguments = json!({ "q": "notes" });
 
-  for session in [record(None), record(Some(""))] {
+  for session in [
+    record(None),
+    record(Some("")),
+    labelled(json!({ "unit": "a team" })),
+    labelled(json!({ "unit": 0 })),
+    labelled(Value::Null),
+  ] {
     let result = called(Some(root.path()), "artifact_search", arguments.clone(), session);
 
     assert_eq!(result["isError"], true, "{result}");
-    assert!(text(&result).contains("acts for no account"), "{result}");
+    assert!(text(&result).contains("acts for no account and no unit"), "{result}");
   }
 }
 
@@ -273,4 +287,34 @@ async fn a_call_publishes_for_the_records_account_and_finds_its_documents_alone(
     (json!(404), json!("not-found")),
     "{missing}"
   );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_record_naming_no_account_acts_for_the_unit_its_labels_name() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let listen = address.trim_start_matches("http://").to_owned();
+  let (published, found) = tokio::task::spawn_blocking(move || {
+    let root = data_root(&listen);
+    let published = called(
+      Some(root.path()),
+      "artifact_publish",
+      json!({ "title": "Unit notes", "body": "What the unit filed.", "actorName": "tester" }),
+      labelled(json!({ "unit": 77 })),
+    );
+    let found = called(
+      Some(root.path()),
+      "artifact_search",
+      json!({ "q": "unit notes" }),
+      labelled(json!({ "unit": "77" })),
+    );
+
+    (published, found)
+  })
+  .await
+  .expect("the calls ran");
+  let document = &published["structuredContent"]["document"];
+
+  assert_eq!(document["ownerUnit"], 77, "{published}");
+  assert_eq!(found["structuredContent"]["items"][0]["id"], document["id"], "{found}");
 }

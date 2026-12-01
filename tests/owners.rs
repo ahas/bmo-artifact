@@ -63,9 +63,12 @@ async fn organisation() -> (Arc<Directory>, String) {
   (directory, address)
 }
 
-// A document filed by a holder of the service's token, for `owner` where one is named.
+// A document filed by a holder of the service's token for `owner`; where none is named, one with no owner.
 async fn filed(service: &Service, title: &str, owner: Option<&str>) -> Value {
-  let headers: Vec<(&str, &str)> = owner.map(|owner| ("owner-key", owner)).into_iter().collect();
+  let Some(owner) = owner else {
+    return service.unowned(title).await;
+  };
+  let headers = [("owner-key", owner)];
   let made = service
     .call_with(
       Method::POST,
@@ -160,11 +163,15 @@ async fn a_new_document_is_read_by_its_owner_alone() {
     assert_eq!(absent["error"], format!("there is no document {id}"));
   }
 
-  // A supervisor acting for another account reads no more than that account; the service's own token reads it.
+  // A supervisor acting for another account reads no more than that account, and a call naming no owner reads
+  // nothing no link opens.
   let other = service.call_with(Method::GET, &path, None, &[("owner-key", COLLEAGUE)]).await;
 
   assert_eq!(other.status, StatusCode::NOT_FOUND);
-  assert_eq!(service.call(Method::GET, &path, None).await.status, StatusCode::OK);
+  assert_eq!(
+    service.call_naming_no_owner(Method::GET, &path, None).await.status,
+    StatusCode::NOT_FOUND
+  );
 
   let (_, owned) = reads(&service, OWNER, "/documents").await;
 
@@ -578,7 +585,12 @@ async fn a_unit_read_the_account_service_does_not_answer_is_refused() {
   }
 
   let answered = service
-    .call(Method::POST, &format!("/documents/{mine}/units"), Some(json!({ "units": [TEAM] })))
+    .call_with(
+      Method::POST,
+      &format!("/documents/{mine}/units"),
+      Some(json!({ "units": [TEAM] })),
+      &[("owner-key", OWNER)],
+    )
     .await;
 
   assert_eq!(answered.status, StatusCode::BAD_GATEWAY, "{}", answered.json());

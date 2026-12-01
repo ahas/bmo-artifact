@@ -23,7 +23,7 @@ bmo use artifact/artifact_publish --json '{"title": "<title>", "description": "<
 
 ## Answer
 
-- `document`: the filed document (`id`, `kind`, `title`, `description`, `labels`, `scope`, `actorName`, `owner`,
+- `document`: the filed document (`id`, `kind`, `title`, `description`, `labels`, `scope`, `actorName`, `owner`, `ownerUnit`,
   `createdAt`, `changedAt`, `attachmentCount`, `hasPicture`, `permission`).
 - `share`: its link (`token`, `url`, `documentId`, `createdAt`, `expiresAt`, null).
 
@@ -43,7 +43,7 @@ An answer with `isError: true` is a refusal; its text says why.
 | `bad-request`: `a document needs a title` / `the body is empty` / `a document needs an actorName` | Fill the argument named and call again. |
 | `bad-request`: `the page has no title element` | Pass a `title`, or give the HTML a `<title>`. |
 | `too-large` | The body is over 96 MiB. Shorten it. |
-| `the session acts for no account` | Stop: this session cannot reach documents. Report it; do not retry. |
+| `the session acts for no account and no unit` | Stop: this session cannot reach documents. Report it; do not retry. |
 | Text starting `ERROR:` | The tool's deployment is broken. Report the text; do not retry. |
 | `bad-request`: `the arguments are not the shape this tool takes` | Fix the argument the text names and call again. |
 | `unauthorized` | The deployment's token is wrong. Report it; do not retry. |

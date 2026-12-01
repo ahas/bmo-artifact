@@ -101,8 +101,9 @@ pub fn openapi() -> Value {
         "bearer": {
           "type": "http",
           "scheme": "bearer",
-          "description": "The service's token, or the console's, as the settings name them; the console's reaches \
-            each operation as its x-console says, under the Owner-Role and Owner-Key headers where it is a screen's; \
+          "description": "The service's token, or the console's, as the settings name them. The service's acts for \
+            the account Owner-Key names or the unit Owner-Unit names, and reads only what a live share link opens \
+            where it names neither; the console's reaches each operation as its x-console says, under the Owner-Role and Owner-Key headers where it is a screen's; \
             the console face, its x-console face, takes the console's alone.",
         },
       },

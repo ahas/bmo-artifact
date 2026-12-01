@@ -13,7 +13,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use sea_orm::{ConnectionTrait, QueryResult, Value};
 
-use super::reach::Account;
+use super::reach::Reader;
 use super::{all, one, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::Share;
@@ -180,26 +180,25 @@ pub async fn sweep(db: &impl ConnectionTrait, now: i64) -> Result<Vec<String>, R
 }
 
 /// The live links, oldest first, of one document where it is named, made after `after` seconds where that
-/// is given, at most `limit`; and whether more stand past them. Read for an `account`, they are the links of the
-/// documents that account reads alone. Swept first by the caller.
+/// is given, at most `limit`; and whether more stand past them. They are the links of the documents the `reader`
+/// reads alone. Swept first by the caller.
 pub async fn list(
   db: &impl ConnectionTrait,
   document_id: Option<i64>,
   after: Option<i64>,
   limit: i64,
-  account: Option<&Account<'_>>,
+  reader: &Reader<'_>,
 ) -> Result<(Vec<Link>, bool), Refusal> {
-  let shared = match account {
-    Some(account) => format!(
-      r#" AND EXISTS (SELECT 1 FROM "searches" d WHERE d."id" = "web_search_shares"."search_id" AND {})"#,
-      account.reads("$4")
-    ),
-    None => String::new(),
-  };
-  let mut values: Vec<Value> =
-    vec![document_id.into(), after.unwrap_or(i64::MIN).into(), (limit + 1).into()];
-
-  values.extend(account.map(|account| Value::from(account.key)));
+  let shared = format!(
+    r#" AND EXISTS (SELECT 1 FROM "searches" d WHERE d."id" = "web_search_shares"."search_id" AND {})"#,
+    reader.reads("$4")
+  );
+  let values: Vec<Value> = vec![
+    document_id.into(),
+    after.unwrap_or(i64::MIN).into(),
+    (limit + 1).into(),
+    reader.key().into(),
+  ];
 
   let rows = all(
     db,

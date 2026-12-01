@@ -1,7 +1,7 @@
 # The harness tools served by the tool host at home, each entry named as the MCP server's tool of the same work, so a
 # program standing on a machine that holds neither the service's address nor its token files and finds documents
 # as it does at home (docs/api.md, "The tool a tool host places"). Each call acts for the session record's
-# ownerAccount, and reads the service's settings from the placed settings.toml with the data root's
+# ownerAccount, else the unit its labels.unit names, and reads the service's settings from the placed settings.toml with the data root's
 # env/artifact.toml laid over it. The repository's tests hold the entries and their schema files to the tools the
 # crate generates.
 

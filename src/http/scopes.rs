@@ -35,7 +35,7 @@ impl Route for ReadScope {
   const PATH: &'static str = "/scopes/{scope}";
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    Reader::of(&call).every()?;
+    Reader::of(&call)?.every(call.standing()).await?;
 
     let scope = call.path_text("scope").await?;
     let counts = held(call.standing(), &scope).await?;
@@ -58,7 +58,7 @@ impl Route for ReadScope {
       parameters: vec![scope_parameter()],
       body: None,
       answers: vec![(200, json_answer::<ScopeHolding>(generator))],
-      codes: &["unauthorized", "not-found"],
+      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "upstream-failed"],
     }
   }
 }
@@ -72,7 +72,7 @@ impl Route for ReleaseScope {
   const PATH: &'static str = "/scopes/{scope}";
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    Reader::of(&call).every()?;
+    Reader::of(&call)?.every(call.standing()).await?;
 
     let scope = call.path_text("scope").await?;
     let asked: DryRunQuery = call.query()?;
@@ -116,7 +116,7 @@ impl Route for ReleaseScope {
       parameters: [vec![scope_parameter()], query::<DryRunQuery>(generator)].concat(),
       body: None,
       answers: vec![(200, json_answer::<ScopeHolding>(generator))],
-      codes: &["unauthorized", "bad-request", "not-found"],
+      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "upstream-failed"],
     }
   }
 }

@@ -102,17 +102,19 @@ async fn resolve(
     return refused(StatusCode::NOT_FOUND, "no-such-kind");
   }
 
-  let person = asked.get("person").cloned().unwrap_or_default();
+  // The owner, or the team the owner stands in, asked as a unit.
+  let subject = match (asked.get("person"), asked.get("unit")) {
+    (Some(person), None) if person == OWNER => format!("person:{person}"),
+    (None, Some(unit)) if *unit == TEAM.to_string() => format!("unit:{TEAM}"),
+    _ => return refused(StatusCode::NOT_FOUND, "not-found"),
+  };
+  let mut path = vec!["platform".to_owned(), format!("unit:{COMPANY}"), format!("unit:{TEAM}")];
 
-  if person != OWNER {
-    return refused(StatusCode::NOT_FOUND, "not-found");
+  if subject.starts_with("person:") {
+    path.push(subject.clone());
   }
-  let mut answer = json!({
-    "kind": key,
-    "subject": format!("person:{person}"),
-    "layers": [],
-    "path": ["platform", format!("unit:{COMPANY}"), format!("unit:{TEAM}"), format!("person:{person}")],
-  });
+
+  let mut answer = json!({ "kind": key, "subject": subject, "layers": [], "path": path });
 
   if let Some(value) = chain.value.lock().expect("the value").clone() {
     answer["value"] = value;
@@ -630,9 +632,14 @@ async fn a_links_storage_value_is_judged_and_written_in_the_callers_name() {
   assert_eq!(bad.status, StatusCode::BAD_REQUEST);
   assert_eq!(chain.writes.lock().expect("the writes").len(), 1, "nothing is written for a refusal");
 
-  let nobody = service.call(Method::PUT, "/storage/platform", Some(json!({ "value": null }))).await;
+  let nobody = service
+    .call_naming_no_owner(Method::PUT, "/storage/platform", Some(json!({ "value": null })))
+    .await;
+  let unit = service
+    .call_with(Method::PUT, "/storage/platform", Some(json!({ "value": null })), &[("owner-unit", "5")])
+    .await;
 
-  assert_eq!(nobody.status, StatusCode::FORBIDDEN);
+  assert_eq!((nobody.status, unit.status), (StatusCode::FORBIDDEN, StatusCode::FORBIDDEN));
 
   *chain.locked.lock().expect("the lock") = true;
 
@@ -1058,5 +1065,34 @@ async fn a_filing_to_a_synced_place_is_refused_whole_where_the_folder_cannot_be_
       .await,
     0,
     "and no document was filed"
+  );
+}
+
+#[tokio::test]
+async fn a_units_document_is_placed_by_the_setting_resolved_at_the_unit() {
+  let (service, _chain, microsoft) = over_a_library().await;
+  let unit = TEAM.to_string();
+  let made = service
+    .call_with(
+      Method::POST,
+      "/documents",
+      Some(
+        json!({ "kind": "record", "title": "Ours", "body": "Words.", "actorName": "tester", "labels": {} }),
+      ),
+      &[("owner-unit", unit.as_str())],
+    )
+    .await;
+
+  // The library the team's chain names lays its folders by a person's login, which a unit has none of.
+  assert_eq!(made.status, StatusCode::CONFLICT, "{}", made.json());
+  assert!(
+    made.json()["error"].as_str().is_some_and(|error| error.contains("login")),
+    "{}",
+    made.json()
+  );
+  assert_eq!(service.scratch.count(r#"SELECT COUNT(*) FROM "searches""#, Vec::new()).await, 0);
+  assert!(
+    microsoft.files.lock().expect("the files").is_empty(),
+    "nothing was written to the library"
   );
 }

@@ -276,14 +276,18 @@ belong to the testbed.
     runs on this machine and that no session is on, so a binary that ended or was killed leaves nothing
     behind past the next run. The sweep reads these two names and the two a checkout behind this rule
     still makes them under, `bmo_rs_tmpl_` and `bmo_rs_copy_`, and no other.
-  - Where the readers' units count, a stand-in account service listens on a port of the test's own, answering
-    the two reads this service makes from the users and units the test places, and the settings name it.
+  - A stand-in account service listens on a port of the test's own, answering the reads this service makes of
+    it from the users and units the test places, and the settings name it: one the test stands up where the
+    readers' units count, else one of the service's own naming the account the test's calls act for the
+    administrator. A call on the service's token acts for that account unless it names an owner of its own or is
+    made naming no owner on purpose.
 - **The MCP server** is started as a harness starts it and held to its twelve tools; one test reaches a
-  listening service through it, and one publishes a document from a file.
+  listening service through it, one publishes a document from a file, and two hold it to the owner its environment
+  names, a unit's or none.
 - **The tool a tool host places** has its manifest held to the harness tools, entry by entry, each schema
   file to the schema the tool generates and each entry to a manual of its own name; its executable is handed calls as the tool host hands them, in a clean
-  environment, and is held to acting for the record's account, to refusing a record naming none and a file of
-  the caller's machine, and to reading the service's settings from a data root of the test's own.
+  environment, and is held to acting for the record's account, else the unit its labels name, to refusing a record
+  naming neither and a file of the caller's machine, and to reading the service's settings from a data root of the test's own.
 - **The console face** is stood up over a bundle folder of the test's own holding a module, a stylesheet,
   words and the layer of the bmo-ui release `client/vendor/` holds: the manifest it serves is read through
   bmo-chat's face reading over that release file and names that layer and this service's declaration, and

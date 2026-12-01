@@ -446,7 +446,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Remove the unit for good: it is taken off every document shared with it. */
+        /** Remove the unit for good: its documents let go of, its shares, imports and reads forgotten. */
         delete: operations["deleteOrgUnitsByUnit"];
         options?: never;
         head?: never;
@@ -964,11 +964,19 @@ export interface components {
             };
             /**
              * @description The account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document
-             *     with no owner (`docs/artifact.md`, "Owners").
+             *     an account does not own (`docs/artifact.md`, "Owners").
              */
             owner: string | null;
             /**
-             * @description For an account reader that reads the document alone, through a share, the permission it reads it under;
+             * Format: int64
+             * @description The number of the organisation unit that owns it, as `Owner-Unit` named it when it was filed; null for a
+             *     document a unit does not own. A document has at most one of `owner` and `ownerUnit`, and one with neither has
+             *     no owner.
+             * @default null
+             */
+            ownerUnit: number | null;
+            /**
+             * @description For a reader that reads the document alone, through a share or a share link, the permission it reads it under;
              *     absent where the reader reaches it wholly, and in every event (`docs/api.md`, "Readers").
              */
             permission?: components["schemas"]["Permission"] | null;
@@ -1356,7 +1364,22 @@ export interface components {
         UnitHeld: {
             /**
              * Format: int64
-             * @description The documents shared with it.
+             * @description The documents it owns.
+             */
+            documents: number;
+            /**
+             * Format: int64
+             * @description The imports it asked for.
+             */
+            imports: number;
+            /**
+             * Format: int64
+             * @description Its reads of documents.
+             */
+            reads: number;
+            /**
+             * Format: int64
+             * @description The documents of other owners shared with it.
              */
             "unit-shares": number;
         };
@@ -2288,7 +2311,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Remove the unit for good: it is taken off every document shared with it. */
+            /** @description Remove the unit for good: its documents let go of, its shares, imports and reads forgotten. */
             200: {
                 headers: {
                     [name: string]: unknown;

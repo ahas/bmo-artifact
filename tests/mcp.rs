@@ -1,6 +1,7 @@
 //! The harness plugin's MCP server as a harness starts it (`docs/api.md`, "The harness plugin"):
 //! `bmo-artifact mcp` answers the handshake at the repository's version and lists exactly its twelve tools;
-//! a tool's call reaches the service through the client and a refusal comes back as a tool error.
+//! a tool's call reaches the service through the client acting for the owner its environment names, and a refusal
+//! comes back as a tool error.
 
 use crate::support;
 
@@ -11,7 +12,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use support::ROOT;
-use support::service::{Service, TOKEN};
+use support::service::{CALLER, Service, TOKEN};
 
 /// The server started as a harness starts it, its answers read a line at a time; taken down when dropped.
 struct Server {
@@ -20,12 +21,15 @@ struct Server {
 }
 
 impl Server {
-  fn start(address: &str) -> Self {
+  // Started in a program whose environment names the owner `owner` names, by its variable, and no other.
+  fn start(address: &str, owner: &[(&str, &str)]) -> Self {
     let mut child = Command::new(env!("CARGO_BIN_EXE_bmo-artifact"))
       .args(["mcp", "--address", address])
       .current_dir(ROOT)
       .env("BMO_ARTIFACT_SERVER__TOKEN", TOKEN)
       .env_remove("BMO_OWNER_ACCOUNT")
+      .env_remove("BMO_OWNER_UNIT")
+      .envs(owner.iter().copied())
       .stdin(Stdio::piped())
       .stdout(Stdio::piped())
       .stderr(Stdio::null())
@@ -64,8 +68,13 @@ impl Server {
     }
   }
 
+  // Started for the account the tests' calls act for.
   fn started(address: &str) -> (Self, Value) {
-    let mut server = Self::start(address);
+    Self::started_for(address, &[("BMO_OWNER_ACCOUNT", CALLER)])
+  }
+
+  fn started_for(address: &str, owner: &[(&str, &str)]) -> (Self, Value) {
+    let mut server = Self::start(address, owner);
 
     server.send(json!({
       "jsonrpc": "2.0", "id": 1, "method": "initialize",
@@ -272,6 +281,40 @@ async fn a_harness_publishes_a_document_from_a_file_and_answers_its_link() {
   assert_eq!(share["expiresAt"], Value::Null, "{published}");
   assert!(share["url"].as_str().is_some_and(|url| url.starts_with("https://")), "{published}");
   assert_eq!(both["isError"], true, "{both}");
+}
+
+// The structured answer, or the text of a refusal, of one tool call to a server started for `owner`.
+async fn filed_for(owner: &'static [(&'static str, &'static str)]) -> Value {
+  let service = Service::new().await;
+  let address = service.listening().await;
+
+  tokio::task::spawn_blocking(move || {
+    let (mut server, _) = Server::started_for(&address, owner);
+
+    server.send(json!({
+      "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+      "params": { "name": "artifact_file", "arguments": { "body": { "kind": "record", "title": "Notes", "body": "Words.", "actorName": "tester", "labels": {} } } },
+    }));
+    server.answer(2)["result"].clone()
+  })
+  .await
+  .expect("the harness ran")
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_started_for_a_unit_files_the_units_document() {
+  let filed = filed_for(&[("BMO_OWNER_UNIT", "77")]).await;
+
+  assert_eq!(filed["structuredContent"]["ownerUnit"], 77, "{filed}");
+  assert_eq!(filed["structuredContent"]["owner"], Value::Null, "{filed}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_started_for_no_owner_is_refused_a_filing_saying_so() {
+  let refused = filed_for(&[]).await;
+
+  assert_eq!(refused["isError"], true, "{refused}");
+  assert!(refused.to_string().contains("names no owner"), "{refused}");
 }
 
 #[test]

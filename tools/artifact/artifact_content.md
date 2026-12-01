@@ -23,7 +23,7 @@ An answer with `isError: true` is a refusal; its text says why.
 |---|---|
 | `not-found`: `there is no document <id>` | Check the number with `artifact/artifact_search`. |
 | `not-found`: `document <id> keeps no file` | The document has no file; read its record with `artifact/artifact_document`. |
-| `the session acts for no account` | Stop: this session cannot reach documents. Report it; do not retry. |
+| `the session acts for no account and no unit` | Stop: this session cannot reach documents. Report it; do not retry. |
 | Text starting `ERROR:` | The tool's deployment is broken. Report the text; do not retry. |
 | `bad-request`: `the arguments are not the shape this tool takes` | Fix the argument the text names and call again. |
 | `unauthorized` | The deployment's token is wrong. Report it; do not retry. |

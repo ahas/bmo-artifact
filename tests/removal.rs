@@ -1,8 +1,8 @@
 //! The platform administrator's deletion of an account or a unit for good (`docs/api.md`, 「Removing an account or
 //! a unit」): the count changes nothing and names what the removal then takes; the account's documents go, its
-//! share of another's document goes while that document stays, a unit is taken off what was shared with it, a
-//! second removal takes nothing, and the console call of an account the account service does not answer is the
-//! administrator is refused, whatever role it claims.
+//! share of another's document goes while that document stays, its reads go; a unit's documents go and it is taken
+//! off what was shared with it; a second removal takes nothing; and the console call of an account the account service
+//! does not answer is the administrator is refused, whatever role it claims, as are a unit and a call naming no owner.
 
 use crate::support;
 
@@ -67,12 +67,17 @@ async fn an_accounts_documents_and_shares_go_and_nothing_else_does() {
     )
     .await;
 
+  let read = service
+    .call_with(Method::POST, &format!("/documents/{theirs}/reads"), None, &[("owner-key", GOING)])
+    .await;
+  assert_eq!(read.status, StatusCode::NO_CONTENT);
+
   let path = format!("/accounts/{GOING}");
   let (status, counted) = as_administrator(&service, Method::GET, &format!("{path}/removal")).await;
   assert_eq!(status, StatusCode::OK, "{counted}");
   assert_eq!(
     counted,
-    json!({ "counts": { "documents": 2, "member-shares": 1, "imports": 0, "reads": 0 } })
+    json!({ "counts": { "documents": 2, "member-shares": 1, "imports": 0, "reads": 1 } })
   );
 
   let (status, removed) = as_administrator(&service, Method::DELETE, &path).await;
@@ -80,12 +85,18 @@ async fn an_accounts_documents_and_shares_go_and_nothing_else_does() {
   assert_eq!(removed["removed"], counted["counts"]);
   for id in [first, second] {
     assert_eq!(
-      service.call(Method::GET, &format!("/documents/{id}"), None).await.status,
+      service
+        .call_with(Method::GET, &format!("/documents/{id}"), None, &[("owner-key", GOING)])
+        .await
+        .status,
       StatusCode::NOT_FOUND
     );
   }
   assert_eq!(
-    service.call(Method::GET, &format!("/documents/{theirs}"), None).await.status,
+    service
+      .call_with(Method::GET, &format!("/documents/{theirs}"), None, &[("owner-key", STAYING)])
+      .await
+      .status,
     StatusCode::OK
   );
 
@@ -98,23 +109,58 @@ async fn an_accounts_documents_and_shares_go_and_nothing_else_does() {
 }
 
 #[tokio::test]
-async fn a_unit_is_taken_off_what_was_shared_with_it() {
+async fn a_units_documents_go_and_it_is_taken_off_what_was_shared_with_it() {
   let service = Service::with_administrators(&[ADMINISTRATOR]).await;
   let id = filed(&service, "Shared").await;
   owned_by(&service, id, STAYING).await;
   let db = service.standing.db().await.expect("the database");
   unit_shares::add(db, id, &[13], 0).await.expect("the unit share is kept");
+  let made = service
+    .call_with(
+      Method::POST,
+      "/documents",
+      Some(
+        json!({ "kind": "record", "title": "Ours", "body": "Words.", "actorName": "tester", "labels": {} }),
+      ),
+      &[("owner-unit", "13")],
+    )
+    .await;
+  let ours = made.json()["id"].as_i64().expect("an id");
+  // The unit's read of a document it reads through its share, kept as the reads route keeps a unit's.
+  service
+    .scratch
+    .run(
+      r#"INSERT INTO "artifact_reads" ("search_id", "reader", "day", "read_at") VALUES ($1, 'unit:13', $2, 0)"#,
+      vec![id.into(), chrono::Utc::now().timestamp_millis().div_euclid(86_400_000).into()],
+    )
+    .await;
 
   let (status, counted) = as_administrator(&service, Method::GET, "/org-units/13/removal?company=3").await;
-  assert_eq!((status, &counted), (StatusCode::OK, &json!({ "counts": { "unit-shares": 1 } })));
+  assert_eq!(
+    (status, &counted),
+    (
+      StatusCode::OK,
+      &json!({ "counts": { "documents": 1, "unit-shares": 1, "imports": 0, "reads": 1 } })
+    )
+  );
   let (status, removed) = as_administrator(&service, Method::DELETE, "/org-units/13?company=3").await;
   assert_eq!((status, &removed["removed"]), (StatusCode::OK, &counted["counts"]));
   assert_eq!(
-    service.call(Method::GET, &format!("/documents/{id}"), None).await.status,
+    service
+      .call_with(Method::GET, &format!("/documents/{id}"), None, &[("owner-key", STAYING)])
+      .await
+      .status,
     StatusCode::OK
   );
+  assert_eq!(
+    service
+      .call_with(Method::GET, &format!("/documents/{ours}"), None, &[("owner-unit", "13")])
+      .await
+      .status,
+    StatusCode::NOT_FOUND
+  );
   let (_, again) = as_administrator(&service, Method::DELETE, "/org-units/13").await;
-  assert_eq!(again["removed"], json!({ "unit-shares": 0 }));
+  assert_eq!(again["removed"], json!({ "documents": 0, "unit-shares": 0, "imports": 0, "reads": 0 }));
 }
 
 #[tokio::test]
@@ -130,6 +176,11 @@ async fn a_removal_is_the_administrators_alone_and_names_an_id() {
     )
     .await;
   assert_eq!(refused.status, StatusCode::FORBIDDEN);
+  for (method, path) in [(Method::GET, "/accounts/7/removal"), (Method::DELETE, "/org-units/13")] {
+    let nobody = service.call_naming_no_owner(method.clone(), path, None).await;
+    let unit = service.call_with(method, path, None, &[("owner-unit", "13")]).await;
+    assert_eq!((nobody.status, unit.status), (StatusCode::FORBIDDEN, StatusCode::FORBIDDEN), "{path}");
+  }
   assert_eq!(
     service.call(Method::DELETE, "/accounts/seven", None).await.status,
     StatusCode::BAD_REQUEST

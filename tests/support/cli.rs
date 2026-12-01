@@ -20,9 +20,12 @@ pub fn cli(env: &[(&str, String)], args: &[&str], stdin: Option<&str>) -> Ran {
   let mut command = Command::new(env!("CARGO_BIN_EXE_bmo-artifact"));
 
   // The service's settings, the agent a harness's turn runs as, which the archive verb files under where no filer
-  // is named, and the account a supervisor's program works for, which it acts for.
+  // is named, and the account or the unit a supervisor's program works for, which it acts for.
   for (name, _) in std::env::vars().filter(|(name, _)| {
-    name.starts_with("BMO_ARTIFACT_") || name == "BMO_TURN_AGENT" || name == "BMO_OWNER_ACCOUNT"
+    name.starts_with("BMO_ARTIFACT_")
+      || name == "BMO_TURN_AGENT"
+      || name == "BMO_OWNER_ACCOUNT"
+      || name == "BMO_OWNER_UNIT"
   }) {
     command.env_remove(name);
   }

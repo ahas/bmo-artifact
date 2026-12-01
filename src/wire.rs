@@ -8,6 +8,10 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+/// The header a caller holding the service's token names the organisation unit it acts for in, by its number, as
+/// `Owner-Key` names an account (`docs/api.md`, "Readers").
+pub const OWNER_UNIT_HEADER: &str = "Owner-Unit";
+
 /// The caller's own metadata: an object of strings.
 pub type Labels = BTreeMap<String, String>;
 
@@ -82,8 +86,13 @@ pub struct Document {
   /// Who filed it.
   pub actor_name: String,
   /// The account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document
-  /// with no owner (`docs/artifact.md`, "Owners").
+  /// an account does not own (`docs/artifact.md`, "Owners").
   pub owner: Option<String>,
+  /// The number of the organisation unit that owns it, as `Owner-Unit` named it when it was filed; null for a
+  /// document a unit does not own. A document has at most one of `owner` and `ownerUnit`, and one with neither has
+  /// no owner.
+  #[serde(default)]
+  pub owner_unit: Option<i64>,
   /// The caller's own metadata.
   pub labels: Labels,
   /// What it reads as before it is opened: a page's declared description, else the opening prose of its
@@ -96,7 +105,7 @@ pub struct Document {
   pub created_at: i64,
   /// Epoch milliseconds.
   pub changed_at: i64,
-  /// For an account reader that reads the document alone, through a share, the permission it reads it under;
+  /// For a reader that reads the document alone, through a share or a share link, the permission it reads it under;
   /// absent where the reader reaches it wholly, and in every event (`docs/api.md`, "Readers").
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub permission: Option<Permission>,
@@ -772,8 +781,14 @@ pub struct AccountHeld {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "kebab-case")]
 pub struct UnitHeld {
-  /// The documents shared with it.
+  /// The documents it owns.
+  pub documents: i64,
+  /// The documents of other owners shared with it.
   pub unit_shares: i64,
+  /// The imports it asked for.
+  pub imports: i64,
+  /// Its reads of documents.
+  pub reads: i64,
 }
 
 /// What a removal would take now.

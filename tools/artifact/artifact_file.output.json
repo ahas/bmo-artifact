@@ -48,9 +48,18 @@
           "type": "object"
         },
         "owner": {
-          "description": "The account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document\nwith no owner (`docs/artifact.md`, \"Owners\").",
+          "description": "The account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document\nan account does not own (`docs/artifact.md`, \"Owners\").",
           "type": [
             "string",
+            "null"
+          ]
+        },
+        "ownerUnit": {
+          "default": null,
+          "description": "The number of the organisation unit that owns it, as `Owner-Unit` named it when it was filed; null for a\ndocument a unit does not own. A document has at most one of `owner` and `ownerUnit`, and one with neither has\nno owner.",
+          "format": "int64",
+          "type": [
+            "integer",
             "null"
           ]
         },
@@ -63,7 +72,7 @@
               "type": "null"
             }
           ],
-          "description": "For an account reader that reads the document alone, through a share, the permission it reads it under;\nabsent where the reader reaches it wholly, and in every event (`docs/api.md`, \"Readers\")."
+          "description": "For a reader that reads the document alone, through a share or a share link, the permission it reads it under;\nabsent where the reader reaches it wholly, and in every event (`docs/api.md`, \"Readers\")."
         },
         "scope": {
           "description": "What it is held under; null where none was given.",
@@ -83,6 +92,7 @@
         "scope",
         "actorName",
         "owner",
+        "ownerUnit",
         "labels",
         "description",
         "attachmentCount",

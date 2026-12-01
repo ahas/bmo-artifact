@@ -12,6 +12,7 @@ use crate::Refusal;
 use crate::now_ms;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer};
 use crate::plumbing::openapi::{Operation, id_parameter, json_answer, json_body, query, text_parameter};
+use crate::store::reach::Owner;
 use crate::store::{member_shares, page_limit};
 use crate::wire::{
   MemberShare, MemberShareChange, MemberShareInput, MemberSharePage, PageQuery, Permission,
@@ -46,17 +47,19 @@ pub fn other_company(error: impl Into<String>) -> Refused {
   Refused::new(StatusCode::UNPROCESSABLE_ENTITY, "other-company", error)
 }
 
-/// The company the owner of one document stands in, as the account service answers it: none for a document with
-/// no owner, and a refusal where its owner stands in none.
+/// The company the owner of one document stands in, as the account service answers it, the owning account's or the
+/// owning unit's: none for a document with no owner, and a refusal where its owner stands in none.
 pub async fn owners_company(standing: &Standing, id: i64) -> Result<Option<i64>, Refused> {
-  let Some(owner) = document(standing, id).await?.document.owner else {
-    return Ok(None);
+  let owned = document(standing, id).await?.document;
+  let company = match Owner::of_columns(owned.owner.as_deref(), owned.owner_unit) {
+    Some(Owner::Account(owner)) => standing.accounts.company_of_user(owner).await?,
+    Some(Owner::Unit(unit)) => standing.accounts.company_of_unit(unit).await?,
+    None => return Ok(None),
   };
 
-  match standing.accounts.company_of_user(&owner).await? {
-    Some(company) => Ok(Some(company)),
-    None => Err(Refusal::conflict(format!("the owner of document {id} stands in no company")).into()),
-  }
+  company
+    .map(Some)
+    .ok_or_else(|| Refusal::conflict(format!("the owner of document {id} stands in no company")).into())
 }
 
 // Every member asked of the owner's company, where the document has an owner; one of any other is refused before

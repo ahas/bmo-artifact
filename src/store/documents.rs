@@ -5,7 +5,7 @@
 use sea_orm::{ConnectionTrait, QueryResult, Value};
 
 use super::member_shares::permission_of;
-use super::reach::Account;
+use super::reach::{Owner, Reader};
 use super::{all, now_ms, one, run};
 use crate::kinds;
 use crate::plumbing::refusal::Refusal;
@@ -62,7 +62,7 @@ macro_rules! keeps_picture {
 // question where it wrote none, its actor its writer where none was kept.
 pub(super) const COLUMNS: &str = concat!(
   r#"d."id", d."kind", COALESCE(NULLIF(d."title", ''), d."query") AS "title", d."scope",
-  COALESCE(d."actor_name", d."author", '') AS "actor_name", d."owner", d."labels"::text AS "labels", d."description",
+  COALESCE(d."actor_name", d."author", '') AS "actor_name", d."owner", d."owner_unit", d."labels"::text AS "labels", d."description",
   (SELECT COUNT(*) FROM "archive_attachments" a WHERE a."search_id" = d."id") AS "attachment_count", "#,
   keeps_picture!(),
   r#" AS "has_picture",
@@ -98,6 +98,7 @@ pub(super) fn row_of(row: &QueryResult) -> Result<Row, Refusal> {
       scope: row.try_get("", "scope")?,
       actor_name: row.try_get("", "actor_name")?,
       owner: row.try_get("", "owner")?,
+      owner_unit: row.try_get("", "owner_unit")?,
       labels: serde_json::from_str(&labels).unwrap_or_default(),
       description: row.try_get("", "description")?,
       attachment_count: row.try_get("", "attachment_count")?,
@@ -128,13 +129,13 @@ pub async fn read<C: ConnectionTrait>(db: &C, id: i64) -> Result<Option<Row>, Re
 }
 
 /// One page of documents, newest first, filtered in the reading itself; and whether more stand past it.
-/// A row that left no document is never listed. Read for an `account`, it holds the documents that account reads
-/// alone, each with the permission it is read under where it reads it through a share.
+/// A row that left no document is never listed. It holds the documents the `reader` reads alone, each with the
+/// permission it is read under where it reads it alone.
 pub async fn list<C: ConnectionTrait>(
   db: &C,
   query: &DocumentsQuery,
   limit: i64,
-  account: Option<&Account<'_>>,
+  reader: &Reader<'_>,
 ) -> Result<(Vec<Document>, bool), Refusal> {
   let mut values: Vec<Value> = Vec::new();
   let mut filters = vec![LEFT_A_DOCUMENT.to_owned()];
@@ -142,15 +143,10 @@ pub async fn list<C: ConnectionTrait>(
     values.push(value);
     format!("${}", values.len())
   };
-  let permission = match account {
-    Some(account) => {
-      let at = bind(account.key.into(), &mut values);
+  let at = bind(reader.key().into(), &mut values);
+  let permission = reader.permission(&at);
 
-      filters.push(account.reads(&at));
-      account.permission(&at)
-    }
-    None => "NULL::text".to_owned(),
-  };
+  filters.push(reader.reads(&at));
 
   if let Some(kind) = query.kind.as_deref().filter(|kind| !kind.is_empty()) {
     let at = bind(kind.into(), &mut values);
@@ -251,22 +247,16 @@ pub fn number_of(phrase: &str) -> Option<i64> {
 }
 
 /// The distinct values the label `key` holds across the listed documents, the most carried first and, among
-/// equals, in the values' order; at most `limit`, and whether more stand past them. Read for an `account`, it
-/// counts the documents that account reads alone.
+/// equals, in the values' order; at most `limit`, and whether more stand past them. It counts the documents the
+/// `reader` reads alone.
 pub async fn label_values<C: ConnectionTrait>(
   db: &C,
   key: &str,
   limit: i64,
-  account: Option<&Account<'_>>,
+  reader: &Reader<'_>,
 ) -> Result<(Vec<LabelValue>, bool), Refusal> {
-  let shared = match account {
-    Some(account) => format!(" AND {}", account.reads("$3")),
-    None => String::new(),
-  };
-  let mut values: Vec<Value> = vec![key.into(), (limit + 1).into()];
-
-  values.extend(account.map(|account| Value::from(account.key)));
-
+  let shared = format!(" AND {}", reader.reads("$3"));
+  let values: Vec<Value> = vec![key.into(), (limit + 1).into(), reader.key().into()];
   let rows = all(
     db,
     &format!(
@@ -299,8 +289,8 @@ pub struct NewRow<'a> {
   pub title: &'a str,
   pub scope: Option<&'a str>,
   pub actor_name: &'a str,
-  /// The account that owns it, none for a document with no owner.
-  pub owner: Option<&'a str>,
+  /// The account or the unit that owns it, none for a document with no owner.
+  pub owner: Option<Owner<'a>>,
   pub labels: &'a Labels,
   pub description: Option<&'a str>,
 }
@@ -314,8 +304,8 @@ pub async fn insert<C: ConnectionTrait>(db: &C, row: NewRow<'_>) -> Result<i64, 
     db,
     r#"INSERT INTO "searches" ("chat_id", "query", "started_depth", "ended_depth", "status", "started_at", "finished_at",
                                "title", "documented", "kind", "author", "scope", "actor_name", "labels", "description",
-                               "changed_at", "owner")
-       VALUES (NULL, $1, $2, $2, 'done', $3, $3, $1, 1, $2, $4, $5, $4, $6::jsonb, $7, $8, $9) RETURNING "id""#,
+                               "changed_at", "owner", "owner_unit")
+       VALUES (NULL, $1, $2, $2, 'done', $3, $3, $1, 1, $2, $4, $5, $4, $6::jsonb, $7, $8, $9, $10) RETURNING "id""#,
     vec![
       row.title.into(),
       row.kind.into(),
@@ -325,7 +315,8 @@ pub async fn insert<C: ConnectionTrait>(db: &C, row: NewRow<'_>) -> Result<i64, 
       labels_text(row.labels).into(),
       row.description.map(str::to_owned).into(),
       now.into(),
-      row.owner.map(str::to_owned).into(),
+      row.owner.and_then(Owner::account).map(str::to_owned).into(),
+      row.owner.and_then(Owner::unit).into(),
     ],
   )
   .await?

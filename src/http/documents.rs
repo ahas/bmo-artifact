@@ -44,10 +44,9 @@ impl Route for ListDocuments {
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let asked: DocumentsQuery = call.query()?;
     let limit = page_limit(asked.limit).ok_or_else(|| Refused::bad("limit is a whole number from 1"))?;
-    let listing = Reader::of(&call).listing(call.standing()).await?;
-    let account = listing.as_ref().map(|listing| listing.account());
-    let (items, more) =
-      documents::list(call.standing().db().await?, &asked, limit, account.as_ref()).await?;
+    let listing = Reader::of(&call)?.listing(call.standing()).await?;
+    let reader = listing.reader();
+    let (items, more) = documents::list(call.standing().db().await?, &asked, limit, &reader).await?;
 
     Ok(answer(StatusCode::OK, &DocumentPage { items, more }))
   }
@@ -74,11 +73,12 @@ impl Route for FileDocument {
   const PATH: &'static str = "/documents";
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    let reader = Reader::of(&call);
+    let reader = Reader::of(&call)?;
+    let owner = reader.owner()?;
     let input: DocumentInput = call.json().await?;
     let standing = call.standing();
     let db = standing.db().await?;
-    let id = filing::file(db, &standing.places, &input, reader.owner()).await?;
+    let id = filing::file(db, &standing.places, &input, Some(owner)).await?;
     let filed = document(standing, id).await?.document;
 
     standing
@@ -97,7 +97,7 @@ impl Route for FileDocument {
       parameters: Vec::new(),
       body: json_body::<DocumentInput>(generator),
       answers: vec![(201, json_answer::<Document>(generator))],
-      codes: &["unauthorized", "bad-request"],
+      codes: &["unauthorized", "bad-request", "forbidden", "upstream-failed"],
     }
   }
 }
@@ -113,7 +113,7 @@ impl Route for ReadDocument {
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let id = call.path_id("documentId").await?;
-    let read = Reader::of(&call).document(call.standing(), id).await?;
+    let read = Reader::of(&call)?.document(call.standing(), id).await?;
 
     Ok(answer(StatusCode::OK, &read.document))
   }

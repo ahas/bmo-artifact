@@ -75,6 +75,7 @@ function documentOf(fixture: Fixture) {
     scope: null,
     actorName: "tester",
     owner: null,
+    ownerUnit: null,
     labels: fixture.category === undefined ? {} : { category: fixture.category },
     description: `What ${fixture.title.toLowerCase()} says before it is opened.`,
     attachmentCount: 0,

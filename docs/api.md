@@ -60,9 +60,9 @@ flowchart TD
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `bad-request` | the body, the query or a path key is not the shape the route takes; the sentence names what |
+| 400 | `bad-request` | the body, the query or a path key is not the shape the route takes, or a call names both an account and a unit (「Readers」); the sentence names what |
 | 401 | `unauthorized` | the token is missing or wrong, or is the service's on the console face |
-| 403 | `forbidden` | the console's token on a route its screens do not use, or without the role or owner key the screen needs; an account reader on a route that changes a document or how it is shared, where it reads the document alone, or on a route only a reader of every document reaches (「Readers」) |
+| 403 | `forbidden` | the console's token on a route its screens do not use, or without the role or owner key the screen needs; a reader on a route that changes a document or how it is shared, where it reads the document alone; a call naming no owner on a route that files or changes; any reader but the platform administrator on a route that reaches every document (「Readers」) |
 | 404 | `no-route` | no route answers this method and path |
 | 404 | `not-found` | nothing stands at the key the path names |
 | 409 | `conflict` | the member does not take the change: a body for a page, HTML for any other kind; a member or unit share of a document whose owner stands in no company, or a unit share of one with no owner |
@@ -84,46 +84,65 @@ flowchart TD
 
 ### Readers
 
-A call reads for one of two readers, and the reader decides which documents it reaches (docs/artifact.md,
-「Owners」).
+A call reads for one of three readers, and the reader decides which documents it reaches (docs/artifact.md,
+「Owners」). Every reader is an owner the call names, or none: no caller, the holder of the service's own token
+among them, reaches every document.
 
-- **A reader of every document** is the platform's own call: a caller holding the service's token that names no
-  account. Holding the service's own credential is the grant; no header widens or narrows it. It reaches every
-  document as each route below states.
 - **An account reader** is the account a call names in `Owner-Key`: the console relaying for any signed-in reader,
   and a caller holding the service's token that names an account, as a supervisor's MCP server and archive verb do
-  for the user they work for. It reaches:
-  - **wholly,** the documents it owns, and, where it is the platform administrator, the documents with no owner: it
-    reads them, and rewrites, attaches to, lets go of and shares them on the routes it reaches;
+  for the account they act for. It reaches:
+  - **wholly,** the documents it owns, and, where it is the platform administrator, the documents with no owner,
+    those no account and no unit owns: it reads them, and rewrites, attaches to, lets go of and shares them on the
+    routes it reaches;
   - **to read alone,** the documents shared with its account (「Member shares」) or with a unit it stands in or under
     (「Unit shares」), each answered with `permission` `read`;
-  - and no other document: a document another account owns reaches the administrator only through a share, as it
-    reaches any account.
+  - and no other document: a document another account or a unit owns reaches the administrator only through a
+    share, as it reaches any account.
+- **A unit reader** is the organisation unit a call holding the service's token names in `Owner-Unit`, by its
+  number as the account service numbers its units, as a supervisor filed under a unit acts for it. It reaches:
+  - **wholly,** the documents the unit owns, those filed by a unit reader of the same unit;
+  - **to read alone,** the documents shared with that unit or with a unit above it (「Unit shares」), as an account
+    standing in that unit reads them, each answered with `permission` `read`;
+  - and no other document. No member share names a unit, and the heads of a unit reach its documents through the
+    console only as any account does, through a share.
+- **A call naming no owner** is a call on the service's token with neither header. It reaches the documents a live
+  share link opens (「Share links」) and no other, each to read alone, answered with `permission` `read`: it lists
+  them, reads them and everything under them, and keeps a read as the one reader standing for every caller without
+  an account. Every route that files a document or changes one or how it is shared refuses it 403 `forbidden`, the
+  sentence saying the call names no owner: `POST /documents`, `POST /publications`, `POST /imports`, every route
+  that changes or shares a document an account reader would be refused on where it reads it alone, `PUT
+  /storage/{link}` and the routes of 「Removing an account or a unit」.
 - **Whether an account reader is the platform administrator is the account service's answer** (「What this service
   calls」), read through `GET /users/{user}` where it decides the call: a read of a document with no owner that the
-  reader does not own, and a list, which may hold such documents; it is asked at most once a call. A user the account service does not know is no administrator, and neither is a call naming no
-  account; where the account service fails, the call is refused 502 `upstream-failed`; where the settings name no
-  account service, no account is the administrator.
-- **What an account reader does not reach is not there for it:**
-  - `GET /documents` lists what it reaches alone, `GET /label-values` counts those alone, and `GET /shares` lists
-    their live links alone;
+  reader does not own, a list, which may hold such documents, and a route only the administrator reaches; it is
+  asked at most once a call. A user the account service does not know is no administrator, and neither is a unit
+  reader or a call naming no owner; where the account service fails, the call is refused 502 `upstream-failed`;
+  where the settings name no account service, no account is the administrator.
+- **What a reader does not reach is not there for it:**
+  - `GET /documents` lists what it reaches alone, `GET /label-values` counts those alone, `GET /shares` lists their
+    live links alone, and the reads (「Reads」) hold those alone;
   - `GET /documents/{documentId}` and every route under it answer a document it does not reach 404 `not-found`, in
     the sentence of a document that does not stand, and so does every route that changes one;
   - a route that changes a document or how it is shared — `PATCH` and `DELETE /documents/{documentId}`, `POST
     /documents/{documentId}/attachments`, `POST /shares`, `DELETE /shares/{token}`, and every route of 「Member
     shares」 and 「Unit shares」 — is refused 403 `forbidden` on a document it reads alone;
-  - `GET /imports/{importId}` answers the imports it asked for alone, any other 404 `not-found`;
-  - `GET /events` and the routes of 「Scopes」, which reach every document, are refused 403 `forbidden`;
+  - `GET /imports/{importId}` answers the imports its owner asked for alone, any other 404 `not-found`;
+  - `GET /events` and the routes of 「Scopes」, which reach every document, are the platform administrator's account
+    alone: every other reader is refused 403 `forbidden`;
   - a call on the console's token with no `Owner-Key` owns nothing and has nothing shared with it.
-- **The unit a reader stands in is the account service's answer at the time of the call** (「What this service
-  calls」): a unit share opens a document to a reader whose unit is that unit or one under it, read through `GET
-  /users/{user}/unit` whenever a unit share decides a read. A user the account service does not know stands in no
-  unit; where it fails, the read is refused 502 `upstream-failed`; where the settings name no account service, no
+- **The units a reader stands in are the account service's answer at the time of the call** (「What this service
+  calls」): a unit share opens a document to an account reader whose unit is that unit or one under it, read through
+  `GET /users/{user}/unit`, and to a unit reader whose unit is that unit or one under it, read through `GET
+  /units/{unit}`, whenever a unit share decides a read. A user or a unit the account service does not know stands in
+  no unit; where it fails, the read is refused 502 `upstream-failed`; where the settings name no account service, no
   reader stands in any unit.
-- **`Owner-Key` is trusted as the caller's credential vouches for it.** The console's is its word for its signed-in
-  reader (bmo-ui's `docs/console-bundles.md`, 「Roles and the owner key」); a holder of the service's token names the
-  account it acts for. `Owner-Role` is the console face's guard alone, which holds a screen's call to a role allowing
-  `member` (「The console」), and decides no document's reach. No body field names a reader or an owner.
+- **`Owner-Key` and `Owner-Unit` are trusted as the caller's credential vouches for them.** The console's `Owner-Key`
+  is its word for its signed-in reader (bmo-ui's `docs/console-bundles.md`, 「Roles and the owner key」); a holder of
+  the service's token names the account or the unit it acts for. A call on the service's token naming both is
+  refused 400 `bad-request`, and so is an `Owner-Unit` that is not a positive whole number. The console's token
+  never acts for a unit: on it `Owner-Unit` is not read, and the call reads for the account `Owner-Key` names.
+  `Owner-Role` is the console face's guard alone, which holds a screen's call to a role allowing `member` (「The
+  console」), and decides no document's reach. No body field names a reader or an owner.
 - **The share reads, the share head and the readings** are held to their token alone, whoever reads.
 
 ## Documents
@@ -138,13 +157,14 @@ lives」).
 | `title` | its title |
 | `scope` | what it is held under, null where none was given |
 | `actorName` | who filed it |
-| `owner` | the account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document with no owner (docs/artifact.md, 「Owners」) |
+| `owner` | the account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document an account does not own (docs/artifact.md, 「Owners」) |
+| `ownerUnit` | the number of the organisation unit that owns it, as `Owner-Unit` named it when it was filed; null for a document a unit does not own. A document has at most one of `owner` and `ownerUnit`, and one with neither has no owner |
 | `labels` | the caller's metadata |
 | `description` | what it reads as before it is opened: the one the filer gave, else a page's declared description, else the opening prose of its body as plain words; cut at 160 characters; null where it has none |
 | `attachmentCount` | how many files it keeps |
 | `hasPicture` | whether it keeps a picture, so `GET /documents/{documentId}/picture` has a cover to send |
 | `createdAt`, `changedAt` | when it was filed and last rewritten |
-| `permission` | for an account reader that reads the document alone, through a share, the permission it reads it under, `read` (「Readers」); absent where the reader reaches it wholly, and in every event |
+| `permission` | for a reader that reads the document alone, through a share or a share link, the permission it reads it under, `read` (「Readers」); absent where the reader reaches it wholly, and in every event |
 
 ### Kinds
 
@@ -195,8 +215,8 @@ blank `key` is refused `bad-request`. The values are the callers' own strings, m
 - **`POST /documents` files a document.** `page` takes `html` and nothing in `body`; every other kind takes
   `body` and no `html`. The title is required, except for a page whose own `title` element gives one.
   Each distinct http or https link the body makes becomes one of the document's references. Its owner is the
-  account the call names in `Owner-Key`, none where it names none (「Readers」). Refused
-  `bad-request` for a kind no module answers, an empty title or body, or a body and HTML given the wrong
+  account the call names in `Owner-Key`, or the unit it names in `Owner-Unit`; a call naming neither is refused 403
+  `forbidden` (「Readers」). Refused `bad-request` for a kind no module answers, an empty title or body, or a body and HTML given the wrong
   way round.
 - **A number that stands for no document answers 404 `not-found`** on `GET /documents/{documentId}` and
   every route under it: none was filed under it, or its row left no document (docs/artifact.md, 「Where it
@@ -243,7 +263,8 @@ A document the reader read last:
 | `readAt` | when the reader last opened it, in milliseconds since the epoch |
 
 - **`POST /documents/{documentId}/reads` keeps a read** of the document for the call's reader: the account its
-  `Owner-Key` names, or, where it names none, one reader standing for every caller without an account. The same
+  `Owner-Key` names, the unit its `Owner-Unit` names, or, where it names neither, one reader standing for every
+  caller without an account. The same
   reader's second read of the document on the same day keeps no second read and moves the first to that moment.
   A document the reader does not reach is `not-found` (「Readers」).
 - **`GET /shares/{token}/document` with `visitor` keeps a read** for that visitor, the token a browser keeps for
@@ -252,14 +273,13 @@ A document the reader read last:
 - **Keeping a read lets go of every read older than the seven days.**
 - **`GET /document-reads` answers the documents most read** in the last seven days, the most first and, among
   equals, the newest first; at most `limit`, `more` where documents stand past it, and no cursor. A document with
-  no read in the seven days is not among them. For an account reader it holds the documents that account reads
-  alone, each with its permission where it reads it through a share (「Readers」).
+  no read in the seven days is not among them. It holds the documents the call's reader reaches alone, each with
+  its permission where it reads it alone (「Readers」).
 - **`GET /document-reads/recent` answers the documents the call's reader read last** in the last seven days,
   the one opened last first and, among equals, the newest first; at most `limit`, `more` where documents stand
   past it, and no cursor. The reader is the one `POST /documents/{documentId}/reads` keeps reads for, so it holds
-  that reader's reads and never another's; a visitor's reads through a share link are no account's. For an
-  account reader it holds only the documents that account still reads, each with its permission where it reads
-  it through a share (「Readers」).
+  that reader's reads and never another's; a visitor's reads through a share link are no account's. It holds only
+  the documents that reader still reaches, each with its permission where it reads it alone (「Readers」).
 - **A read raises no event,** and goes with its document when the document is let go of.
 
 ## Attachments
@@ -430,16 +450,16 @@ directory). A document is shared with each account at most once.
 | `PATCH /documents/{documentId}/members/{user}` | `permission` | 200, the member share |
 | `DELETE /documents/{documentId}/members/{user}` | | 204 |
 
-- **The document's owner shares it,** the administrator a document with no owner, and a reader of every document
-  any (「Readers」): an account reader that reads it alone is refused 403 `forbidden` on each route here, and one
-  that does not read it at all is answered `not-found`.
+- **The document's owner shares it:** the account that owns it, a unit reader of the unit that owns it, and the
+  administrator a document with no owner (「Readers」). A reader that reads it alone is refused 403 `forbidden` on
+  each route here, and one that does not read it at all is answered `not-found`.
 - **A document that does not stand is `not-found`** on every route here.
 - **`GET /documents/{documentId}/members`** pages by `after`, the `id` of the last member read, and `limit`, 30
   where none is given and 200 at most.
 - **`POST /documents/{documentId}/members`** shares the document with every key in `users`, 1 to 200 keys of 1
   to 200 characters each, refused `bad-request` otherwise. A key already a member keeps its share as it stands.
   For a document with an owner, each key is asked of the account service (`GET /users/{user}/unit`) before
-  anything is stored: a user whose company is not the owner's, or whom the account service does not know, is
+  anything is stored, and the owner's company as 「Unit shares」 reads it: a user whose company is not the owner's, or whom the account service does not know, is
   refused 422 `other-company`; an owner the account service knows in no company 409 `conflict`; and the account
   service failing, or none named, 502 `upstream-failed`.
 - **`permission` is `read`.** The document screens write nothing, so a share opens reading alone: `edit` is
@@ -478,18 +498,18 @@ The units a document may be shared with are its owner's company's tree, read fro
 | `DELETE /documents/{documentId}/units/{unit}` | | 204 |
 
 - **Who shares, and reads the units to share with,** is as for member shares (「Member shares」): the document's
-  owner, the administrator for a document with no owner, a reader of every document any; 403 `forbidden` for an
-  account reader that reads it alone, `not-found` for one that does not read it, and for a document that does not
-  stand.
-- **`GET /documents/{documentId}/company-units`** reads the owner's company through `GET /users/{user}/unit`, then
-  the company and each unit under it through `GET /units/{unit}`, one read a unit, and keeps none of it: a unit made
+  owner, the administrator for a document with no owner; 403 `forbidden` for a reader that reads it alone,
+  `not-found` for one that does not read it, and for a document that does not stand.
+- **The owner's company** is the company of the account that owns the document, read through `GET
+  /users/{user}/unit`, or of the unit that owns it, read through `GET /units/{unit}`.
+- **`GET /documents/{documentId}/company-units`** reads the owner's company, then the company and each unit under it through `GET /units/{unit}`, one read a unit, and keeps none of it: a unit made
   or moved counts from the next ask. A document with no owner, or whose owner the account service knows in no
   company, is refused 409 `conflict`, and the account service failing, or none named, 502 `upstream-failed`.
 - **`GET /documents/{documentId}/units`** pages by `after`, the `id` of the last unit share read, and `limit`, 30
   where none is given and 200 at most.
 - **`POST /documents/{documentId}/units`** shares the document with every unit in `units`, 1 to 200 numbers,
-  refused `bad-request` otherwise. Before anything is stored, the owner's company is read through `GET
-  /users/{user}/unit` and each unit through `GET /units/{unit}`: a unit that does not stand is `not-found`, a unit
+  refused `bad-request` otherwise. Before anything is stored, the owner's company is read and each unit through `GET
+  /units/{unit}`: a unit that does not stand is `not-found`, a unit
   of another company 422 `other-company`, and the account service failing, or none named, 502 `upstream-failed`.
   A document with no owner, or whose owner the account service knows in no company, is refused 409 `conflict`,
   since it belongs to no company. A unit already sharing it keeps its share as it stands.
@@ -502,7 +522,7 @@ The units a document may be shared with are its owner's company's tree, read fro
 The service answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
 project links a document. The three reads stand under `/project-source`, each for the account reader the call
 names in `Owner-Key` (「Readers」), over the documents that reader reaches and nothing else; a call naming no
-account is refused 403 `forbidden`. A document's reference is its number as text, and its one kind is `artifact`.
+account, a unit reader among them, is refused 403 `forbidden`. A document's reference is its number as text, and its one kind is `artifact`.
 
 | Route | Takes | Answers |
 |---|---|---|
@@ -513,10 +533,10 @@ account is refused 403 `forbidden`. A document's reference is its number as text
 ## Removing an account or a unit
 
 The platform administrator deleting an account or an organisation unit for good takes what the service keeps of it
-(docs/artifact.md, 「Owners」). The service's token reaches these routes, and the console's under the screens' guard
-for the account `Owner-Key` names where the account service answers it is the platform administrator (「Readers」);
-a console call for any other account, or naming none, is refused 403 `forbidden`, and one the account service
-fails 502 `upstream-failed`. An account
+(docs/artifact.md, 「Owners」). These routes are the platform administrator's alone: a call on the service's token,
+or on the console's under the screens' guard, for the account `Owner-Key` names where the account service answers it
+is the platform administrator (「Readers」). A call for any other account, a unit reader and a call naming no owner
+are refused 403 `forbidden`, and one the account service fails 502 `upstream-failed`. An account
 and a unit are their ids as the account service names them, positive whole numbers; any other is refused 400
 `bad-request`.
 
@@ -531,10 +551,12 @@ and a unit are their ids as the account service names them, positive whole numbe
   one, with its files at its place, its attachments, its references and its share link, each publishing what that
   route publishes; takes the account off every document shared with it (「Member shares」); and forgets the imports it
   asked for and its reads. Its kinds are `documents`, `member-shares`, `imports` and `reads`.
-- **A unit's removal** takes the unit off every document shared with it (「Unit shares」); the documents stay with
-  their owners. Its one kind is `unit-shares`.
+- **A unit's removal** lets go of every document the unit owns, as an account's removal lets go of the account's;
+  takes the unit off every document shared with it (「Unit shares」), the documents other owners own staying with
+  them; and forgets the imports it asked for and its reads. Its kinds are `documents`, `unit-shares`, `imports` and
+  `reads`.
 - **Every kind is always answered,** zero where nothing stands, and a second removal takes nothing, so a removal
-  broken half-way is finished by calling again. A document with no owner is never an account's.
+  broken half-way is finished by calling again. A document with no owner is never an account's or a unit's.
 
 ## Publications
 
@@ -551,7 +573,8 @@ somebody as, the address they keep rather than a copy they were sent.
 | `POST /publications` | `kind`, `title`, `body?`, `html?`, `scope?`, `actorName`, `labels`, `description?` | 201, the document and its link |
 
 - **The document is filed as `POST /documents` files one,** taking the same body, its owner the account the call
-  names in `Owner-Key`, and refusing the same ways.
+  names in `Owner-Key` or the unit it names in `Owner-Unit`, and refusing the same ways, a call naming neither
+  among them.
 - **The link has no end** and names the document rather than a body: a rewrite of that document keeps the
   link, and the link serves the newest body whenever it is opened (docs/artifact.md, 「Share links」).
 - **The link is a share link like any other** once made: `GET /shares`, the share reads and `DELETE
@@ -581,8 +604,8 @@ whole」).
 
 - **The page is read after the answer,** and the import moves to `filed` or `failed` once it is, each an
   `import.changed`. The document it files carries the import's `scope` and `actorName`, the `title`
-  given, else the page's own, and as its owner the account the asking call named in `Owner-Key`, none where it
-  named none.
+  given, else the page's own, and as its owner the account the asking call named in `Owner-Key`, or the unit it
+  named in `Owner-Unit`. A call naming neither is refused 403 `forbidden`, and nothing is asked.
 - **`POST /imports`** refuses an address that is not http or https `bad-request`. A page that cannot be read
   is no refusal of the route: the import is `failed`, its error the page reader's sentence.
 - **An import still `fetching` when the service stops** is `failed` when it starts again, its error saying
@@ -607,7 +630,8 @@ value is written.
   the sentence naming it, and nothing is written.
 - **It is written in the name of the account `Owner-Key` names,** as the unit that declared the setting, so the
   account service judges who writes the link and whether a lock above withholds it: its refusal is answered with
-  its own status and code (「Codes」). A call naming no account is refused 403 `forbidden`, and one where the
+  its own status and code (「Codes」). A call naming no account, a unit reader among them, is refused 403
+  `forbidden`, and one where the
   settings name no account service 502 `upstream-failed`.
 - **The delegation is not written here:** whether the links below may change the setting is written on the
   account service's chain routes, as any kind's is.
@@ -619,7 +643,8 @@ value is written.
 | `GET /scopes/{scope}` | | 200, what the service holds under the scope |
 | `DELETE /scopes/{scope}` | query `dryRun?` | 200, what was let go of, or with `dryRun=true` what would be |
 
-- **Only a reader of every document** reaches a scope: an account reader is refused 403 `forbidden`.
+- **Only the platform administrator's account** reaches a scope (「Readers」): every other reader, a unit reader and a
+  call naming no owner among them, is refused 403 `forbidden`.
 - **The answer** is `scope`, `counts` (`documents`, `attachments`, `shares` and `imports` held under it)
   and `state`: null for a read, `released` once let go of, `preview` for a dry run. A scope holding
   nothing is `not-found`.
@@ -640,8 +665,9 @@ value is written.
 | `import.created` | an import asked for | the import |
 | `import.changed` | an import filed or failed | the import |
 
-- **Only a reader of every document** reads the events, which carry every document filed or changed: an account
-  reader is refused 403 `forbidden`.
+- **Only the platform administrator's account** reads the events, which carry every document filed or changed
+  (「Readers」): every other reader, a unit reader and a call naming no owner among them, is refused 403
+  `forbidden`.
 - **`GET /events`** is the stream, as server-sent events, each `event` its kind, `id` its number and `data`
   `{"id", "kind", "at", "data"}`; asked with `Accept: application/json` it answers a page of the same
   events, oldest first.
@@ -705,10 +731,13 @@ then a line for each file it attached, naming the attachment's number and its na
 | `--chat <room>` | The room it is held under as its `scope`; it is the owner's own where left out |
 | `--by <name>` | Who files it: `BMO_TURN_AGENT` where left out, then `USER` |
 
-- **It acts for the account `BMO_OWNER_ACCOUNT` holds,** naming it in `Owner-Key` on every call, so a document a
-  supervisor of an account files is its user's, and a rewrite reaches only what that user owns (「Readers」). Where
-  the variable is unset or empty it names no account, and files a document with no owner. No option names the
-  account.
+- **It acts for the owner its environment names:** the account `BMO_OWNER_ACCOUNT` holds, named in `Owner-Key` on
+  every call, else the unit `BMO_OWNER_UNIT` holds, named in `Owner-Unit`; a variable unset or empty names nothing,
+  and the account is taken where both are set. So a document a supervisor of an account files is its user's, one a
+  supervisor filed under a unit files is that unit's, and a rewrite reaches only what that owner owns (「Readers」).
+  Where neither names an owner, the call names none: it reads only what a live share link opens, and the service
+  refuses the filing 403 `forbidden`, which the verb says on standard error, the sentence saying the call names no
+  owner. No option names the owner.
 
 - **A new document goes through `POST /publications`,** a rewrite through `PATCH /documents/{documentId}` and
   `POST /shares`, which answers the live link that stands.
@@ -748,10 +777,12 @@ its output schema what the service answers. A harness publishes what it wrote wi
 it back the document's number and the link to hand to a reader; finds earlier documents with `artifact_search`;
 and opens a link on a document already filed with `artifact_share`.
 
-**The server acts for the account `BMO_OWNER_ACCOUNT` holds in the environment it is started in,** naming it in
-`Owner-Key` on every call as the archive verb does (「The archive verb」): a supervisor of an account files its
-user's documents and finds and reads only what its user reads. Where the variable is unset or empty it names none,
-and reaches every document with the settings' token. No tool's input names the account.
+**The server acts for the owner the environment it is started in names,** as the archive verb does (「The archive
+verb」): the account `BMO_OWNER_ACCOUNT` holds in `Owner-Key`, else the unit `BMO_OWNER_UNIT` holds in `Owner-Unit`.
+A supervisor of an account files its user's documents and finds and reads only what its user reads, and a
+supervisor filed under a unit files and reads as that unit. Where neither names an owner, it names none and reads
+only what a live share link opens; a tool that files or changes is refused 403 `forbidden`, the tool result saying
+the call names no owner. No tool's input names the owner.
 
 **`artifact_attach` refuses a picture the document's body does not draw,** as the archive verb does (「The
 archive verb」): before it attaches a picture to a markdown document it reads the body as filed, and a picture
@@ -797,10 +828,12 @@ is handed. Its folder is `tools/artifact/`; its executable is `artifact-tool`.
   `artifact_content` and `artifact_shares` — are marked read-only; `artifact_unshare` is marked destructive and
   `artifact_import` as reaching outside the machine.
 - **Each entry asks the capability `documents.file`,** so a session is shown them only where its issuer grants it.
-- **Each call acts for the record's `ownerAccount`,** named in `Owner-Key` as the MCP server names
-  `BMO_OWNER_ACCOUNT`, so the documents it files are that account's and it finds and reads only what that account
-  reads (「Readers」). A record naming no account, or an empty one, is refused with a failed tool result saying the
-  session acts for no account: the hosted tools never reach every document.
+- **Each call acts for the record's owner:** its `ownerAccount`, named in `Owner-Key` as the MCP server names
+  `BMO_OWNER_ACCOUNT`, else the unit its `labels.unit` names, a positive whole number written as a number or as its
+  decimal digits, named in `Owner-Unit` as the MCP server names `BMO_OWNER_UNIT`. So the documents it files are that
+  owner's and it finds and reads only what that owner reads (「Readers」). A record naming neither, or naming them
+  empty, is refused with a failed tool result saying the session acts for no account and no unit: the hosted tools
+  never call naming no owner.
 - **No file of the caller's machine is read.** The tool runs at home, so an argument naming a file on the machine
   the caller stands on — `artifact_publish`'s `path` — is refused with a failed tool result saying so and naming
   the argument the words go as instead, `body`; the entry's manual says the same. A file
@@ -885,9 +918,10 @@ flowchart TD
   - `GET /users/{user}/unit`, the user's unit, its company and the path from the company down to it: which units a
     reader stands in or under, for a unit share (「Readers」), and the company of a member and of a document's
     owner, for a member or unit share made;
-  - `GET /units/{unit}`, a unit with its company, its name and the units directly under it: the company of a unit,
-    for a unit share made, and the tree of an owner's company, walked down from the company for the units a
-    document may be shared with (「Unit shares」);
+  - `GET /units/{unit}`, a unit with its company, its name, the path from the company down to it and the units
+    directly under it: the company of a unit, for a unit share made and for a document a unit owns; the units a
+    unit reader stands in or under, for a unit share (「Readers」); and the tree of an owner's company, walked down
+    from the company for the units a document may be shared with (「Unit shares」);
   - `GET /users/{user}`, a user's view: whether an account reader is the platform administrator, its
     `administrator` flag (「Readers」), and an owner's login, as a SharePoint document's folder is laid out.
   - A 404 is a user or a unit that does not stand; any other failure is refused 502 `upstream-failed`. Nothing it
@@ -896,9 +930,9 @@ flowchart TD
   setting」):
   - `PUT /chain/kinds/artifact.storage`, the declaration, as the server stands and again where a resolution
     answers 404 `no-such-kind`;
-  - `GET /chain/kinds/artifact.storage/resolve?person=`, as a document of an owner is filed: the value is the
-    place, and the first unit of the answer's `path` the company the document keeps; a person who does not stand
-    is answered with the local place;
+  - `GET /chain/kinds/artifact.storage/resolve?person=`, as a document an account owns is filed, and `?unit=`, as a
+    document a unit owns is filed: the value is the place, and the first unit of the answer's `path` the company the
+    document keeps; a person or a unit that does not stand is answered with the local place;
   - `PUT /chain/kinds/artifact.storage/links/{link}/value` with `Owner-Key` and `Declared-By` `artifact`, for
     `PUT /storage/{link}`.
 - **The optional page-token service's page token road** is reached at the settings' `sharepoint.tokens` with `sharepoint.token`, the
@@ -965,7 +999,7 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | `database` | `url` | the PostgreSQL database the document tables stand in |
 | `files` | `root` | the folder each document's folder stands under |
 | `explorer` | `data_root` | the data root bmo-explorer's client is opened over |
-| `accounts` | `address` | the account service's base address (「What this service calls」); none where none is named, and then no reader stands in any unit, and a unit share and a member share of an owned document are refused |
+| `accounts` | `address` | the account service's base address (「What this service calls」); none where none is named, and then no reader stands in any unit, no account is the administrator, so the events, the scopes and the removals refuse every caller, and a unit share and a member share of an owned document are refused |
 | `accounts` | `token` | the account service's server token, presented as its bearer |
 | `sharepoint` | `graph` | Microsoft Graph's base address; `https://graph.microsoft.com/v1.0` where none is named |
 | `sharepoint` | `tokens` | the optional page-token service's base address, where the page token road answers; none where none is named, and then a SharePoint place is refused 502 `upstream-failed` |
@@ -993,18 +1027,22 @@ worker:
   is a client's own work that files through this service's MCP server, and what a caller files is held
   under the scope it writes.
 - **The deployment's settings** name the account service's address and its server token under `accounts`, or no
-  reader reads through a unit share and no owned document is shared with a member or a unit.
+  reader reads through a unit share, no owned document is shared with a member or a unit, and no account is the
+  administrator, so nobody reads the events or the scopes or removes an account or a unit.
 - **bmo-web's client crate** carries `PUT /chain/kinds/{key}/links/{link}/value` with `Owner-Key` and
   `Declared-By`, which `PUT /storage/{link}` writes through; this service is built against a bmo-web that has it.
 - **The page-token service's configuration**, where a deployment has one, names this service among the page token
   road's callers, with the token the deployment's `sharepoint.token` holds, before a document is
   filed at a SharePoint place.
-- **Agency's chat line** starts `bmo-artifact mcp` in the supervisor's program, whose environment carries
-  `BMO_OWNER_ACCOUNT` for the account that supervisor acts for: its user's account for one of an account, the
-  administrator's for one of no account and no unit. Whatever wraps the start keeps that variable, or the
-  supervisor's documents are filed with no owner. A supervisor whose program runs where the service's address
-  and token are not, on a person's PC or an isolation node, is handed the tool host's namespace `artifact` in
-  its place (「The tool a tool host places」), and its session's record names its account in `ownerAccount`,
-  holds `documents.file`, and hands `BMO_DATA_DIR` in its variables.
+- **Agency's chat line** starts `bmo-artifact mcp` in the supervisor's program, whose environment carries the owner
+  that supervisor acts for: `BMO_OWNER_ACCOUNT`, its user's account for one of an account and the administrator's
+  for one of no account and no unit, or `BMO_OWNER_UNIT`, the unit's number for one filed under a unit. A job's
+  program carries the variables of the supervisor that ordered it. Whatever wraps the start keeps those variables,
+  or the supervisor's calls name no owner and file nothing. A supervisor whose program runs where the service's
+  address and token are not, on a person's PC or an isolation node, is handed the tool host's namespace `artifact`
+  in its place (「The tool a tool host places」), and its session's record names its account in `ownerAccount`, or
+  its unit in `labels.unit`, holds `documents.file`, and hands `BMO_DATA_DIR` in its variables.
+- **Every other caller of the service's token** names the owner it files for, an account in `Owner-Key` or a unit in
+  `Owner-Unit`: a call naming none reads only what a live share link opens and files nothing (「Readers」).
 - **bmo-ui's share dialog** has a link part and a member part and takes no part a host brings, so the document screen
   offers unit shares in a dialog of its own beside it (docs/artifact.md, 「Where a person reads it」).

@@ -25,6 +25,7 @@ mod page_reading;
 mod picture_ground;
 mod places;
 mod publications;
+mod readers;
 mod readings;
 mod reads;
 mod removal;

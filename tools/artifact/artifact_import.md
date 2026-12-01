@@ -29,7 +29,7 @@ An answer with `isError: true` is a refusal; its text says why.
 |---|---|
 | `bad-request`: `"<url>" is not an http or https address` | Pass the page's full `https://` address. |
 | `bad-request`: `an import needs an actorName` | Pass `actorName`. |
-| `the session acts for no account` | Stop: this session cannot reach documents. Report it; do not retry. |
+| `the session acts for no account and no unit` | Stop: this session cannot reach documents. Report it; do not retry. |
 | Text starting `ERROR:` | The tool's deployment is broken. Report the text; do not retry. |
 | `bad-request`: `the arguments are not the shape this tool takes` | Fix the argument the text names and call again. |
 | `unauthorized` | The deployment's token is wrong. Report it; do not retry. |

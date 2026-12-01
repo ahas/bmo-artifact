@@ -77,7 +77,7 @@ impl Route for ListEvents {
   const PATH: &'static str = "/events";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    Reader::of(&call).every()?;
+    Reader::of(&call)?.every(call.standing()).await?;
 
     let asked: EventsQuery = call.query()?;
     let standing = call.shared();
@@ -169,7 +169,7 @@ impl Route for ListEvents {
           "application/json": json_answer::<EventPage>(generator).and_then(|content| content.get("application/json").cloned()),
         })),
       )],
-      codes: &["unauthorized", "bad-request", "gone"],
+      codes: &["unauthorized", "bad-request", "forbidden", "gone", "upstream-failed"],
     }
   }
 }

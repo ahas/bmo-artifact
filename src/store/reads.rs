@@ -6,7 +6,7 @@ use sea_orm::{ConnectionTrait, Value};
 
 use super::documents::{COLUMNS, LEFT_A_DOCUMENT, row_of};
 use super::member_shares::permission_of;
-use super::reach::Account;
+use super::reach::Reader;
 use super::{all, now_ms, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::{Document, DocumentReads, RecentRead};
@@ -44,22 +44,16 @@ pub async fn keep<C: ConnectionTrait>(db: &C, id: i64, reader: &str) -> Result<(
 }
 
 /// The documents with the most reads in the days counted, the most first and the newest first among equals; at
-/// most `limit`, and whether more stand past them. Read for an `account`, it holds the documents that account reads
-/// alone, each with the permission it reads it under where it reads it through a share.
+/// most `limit`, and whether more stand past them. It holds the documents the `reader` reads alone, each with the
+/// permission it reads it under where it reads it alone.
 pub async fn most_read<C: ConnectionTrait>(
   db: &C,
   limit: i64,
-  account: Option<&Account<'_>>,
+  reader: &Reader<'_>,
 ) -> Result<(Vec<DocumentReads>, bool), Refusal> {
-  let mut values: Vec<Value> = vec![first_day(day_of(now_ms())).into(), (limit + 1).into()];
-  let (reads, permission) = match account {
-    Some(account) => {
-      values.push(account.key.into());
-
-      (format!(" AND {}", account.reads("$3")), account.permission("$3"))
-    }
-    None => (String::new(), "NULL::text".to_owned()),
-  };
+  let values: Vec<Value> =
+    vec![first_day(day_of(now_ms())).into(), (limit + 1).into(), reader.key().into()];
+  let (reads, permission) = (format!(" AND {}", reader.reads("$3")), reader.permission("$3"));
   let rows = all(
     db,
     &format!(
@@ -94,23 +88,17 @@ pub async fn most_read<C: ConnectionTrait>(
 }
 
 /// The documents one reader opened in the days counted, the one opened last first and the newest first among equals;
-/// at most `limit`, and whether more stand past them. Read for an `account`, it holds only the documents that account
-/// still reads, each with the permission it reads it under where it reads it through a share.
+/// at most `limit`, and whether more stand past them. It holds only the documents the `reader` still reads, each
+/// with the permission it reads it under where it reads it alone.
 pub async fn recent<C: ConnectionTrait>(
   db: &C,
-  reader: &str,
+  by: &str,
   limit: i64,
-  account: Option<&Account<'_>>,
+  reader: &Reader<'_>,
 ) -> Result<(Vec<RecentRead>, bool), Refusal> {
-  let mut values: Vec<Value> = vec![reader.into(), first_day(day_of(now_ms())).into(), (limit + 1).into()];
-  let (reads, permission) = match account {
-    Some(account) => {
-      values.push(account.key.into());
-
-      (format!(" AND {}", account.reads("$4")), account.permission("$4"))
-    }
-    None => (String::new(), "NULL::text".to_owned()),
-  };
+  let values: Vec<Value> =
+    vec![by.into(), first_day(day_of(now_ms())).into(), (limit + 1).into(), reader.key().into()];
+  let (reads, permission) = (format!(" AND {}", reader.reads("$4")), reader.permission("$4"));
   let rows = all(
     db,
     &format!(

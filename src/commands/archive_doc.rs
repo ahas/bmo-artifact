@@ -63,9 +63,11 @@ impl Verb for ArchiveDoc {
   type Args = ArchiveDocArgs;
 
   async fn run(&self, args: ArchiveDocArgs, shell: &Shell) -> Result<Answer, VerbError> {
-    archive_doc(&ArtifactClient::of_settings(&shell.settings, None).for_environment_account(), &args)
-      .await
-      .map(Answer::from)
+    let client = ArtifactClient::of_settings(&shell.settings, None)
+      .for_environment_owner()
+      .map_err(refused)?;
+
+    archive_doc(&client, &args).await.map(Answer::from)
   }
 }
 

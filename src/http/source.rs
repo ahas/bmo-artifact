@@ -26,14 +26,9 @@ const READ_MOST: usize = 100_000;
 
 /// The account reader a source call names; a call naming none reads for nobody here.
 fn reader(call: &Call) -> Result<Reader, Refused> {
-  match Reader::of(call) {
-    Reader::Platform => {
-      Err(Refusal::forbidden("a project source read names its reader in Owner-Key").into())
-    }
-    reader if reader.owner().is_none() => {
-      Err(Refusal::forbidden("a project source read names its reader in Owner-Key").into())
-    }
-    reader => Ok(reader),
+  match Reader::of(call)? {
+    Reader::Account(account) if !account.key.is_empty() => Ok(Reader::Account(account)),
+    _ => Err(Refusal::forbidden("a project source read names its reader in Owner-Key").into()),
   }
 }
 
@@ -61,13 +56,13 @@ impl Route for SourceFind {
       return Ok(answer(StatusCode::OK, &json!({ "items": [] })));
     }
     let listing = reader.listing(call.standing()).await?;
-    let account = listing.as_ref().map(|listing| listing.account());
+    let reader = listing.reader();
     let filter = DocumentsQuery {
       q: asked.q.filter(|words| !words.trim().is_empty()),
       ..DocumentsQuery::default()
     };
     let limit = asked.limit.unwrap_or(20).clamp(1, FIND_MOST);
-    let (found, _) = documents::list(call.standing().db().await?, &filter, limit, account.as_ref()).await?;
+    let (found, _) = documents::list(call.standing().db().await?, &filter, limit, &reader).await?;
     let items: Vec<Value> = found
       .into_iter()
       .map(|document| json!({ "ref": document.id.to_string(), "title": document.title, "summary": document.description }))

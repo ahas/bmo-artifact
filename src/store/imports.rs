@@ -3,12 +3,12 @@
 
 use sea_orm::{ConnectionTrait, QueryResult};
 
+use super::reach::Owner;
 use super::{all, now_ms, one};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::{Import, ImportInput, ImportState};
 
-const COLUMNS: &str =
-  r#""id", "url", "title", "scope", "actor_name", "owner", "state", "document_id", "error", "created_at""#;
+const COLUMNS: &str = r#""id", "url", "title", "scope", "actor_name", "owner", "owner_unit", "state", "document_id", "error", "created_at""#;
 
 /// One import's row: the import as the API answers it, and what it was asked to file under.
 pub struct Asked {
@@ -16,8 +16,17 @@ pub struct Asked {
   pub title: Option<String>,
   pub scope: Option<String>,
   pub actor_name: String,
-  /// The account the document is filed for, none for a document with no owner.
+  /// The account the document is filed for, none where it is filed for none.
   pub owner: Option<String>,
+  /// The unit the document is filed for, none where it is filed for none.
+  pub owner_unit: Option<i64>,
+}
+
+impl Asked {
+  /// The owner the document is filed for, none for a row that keeps neither.
+  pub fn owned_by(&self) -> Option<Owner<'_>> {
+    Owner::of_columns(self.owner.as_deref(), self.owner_unit)
+  }
 }
 
 fn asked_of(row: &QueryResult) -> Result<Asked, Refusal> {
@@ -36,20 +45,21 @@ fn asked_of(row: &QueryResult) -> Result<Asked, Refusal> {
     scope: row.try_get("", "scope")?,
     actor_name: row.try_get("", "actor_name")?,
     owner: row.try_get("", "owner")?,
+    owner_unit: row.try_get("", "owner_unit")?,
   })
 }
 
-/// An import written as asked for `owner`, none for a document with no owner, `fetching`.
+/// An import written as asked for `owner`, `fetching`.
 pub async fn insert<C: ConnectionTrait>(
   db: &C,
   asked: &ImportInput,
-  owner: Option<&str>,
+  owner: Owner<'_>,
 ) -> Result<Asked, Refusal> {
   let row = one(
     db,
     &format!(
-      r#"INSERT INTO "imports" ("url", "title", "scope", "actor_name", "state", "created_at", "owner")
-         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING {COLUMNS}"#
+      r#"INSERT INTO "imports" ("url", "title", "scope", "actor_name", "state", "created_at", "owner", "owner_unit")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING {COLUMNS}"#
     ),
     vec![
       asked.url.trim().into(),
@@ -58,7 +68,8 @@ pub async fn insert<C: ConnectionTrait>(
       asked.actor_name.clone().into(),
       ImportState::Fetching.word().into(),
       now_ms().into(),
-      owner.map(str::to_owned).into(),
+      owner.account().map(str::to_owned).into(),
+      owner.unit().into(),
     ],
   )
   .await?

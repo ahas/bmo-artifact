@@ -10,8 +10,12 @@ use serde_json::{Value, json};
 use support::scratch::Scratch;
 use support::service::{CONSOLE_TOKEN, Service};
 
+// A document filed for `owner`; where none is named, one with no owner, which the administrator reads.
 async fn filed(service: &Service, title: &str, owner: Option<&str>) -> i64 {
-  let headers: Vec<(&str, &str)> = owner.map(|key| vec![("owner-key", key)]).unwrap_or_default();
+  let Some(owner) = owner else {
+    return service.unowned(title).await["id"].as_i64().expect("an id");
+  };
+  let headers = [("owner-key", owner)];
 
   service
     .call_with(
@@ -67,7 +71,9 @@ async fn a_read_is_kept_once_a_day_for_each_reader_and_ranks_the_documents_most_
   let second = filed(&service, "Second", None).await;
   let third = filed(&service, "Third", None).await;
 
-  assert_eq!(most_read(&service, &[]).await, [], "nothing is read yet");
+  let administrator = [("owner-key", "21")];
+
+  assert_eq!(most_read(&service, &administrator).await, [], "nothing is read yet");
 
   for (id, account) in [(first, "21"), (first, "21"), (second, "21"), (second, "22"), (third, "22")] {
     assert_eq!(read_by(&service, id, account).await, StatusCode::NO_CONTENT);
@@ -76,11 +82,14 @@ async fn a_read_is_kept_once_a_day_for_each_reader_and_ranks_the_documents_most_
   // The second's two readers rank it first; the first, read twice by one reader, ties the third and goes before it
   // as the older one does not.
   assert_eq!(
-    most_read(&service, &[]).await,
+    most_read(&service, &administrator).await,
     [("Second".to_owned(), 2), ("Third".to_owned(), 1), ("First".to_owned(), 1)]
   );
 
-  let limited = service.call(Method::GET, "/document-reads?limit=1", None).await.json();
+  let limited = service
+    .call_with(Method::GET, "/document-reads?limit=1", None, &administrator)
+    .await
+    .json();
 
   assert_eq!(
     (limited["items"].as_array().map(Vec::len), limited["more"].clone()),
@@ -197,7 +206,7 @@ async fn an_account_keeps_reads_of_what_it_reaches_and_is_shown_the_most_read_it
   assert_eq!(read_by(&service, theirs, "32").await, StatusCode::NO_CONTENT);
 
   assert_eq!(most_read(&service, &[("owner-key", "31")]).await, [("Mine".to_owned(), 1)]);
-  assert_eq!(most_read(&service, &[]).await.len(), 2, "a reader of every document sees both");
+  assert_eq!(most_read(&service, &[]).await, [], "the administrator sees no account's documents");
 }
 
 #[tokio::test]
@@ -246,8 +255,10 @@ async fn only_the_last_seven_days_are_kept_and_the_reads_go_with_their_document(
       .await;
   }
 
+  let administrator = [("owner-key", "24")];
+
   assert_eq!(
-    most_read(&service, &[]).await,
+    most_read(&service, &administrator).await,
     [("Kept".to_owned(), 1)],
     "the day past the week counts nothing"
   );
@@ -262,7 +273,9 @@ async fn only_the_last_seven_days_are_kept_and_the_reads_go_with_their_document(
     "keeping a read lets the older ones go"
   );
 
-  service.call(Method::DELETE, &format!("/documents/{id}"), None).await;
+  service
+    .call_with(Method::DELETE, &format!("/documents/{id}"), None, &administrator)
+    .await;
 
   assert_eq!(scratch.count(r#"SELECT COUNT(*) FROM "artifact_reads""#, Vec::new()).await, 0);
 }

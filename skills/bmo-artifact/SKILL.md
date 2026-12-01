@@ -182,6 +182,7 @@ sentence when the tool itself refused.
 | `forbidden`, `reads document <id> alone` | It is shared with you to read; only its owner changes or shares it. File your own document. |
 | `conflict` | A `page` takes `html`, every other kind `body`: pass the other one. |
 | `too-large` | Make the file smaller than 64 MiB, or the call smaller than 96 MiB. |
-| `the session acts for no account` | This session cannot reach documents. Report it; do not retry. |
+| `forbidden`, `the call names no owner` | The program names no account and no unit to act for, so it may only read what a share link opens. Report it; do not retry. |
+| `the session acts for no account and no unit` | This session cannot reach documents. Report it; do not retry. |
 | Text starting `ERROR:`, or `unauthorized` | The deployment is broken. Report the text; do not retry. |
 | `upstream-failed`, `failed`, or `error` with no `code` | Call once more; if it fails again, report the text. |

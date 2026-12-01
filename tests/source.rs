@@ -44,7 +44,9 @@ async fn a_reader_finds_resolves_and_reads_their_own_documents_and_nothing_of_an
   let unread = service
     .call_with(Method::GET, &format!("/project-source/read?ref={theirs}"), None, &reader)
     .await;
-  let nobody = service.call(Method::GET, "/project-source/find?kind=artifact", None).await;
+  let nobody = service
+    .call_naming_no_owner(Method::GET, "/project-source/find?kind=artifact", None)
+    .await;
 
   let refs: Vec<String> = found.json()["items"]
     .as_array()
