@@ -497,6 +497,19 @@ The units a document may be shared with are its owner's company's tree, read fro
   through it stops reading at once; a unit it is not shared with is `not-found`.
 - **A unit share goes with its document,** and with the scope that held it. No event is raised for one.
 
+## As a project's source
+
+The service answers bmo-project's source contract (bmo-project's `docs/api.md`, 「The source contract」), so a
+project links a document. The three reads stand under `/project-source`, each for the account reader the call
+names in `Owner-Key` (「Readers」), over the documents that reader reaches and nothing else; a call naming no
+account is refused 403 `forbidden`. A document's reference is its number as text, and its one kind is `artifact`.
+
+| Route | Takes | Answers |
+|---|---|---|
+| `GET /project-source/find` | query `kind?`, `q?`, `limit?` | 200, `items`: the reader's documents saying `q` as `GET /documents` matches it, newest first, each `ref`, `title` and `summary` (its description); at most 50, 20 where no limit is given |
+| `POST /project-source/resolve` | `refs` | 200, `items`: each `ref` with `state` `ok`, `title`, `icon`, `summary`, `changedAt` and `path`, the console path that opens it; or `refused` for a document the reader does not reach, which answers as one that does not stand |
+| `GET /project-source/read` | query `ref` | 200, `text` and `truncated`: the document's title and words as plain text, a page's read out of its HTML, at most 100,000 characters; 404 `not-found` for a document the reader does not reach |
+
 ## Removing an account or a unit
 
 The platform administrator deleting an account or an organisation unit for good takes what the service keeps of it

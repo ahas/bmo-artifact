@@ -487,6 +487,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/project-source/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The reader's documents saying the words, for a project's picker. */
+        get: operations["findProjectSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-source/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A document's words as plain text, for an agent working from a project. */
+        get: operations["readProjectSource"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/project-source/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Each document as the reader may see it, for a project's items. */
+        post: operations["resolveProjectSource"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/publications": {
         parameters: {
             query?: never;
@@ -1240,6 +1291,11 @@ export interface components {
         SharePage: {
             items: components["schemas"]["Share"][];
             more: boolean;
+        };
+        /** @description What a resolve asks. */
+        SourceResolving: {
+            /** @description The documents' numbers, as text. */
+            refs: string[];
         };
         /** @description A link's entry of the storage setting, as the account service answers it. */
         StorageEntry: {
@@ -2288,6 +2344,83 @@ export interface operations {
                 };
                 content: {
                     "text/javascript": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    findProjectSource: {
+        parameters: {
+            query?: {
+                /** @description The kind of thing asked, `artifact`; any other finds nothing. */
+                kind?: string | null;
+                /** @description The most answered, 1 to 50. */
+                limit?: number | null;
+                /** @description The words a document's title, labels or body says. */
+                q?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reader's documents saying the words, for a project's picker. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readProjectSource: {
+        parameters: {
+            query?: {
+                /** @description The document's number, as text. */
+                ref?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A document's words as plain text, for an agent working from a project. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resolveProjectSource: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceResolving"];
+            };
+        };
+        responses: {
+            /** @description Each document as the reader may see it, for a project's items. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             default: components["responses"]["Error"];

@@ -31,5 +31,6 @@ mod removal;
 mod settings;
 mod share_head;
 mod shares;
+mod source;
 mod store;
 mod wording;
