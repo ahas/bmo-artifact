@@ -81,12 +81,18 @@ pub trait Place: Send + Sync {
   fn delete<'a>(&'a self, at: &'a str) -> Pending<'a, ()>;
 }
 
-/// What a place opens over: the service's settings, the account service and the HTTP client it calls out with.
+/// What a place opens over: the service's settings, the account service, and the two HTTP clients it
+/// calls out with, one per road.
 #[derive(Clone)]
 pub struct Grounds {
   pub settings: Arc<Settings>,
   pub accounts: Accounts,
+  /// Services outside the machine: Microsoft Graph and the upload sessions it hands back, which the
+  /// address alone carries.
   pub http: reqwest::Client,
+  /// The page token road's unit: the machine's socket where one answers beside the road's port, its
+  /// address everywhere else (`docs/transport.md` of bmo-app-sdk).
+  pub page_tokens: reqwest::Client,
 }
 
 /// One kind of place (`docs/artifact.md`, "Places"): what it is, the settings it takes, how it judges them and how
@@ -277,6 +283,10 @@ impl Places {
       settings: Arc::new(settings.clone()),
       accounts: accounts.clone(),
       http: reqwest::Client::new(),
+      // The road the base's transport gives the page token service: its socket where one answers
+      // beside the configured road's port on this machine, the address everywhere else.
+      page_tokens: bmo_app_transport::client(&settings.sharepoint.tokens)
+        .expect("a client with no TLS and no proxy always builds"),
     };
     let local = Arc::new(local::LocalPlace::new(&settings.files.root));
 

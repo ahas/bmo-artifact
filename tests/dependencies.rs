@@ -13,15 +13,17 @@ use syn::visit::{self, Visit};
 use toml::{Table, Value};
 
 /// The only packages of other units this repository may depend on.
-const BASE_LIBRARIES: [&str; 4] = ["bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"];
+const BASE_LIBRARIES: [&str; 5] =
+  ["bmo-app-transport", "bmo-chat", "bmo-chat-client", "bmo-console-face", "bmo-ui"];
 
 /// The units this service calls, each reached through its published client crate taken from its checkout
 /// beside this one (`docs/api.md`, "What this service calls").
 const CALLED_UNITS: [&str; 3] = ["bmo-explorer", "bmo-node-client", "bmo-web-client"];
 
 /// The packages taken from their checkouts beside this repository's, each by the path it is taken from: the
-/// called units' clients and bmo-chat's console face.
-const FROM_CHECKOUTS: [(&str, &str); 4] = [
+/// called units' clients, bmo-chat's console face and the base's transport crate.
+const FROM_CHECKOUTS: [(&str, &str); 5] = [
+  ("bmo-app-transport", "../../base/app-sdk/crates/transport"),
   ("bmo-explorer", "../explorer"),
   ("bmo-node-client", "../node/crates/client"),
   ("bmo-web-client", "../web/server/client"),

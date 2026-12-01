@@ -95,13 +95,15 @@ pub struct ArtifactClient {
 }
 
 impl ArtifactClient {
-  /// The client of the service at `address`, presenting `token`.
+  /// The client of the service at `address`, presenting `token`. Calls take the road the base's
+  /// transport gives that address: the service's socket where one answers beside its port on this
+  /// machine, the address itself everywhere else.
   pub fn new(address: &str, token: &str) -> Self {
     Self {
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
       acting_for: ActingFor::Nobody,
-      http: reqwest::Client::new(),
+      http: bmo_app_transport::client(address).expect("a client with no TLS and no proxy always builds"),
     }
   }
 

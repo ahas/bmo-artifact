@@ -183,7 +183,8 @@ impl Verb for Serve {
 
     eprintln!("bmo-artifact {} listens on {listen}", crate::VERSION);
 
-    axum::serve(listener, router)
+    // Both roads answer this router: the address configured, and the machine's socket beside its port.
+    bmo_app_transport::serving(listener, router)
       .with_graceful_shutdown(async move {
         stopped().await;
         stopping.stop();

@@ -275,7 +275,7 @@ impl Library {
     let address = format!("{}/page-tokens", road.tokens.trim_end_matches('/'));
     let answer = self
       .grounds
-      .http
+      .page_tokens
       .post(address)
       .bearer_auth(&road.token)
       .json(&PageTokenAsk {
