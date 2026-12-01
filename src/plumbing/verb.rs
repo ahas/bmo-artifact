@@ -21,10 +21,13 @@ pub use inventory;
 
 /// One verb the CLI runs, registered beside its answer with `bmo_artifact::verb!`.
 pub trait Verb: Send + Sync + 'static {
-  /// The words a caller runs it by: `archive doc`.
+  /// The words a caller runs it by: `artifact doc`.
   const NAME: &'static str;
-  /// The other spellings it keeps: `archive-doc`.
+  /// The other spellings it keeps, each shown in its help: `artifact-doc`.
   const ALIASES: &'static [&'static str] = &[];
+  /// The words it was run by before and still runs by while its callers move to its name, shown in no help:
+  /// `archive doc`.
+  const FORMER: &'static [&'static str] = &[];
   /// What it does, in the line the CLI's help shows.
   const ABOUT: &'static str;
 
@@ -41,6 +44,7 @@ pub type Running<'a> = Pin<Box<dyn Future<Output = Result<Answer, VerbError>> + 
 pub trait Runs: Send + Sync {
   fn name(&self) -> &'static str;
   fn aliases(&self) -> &'static [&'static str];
+  fn former(&self) -> &'static [&'static str];
   /// Its command, which reads what it is given.
   fn command(&self) -> Command;
   /// It run on what its command read.
@@ -56,9 +60,17 @@ impl<V: Verb> Runs for V {
     V::ALIASES
   }
 
+  fn former(&self) -> &'static [&'static str] {
+    V::FORMER
+  }
+
   // The about is set after the arguments, which would otherwise put their own type's comment in its place.
   fn command(&self) -> Command {
-    V::Args::augment_args(Command::new(V::NAME).visible_aliases(V::ALIASES.iter().copied())).about(V::ABOUT)
+    let named = Command::new(V::NAME)
+      .visible_aliases(V::ALIASES.iter().copied())
+      .aliases(V::FORMER.iter().copied());
+
+    V::Args::augment_args(named).about(V::ABOUT)
   }
 
   fn run<'a>(&'a self, matches: &'a ArgMatches, shell: &'a Shell) -> Running<'a> {
@@ -93,7 +105,7 @@ pub fn verb_faults() -> Vec<String> {
   let mut claimed: BTreeMap<&str, usize> = BTreeMap::new();
 
   for verb in verbs() {
-    for name in std::iter::once(verb.name()).chain(verb.aliases().iter().copied()) {
+    for name in spellings(verb) {
       *claimed.entry(name).or_default() += 1;
     }
   }
@@ -105,8 +117,15 @@ pub fn verb_faults() -> Vec<String> {
     .collect()
 }
 
-/// A command line with a verb's two words, given as two arguments, taken as the one name the verb is
-/// registered under, so `archive` and `doc` are read as the verb `archive doc`. Any other line is left as
+/// Every spelling a verb is run by: its name, its aliases and its former words.
+pub fn spellings(verb: &dyn Runs) -> impl Iterator<Item = &'static str> {
+  std::iter::once(verb.name())
+    .chain(verb.aliases().iter().copied())
+    .chain(verb.former().iter().copied())
+}
+
+/// A command line with a verb's two words, given as two arguments, taken as the one spelling the verb is
+/// registered under, so `artifact` and `doc` are read as the verb `artifact doc`. Any other line is left as
 /// it is.
 pub fn joined(mut line: Vec<OsString>, names: &[&str]) -> Vec<OsString> {
   let two = match (line.get(1).and_then(|word| word.to_str()), line.get(2).and_then(|word| word.to_str())) {

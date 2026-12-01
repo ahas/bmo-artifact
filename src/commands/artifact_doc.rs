@@ -1,4 +1,4 @@
-//! A document filed from a shell (`docs/api.md`, "The archive verb"): `bmo archive doc` files it, or rewrites it
+//! A document filed from a shell (`docs/api.md`, "The artifact verb"): `bmo artifact doc` files it, or rewrites it
 //! under its number, attaches the files it is handed, and prints its number, the link to hand to a reader and
 //! the files it attached.
 
@@ -24,9 +24,9 @@ const MOST_PER_PAGE: i64 = 200;
 // The kind an HTML page is filed under.
 const PAGE: &str = "page";
 
-/// What `bmo archive doc` is given.
+/// What `bmo artifact doc` is given.
 #[derive(Args)]
-pub struct ArchiveDocArgs {
+pub struct ArtifactDocArgs {
   /// Its title.
   #[arg(long, allow_hyphen_values = true)]
   title: Option<String>,
@@ -51,30 +51,31 @@ pub struct ArchiveDocArgs {
   by: Option<String>,
 }
 
-/// `archive doc`.
-pub struct ArchiveDoc;
+/// `artifact doc`.
+pub struct ArtifactDoc;
 
-impl Verb for ArchiveDoc {
-  const NAME: &'static str = "archive doc";
+impl Verb for ArtifactDoc {
+  const NAME: &'static str = "artifact doc";
+  const FORMER: &'static [&'static str] = &["archive doc"];
   const ABOUT: &'static str = "Files a document from a shell, or rewrites it under its number, attaches the files it is \
                                handed, and prints its number, the permanent link to hand to a reader and the files it \
                                attached.";
 
-  type Args = ArchiveDocArgs;
+  type Args = ArtifactDocArgs;
 
-  async fn run(&self, args: ArchiveDocArgs, shell: &Shell) -> Result<Answer, VerbError> {
+  async fn run(&self, args: ArtifactDocArgs, shell: &Shell) -> Result<Answer, VerbError> {
     let client = ArtifactClient::of_settings(&shell.settings, None)
       .for_environment_owner()
       .map_err(refused)?;
 
-    archive_doc(&client, &args).await.map(Answer::from)
+    artifact_doc(&client, &args).await.map(Answer::from)
   }
 }
 
-crate::verb!(ArchiveDoc);
+crate::verb!(ArtifactDoc);
 
 fn refused(why: impl std::fmt::Display) -> VerbError {
-  VerbError::Refused(format!("archive doc: {why}"))
+  VerbError::Refused(format!("artifact doc: {why}"))
 }
 
 fn words(file: &Path) -> Result<String, VerbError> {
@@ -196,7 +197,10 @@ async fn attach(
 
 /// The document filed or rewritten with the files it is handed: its lines, its number, its link and the files
 /// attached.
-pub async fn archive_doc(client: &ArtifactClient, args: &ArchiveDocArgs) -> Result<Vec<String>, VerbError> {
+pub async fn artifact_doc(
+  client: &ArtifactClient,
+  args: &ArtifactDocArgs,
+) -> Result<Vec<String>, VerbError> {
   let (kind, body, html) = match (&args.body, &args.html) {
     (Some(file), None) => (RecordKind.name(), Some(words(file)?), None),
     (None, Some(file)) => (PAGE, None, Some(words(file)?)),

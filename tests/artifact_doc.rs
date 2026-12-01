@@ -1,6 +1,6 @@
-//! `bmo archive doc` as a job's shell runs it (`docs/api.md`, "The archive verb"): a document filed with its link
+//! `bmo artifact doc` as a job's shell runs it (`docs/api.md`, "The artifact verb"): a document filed with its link
 //! printed, a page filed as it stands, one rewritten under its number keeping its link, the files it attaches, the
-//! owner its environment names, and the words it refuses.
+//! owner its environment names, the words it refuses, and its former spelling, still run.
 
 use crate::support;
 
@@ -23,6 +23,16 @@ async fn run(address: &str, args: &[&str]) -> Ran {
 
 // The verb run in a supervisor's program, which holds the owner it works for, by its variable, where one is given.
 async fn run_for(address: &str, owner: Option<(&'static str, &str)>, args: &[&str]) -> Ran {
+  run_spelled(address, owner, "artifact doc", args).await
+}
+
+// The verb run by `spelling`, its words as a caller's shell hands them, one argument each.
+async fn run_spelled(
+  address: &str,
+  owner: Option<(&'static str, &str)>,
+  spelling: &str,
+  args: &[&str],
+) -> Ran {
   let mut env = vec![
     ("BMO_ARTIFACT_SERVER__LISTEN", address.trim_start_matches("http://").to_owned()),
     ("BMO_ARTIFACT_SERVER__TOKEN", TOKEN.to_owned()),
@@ -31,9 +41,9 @@ async fn run_for(address: &str, owner: Option<(&'static str, &str)>, args: &[&st
 
   env.extend(owner.map(|(variable, owner)| (variable, owner.to_owned())));
 
-  let args: Vec<String> = ["archive", "doc"]
-    .iter()
-    .map(|word| (*word).to_owned())
+  let args: Vec<String> = spelling
+    .split(' ')
+    .map(str::to_owned)
     .chain(args.iter().map(|word| (*word).to_owned()))
     .collect();
 
@@ -88,6 +98,23 @@ async fn a_document_is_filed_its_link_printed_and_a_rewrite_keeps_the_link() {
     rewritten.out.lines().nth(1),
     Some(link.as_str()),
     "the same link serves the newest words"
+  );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_former_words_file_a_document_as_the_verb_does() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let root = tempfile::tempdir().expect("a folder");
+  let body = file(&root, "note.md", "# Words\n\nThe first words.\n");
+  let owner = Some(("BMO_OWNER_ACCOUNT", CALLER));
+  let filed = run_spelled(&address, owner, "archive doc", &["--title", "A note", "--body", &body]).await;
+
+  assert!(filed.ok, "{}", filed.err);
+  assert!(
+    filed.out.lines().nth(1).is_some_and(|link| link.starts_with(SHARE_ADDRESS)),
+    "{}",
+    filed.out
   );
 }
 

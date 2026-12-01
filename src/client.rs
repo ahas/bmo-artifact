@@ -66,11 +66,11 @@ pub struct Content {
 }
 
 /// The environment variable a supervisor's program holds the account it works for in, which the MCP server and the
-/// archive verb act for (`docs/api.md`, "The harness plugin").
+/// artifact verb act for (`docs/api.md`, "The harness plugin").
 pub const OWNER_ACCOUNT_VARIABLE: &str = "BMO_OWNER_ACCOUNT";
 
 /// The environment variable a supervisor's program filed under a unit holds that unit's number in, which the MCP
-/// server and the archive verb act for where the program holds no account (`docs/api.md`, "The harness plugin").
+/// server and the artifact verb act for where the program holds no account (`docs/api.md`, "The harness plugin").
 pub const OWNER_UNIT_VARIABLE: &str = "BMO_OWNER_UNIT";
 
 /// Whom a client acts for on every call.

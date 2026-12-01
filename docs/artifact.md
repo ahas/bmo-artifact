@@ -283,7 +283,7 @@ settings; no other unit reads or writes the database, and no other unit writes a
   is set by whoever holds the service's credential.
   - **A supervisor files under the owner its program holds.** Agency writes the owner a supervisor acts for into its
     program's environment, an account in `BMO_OWNER_ACCOUNT` or a unit in `BMO_OWNER_UNIT`, and a job's program
-    carries the variables of the supervisor that ordered it. The MCP server and the archive verb, started in that
+    carries the variables of the supervisor that ordered it. The MCP server and the artifact verb, started in that
     program, name that owner on every call. A supervisor of an account acts for its user: what it files is its
     user's, and what it reads is what its user reads. A supervisor filed under a unit acts for the unit: what it
     files is the unit's, and what it reads is what the unit reads. A supervisor of no account and no unit holds the

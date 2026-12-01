@@ -67,17 +67,17 @@ but the tool host refuses it: pass the words as `body`.
   at most 64 MiB.
 - A brief you write for a run that will file a document says this too: what it collected and made goes in the
   document's body.
-- From a shell, `bmo archive doc` files the body and attaches each file named with `--file` in one call, and
-  `bmo archive doc --replace <id>` rewrites a document under its number.
+- From a shell, `bmo artifact doc` files the body and attaches each file named with `--file` in one call, and
+  `bmo artifact doc --replace <id>` rewrites a document under its number.
 
 ## Labels
 
 - `artifact_file` takes the labels as `body.labels`, an object of strings; default: `{}`.
   `artifact_rewrite` takes `labels` required, and they replace the old labels whole: pass every label to keep.
-- `category` is the document's category in the archive's list: one word naming the work that made it, such as
+- `category` is the document's category in the artifact list: one word naming the work that made it, such as
   `security-audit`, `security-patch` or `completion` for a report, or the research shape that wrote it. Set it on
   every document; the list shows it as a badge and filters by it.
-- `pending` names what a document still lacks, as comma-separated words; the archive shows them as missing. Set it
+- `pending` names what a document still lacks, as comma-separated words; the artifact list shows them as missing. Set it
   only for a part you will still give, and rewrite the labels without it once that part is given or dropped.
 - `record` and `learning` take a markdown `body`; `page` takes `html` and no body. `import` documents are made by
   `artifact_import`.

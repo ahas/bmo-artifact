@@ -89,7 +89,7 @@ A call reads for one of three readers, and the reader decides which documents it
 among them, reaches every document.
 
 - **An account reader** is the account a call names in `Owner-Key`: the console relaying for any signed-in reader,
-  and a caller holding the service's token that names an account, as a supervisor's MCP server and archive verb do
+  and a caller holding the service's token that names an account, as a supervisor's MCP server and artifact verb do
   for the account they act for. It reaches:
   - **wholly,** the documents it owns, and, where it is the platform administrator, the documents with no owner,
     those no account and no unit owns: it reads them, and rewrites, attaches to, lets go of and shares them on the
@@ -704,20 +704,24 @@ person runs.
 - **`bmo-artifact mcp [--address <url>]`** serves the harness tools (「The harness plugin」).
 - **`bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>] [--from <line>]`** reads an HTML file
   for its words in order, cut at the answer ceiling (docs/artifact.md, 「An HTML page」).
-- **`bmo-artifact archive doc`** files or rewrites a document from a shell (「The archive verb」).
-- **`bmo-artifact nouns`** prints the nouns `bmo` dispatches to this command, one a line: `archive doc` and
-  `html-read`. It reads no settings, so it answers wherever the caller stands; no noun carries a mark.
+- **`bmo-artifact artifact doc`** files or rewrites a document from a shell (「The artifact verb」).
+- **`bmo-artifact nouns`** prints the nouns `bmo` dispatches to this command, one a line: `artifact doc` and
+  `html-read`, then each former spelling of a noun, after a tab, with the mark `former`. It reads no settings,
+  so it answers wherever the caller stands.
+- **A former spelling** is words a verb was run by before and still runs by: `archive doc` runs `artifact doc`.
+  `bmo` dispatches it as it does the noun, and leaves it out of its help, as the mark `former` asks of it
+  (bmo-cli's docs/api.md, 「The nouns a unit declares」); this command's own help leaves it out too.
 - **The nouns' words:** `html-read` is `bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>]
-  [--from <line>]`. It calls no route: it reads the file where it stands. `archive doc` is below.
+  [--from <line>]`. It calls no route: it reads the file where it stands. `artifact doc` is below.
 - **The settings a command stands on** are the ones in the directory it was started in, where `settings.toml`
   stands there; from any other directory, the deployed release's own, above the binary's `bin/`. A path a
   setting names that is relative is read from the directory those settings stand in, wherever the process
   was started.
 - **How a command ends:** 0 on success; a refusal on standard error and 1 otherwise.
 
-## The archive verb
+## The artifact verb
 
-`bmo archive doc --title <words> (--body <file> | --html <file>) [--file <path>]... [--replace <id>] [--chat <room>] [--by <name>]`
+`bmo artifact doc --title <words> (--body <file> | --html <file>) [--file <path>]... [--replace <id>] [--chat <room>] [--by <name>]`
 files a document from a shell and prints its number and the permanent link to hand to a reader, a line each,
 then a line for each file it attached, naming the attachment's number and its name.
 
@@ -777,15 +781,15 @@ its output schema what the service answers. A harness publishes what it wrote wi
 it back the document's number and the link to hand to a reader; finds earlier documents with `artifact_search`;
 and opens a link on a document already filed with `artifact_share`.
 
-**The server acts for the owner the environment it is started in names,** as the archive verb does (「The archive
+**The server acts for the owner the environment it is started in names,** as the artifact verb does (「The artifact
 verb」): the account `BMO_OWNER_ACCOUNT` holds in `Owner-Key`, else the unit `BMO_OWNER_UNIT` holds in `Owner-Unit`.
 A supervisor of an account files its user's documents and finds and reads only what its user reads, and a
 supervisor filed under a unit files and reads as that unit. Where neither names an owner, it names none and reads
 only what a live share link opens; a tool that files or changes is refused 403 `forbidden`, the tool result saying
 the call names no owner. No tool's input names the owner.
 
-**`artifact_attach` refuses a picture the document's body does not draw,** as the archive verb does (「The
-archive verb」): before it attaches a picture to a markdown document it reads the body as filed, and a picture
+**`artifact_attach` refuses a picture the document's body does not draw,** as the artifact verb does (「The
+artifact verb」): before it attaches a picture to a markdown document it reads the body as filed, and a picture
 the body draws by no markdown picture of that name is refused `bad-request` with the form that draws it, and
 nothing is attached. So the body is filed, or rewritten, naming its pictures first, and the pictures attached
 after. A page's files and every file that is no picture are attached as handed.

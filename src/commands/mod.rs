@@ -2,7 +2,7 @@
 //! schema, the readiness asked, how the console probe reaches the service, the OpenAPI document, the MCP
 //! server, the nouns it declares, a document filed from a shell, an HTML file read and the version.
 
-pub mod archive_doc;
+pub mod artifact_doc;
 pub mod html_read;
 
 use std::path::PathBuf;
@@ -14,7 +14,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use crate::client::ArtifactClient;
 use crate::http::imports::abandon;
 use crate::plumbing::http::{Standing, router};
-use crate::plumbing::verb::{Answer, FAILURE, Shell, Verb, VerbError};
+use crate::plumbing::verb::{Answer, FAILURE, Shell, Verb, VerbError, verbs};
 use crate::store::migration;
 
 /// A command that is given nothing.
@@ -38,8 +38,18 @@ impl Verb for Version {
 crate::verb!(Version);
 
 /// The nouns `bmo` dispatches to this command (`docs/api.md`, "The command"): a document filed from a shell, and
-/// the page read, each run on the machine its file stands on. No noun carries a mark.
-pub const NOUNS: &[&str] = &["archive doc", "html-read"];
+/// the page read, each run on the machine its file stands on.
+pub const NOUNS: &[&str] = &["artifact doc", "html-read"];
+
+/// The lines `nouns` answers: each noun, then each former spelling of a noun's verb with the mark `former`
+/// after a tab, which `bmo` dispatches and lists nowhere.
+pub fn declared() -> Vec<String> {
+  let former = verbs()
+    .filter(|verb| NOUNS.contains(&verb.name()))
+    .flat_map(|verb| verb.former().iter().map(|spelling| format!("{spelling}\tformer")));
+
+  NOUNS.iter().map(|noun| (*noun).to_owned()).chain(former).collect()
+}
 
 /// `nouns`.
 pub struct Nouns;
@@ -51,7 +61,7 @@ impl Verb for Nouns {
   type Args = Nothing;
 
   async fn run(&self, _: Nothing, _: &Shell) -> Result<Answer, VerbError> {
-    Ok(NOUNS.iter().map(|noun| (*noun).to_owned()).collect::<Vec<String>>().into())
+    Ok(declared().into())
   }
 }
 

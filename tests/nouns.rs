@@ -30,8 +30,8 @@ fn the_nouns_are_printed_one_a_line_from_any_directory() {
   let done = nouns_from(elsewhere.path());
 
   assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
-  assert_eq!(String::from_utf8_lossy(&done.stdout), "archive doc\nhtml-read\n");
-  assert_eq!(NOUNS, ["archive doc", "html-read"]);
+  assert_eq!(String::from_utf8_lossy(&done.stdout), "artifact doc\nhtml-read\narchive doc\tformer\n");
+  assert_eq!(NOUNS, ["artifact doc", "html-read"]);
 }
 
 #[test]
@@ -41,4 +41,17 @@ fn every_noun_names_a_command_the_binary_runs() {
   for noun in NOUNS {
     assert!(names.contains(noun), "{noun} is no command of this binary");
   }
+}
+
+#[test]
+fn the_help_names_a_verb_and_none_of_its_former_spellings() {
+  let done = Command::new(env!("CARGO_BIN_EXE_bmo-artifact"))
+    .arg("--help")
+    .stdin(Stdio::null())
+    .output()
+    .expect("the CLI starts");
+  let help = String::from_utf8_lossy(&done.stdout);
+
+  assert!(help.contains("artifact doc"), "{help}");
+  assert!(!help.contains("archive doc"), "{help}");
 }

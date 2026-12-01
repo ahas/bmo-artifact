@@ -3,9 +3,9 @@
 
 use std::process::ExitCode;
 
-use bmo_artifact::commands::{NOUNS, Nouns};
+use bmo_artifact::commands::{Nouns, declared};
 use bmo_artifact::plumbing::verb::{
-  Answer, FAILURE, Shell, Verb, VerbError, finished, joined, verb_faults, verbs,
+  Answer, FAILURE, Shell, Verb, VerbError, finished, joined, spellings, verb_faults, verbs,
 };
 use bmo_artifact::settings::Settings;
 use clap::{ArgMatches, Command};
@@ -27,14 +27,14 @@ async fn main() -> ExitCode {
     return ExitCode::from(FAILURE);
   }
 
-  let names: Vec<&str> = verbs().map(|verb| verb.name()).collect();
+  let names: Vec<&str> = verbs().flat_map(spellings).collect();
   let line = joined(std::env::args_os().collect(), &names);
   let matches = command().get_matches_from(line);
 
   // `bmo` asks this of the unit command from whichever directory the caller stands in (`docs/api.md`,
   // "The command"), so it is answered before the settings of the directory are read.
   if matches.subcommand_name() == Some(Nouns::NAME) {
-    for noun in NOUNS {
+    for noun in declared() {
       println!("{noun}");
     }
 
