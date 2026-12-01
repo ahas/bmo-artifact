@@ -30,7 +30,7 @@ fn the_nouns_are_printed_one_a_line_from_any_directory() {
   let done = nouns_from(elsewhere.path());
 
   assert!(done.status.success(), "{}", String::from_utf8_lossy(&done.stderr));
-  assert_eq!(String::from_utf8_lossy(&done.stdout), "artifact doc\nhtml-read\narchive doc\tformer\n");
+  assert_eq!(String::from_utf8_lossy(&done.stdout), "artifact doc\nhtml-read\n");
   assert_eq!(NOUNS, ["artifact doc", "html-read"]);
 }
 

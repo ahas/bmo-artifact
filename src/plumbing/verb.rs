@@ -25,8 +25,7 @@ pub trait Verb: Send + Sync + 'static {
   const NAME: &'static str;
   /// The other spellings it keeps, each shown in its help: `artifact-doc`.
   const ALIASES: &'static [&'static str] = &[];
-  /// The words it was run by before and still runs by while its callers move to its name, shown in no help:
-  /// `archive doc`.
+  /// The words it was run by before and still runs by while its callers move to its name, shown in no help.
   const FORMER: &'static [&'static str] = &[];
   /// What it does, in the line the CLI's help shows.
   const ABOUT: &'static str;

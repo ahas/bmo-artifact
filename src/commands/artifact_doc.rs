@@ -56,7 +56,6 @@ pub struct ArtifactDoc;
 
 impl Verb for ArtifactDoc {
   const NAME: &'static str = "artifact doc";
-  const FORMER: &'static [&'static str] = &["archive doc"];
   const ABOUT: &'static str = "Files a document from a shell, or rewrites it under its number, attaches the files it is \
                                handed, and prints its number, the permanent link to hand to a reader and the files it \
                                attached.";

@@ -708,9 +708,10 @@ person runs.
 - **`bmo-artifact nouns`** prints the nouns `bmo` dispatches to this command, one a line: `artifact doc` and
   `html-read`, then each former spelling of a noun, after a tab, with the mark `former`. It reads no settings,
   so it answers wherever the caller stands.
-- **A former spelling** is words a verb was run by before and still runs by: `archive doc` runs `artifact doc`.
+- **A former spelling** is words a verb was run by before and still runs by while its callers move to its noun.
   `bmo` dispatches it as it does the noun, and leaves it out of its help, as the mark `former` asks of it
   (bmo-cli's docs/api.md, 「The nouns a unit declares」); this command's own help leaves it out too.
+  None of this command's nouns stands under a former spelling.
 - **The nouns' words:** `html-read` is `bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>]
   [--from <line>]`. It calls no route: it reads the file where it stands. `artifact doc` is below.
 - **The settings a command stands on** are the ones in the directory it was started in, where `settings.toml`
