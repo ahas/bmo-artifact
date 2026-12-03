@@ -37,7 +37,13 @@ These rules hold every change to this repository.
   and branch names. No Korean in code or tests; the Hangul check in `tests/` holds this.
 - What the service answers is an English sentence for a person, or a status and a kebab-case code for
   a machine. Words a person reads in another language come from the wording file and the console
-  bundle's language pack, the one place another language stands besides the root's translated READMEs.
+  bundle's language pack. Besides the root's translated READMEs and the code files the language ledger
+  names, no other language stands in this repository.
+- A letter outside Latin stands in a code file only where that file cannot do without it, and each such
+  file is held to its counted lines by `language-ledger.json`: the Hangul ranges the no-Hangul check
+  names, the full-width stops and brackets a web address is cut at, and the Japanese and Chinese
+  sentences a document reading test hands its reader. A file the ledger does not name is allowed none,
+  and the ledger is only ever lowered (the testbed's `docs/checks.md`, `language`).
 - No personal data: no user names, home directories, machine names, internal addresses, mail addresses or
   names of any agent (`PERSONAL-DATA.md`). Names the service needs at runtime come from its settings, never
   from the code.

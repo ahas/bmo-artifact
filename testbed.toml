@@ -14,7 +14,14 @@ migrations = ["src/store/migration/**"]
 migrate = "BMO_ARTIFACT_DATABASE__URL=\"$BMO_TEST_TEMPLATE_URL\" cargo run --quiet --bin bmo-artifact -- migrate"
 
 [check]
-quick = ["layout", "dependencies", "cargo-profile", "shared-versions", "personal-data"]
+quick = ["layout", "dependencies", "language", "cargo-profile", "shared-versions", "personal-data"]
+# The language ledger holds the few files that cannot do without a letter outside Latin: the Hangul
+# ranges tests/hangul.rs names in order to keep Hangul out of every other text file, the full-width
+# stops and brackets client/app/domain/web-address.ts cuts a web address at, and the Japanese and
+# Chinese sentences the document reading test hands its reader. A file the ledger does not name is
+# allowed none, and a settle lowers the ledger to what each file holds now (the testbed's
+# docs/checks.md, the language check).
+language_ledger = "language-ledger.json"
 # The base libraries, bmo-app-transport, whose road a call to a unit standing on this machine takes,
 # bmo-chat's console face among them, bmo-explorer, whose published client crate the
 # imports read pages through, bmo-web-client, bmo-web's published client crate the readers' units are
