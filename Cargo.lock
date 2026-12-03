@@ -622,6 +622,7 @@ dependencies = [
 name = "bmo-node-client"
 version = "0.0.0"
 dependencies = [
+ "bmo-app-transport",
  "futures-util",
  "reqwest",
  "schemars",
@@ -634,6 +635,7 @@ dependencies = [
 name = "bmo-web-client"
 version = "0.0.0"
 dependencies = [
+ "bmo-app-transport",
  "reqwest",
  "schemars",
  "serde",

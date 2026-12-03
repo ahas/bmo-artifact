@@ -12,6 +12,7 @@ use clap::Args;
 use crate::client::ArtifactClient;
 use crate::documents::cover::{left_out, left_out_refusal};
 use crate::documents::keeper::{ATTACHMENT_CEILING, SNIFF_BYTES, attachment_kind};
+use crate::ground::Ground;
 use crate::kinds::{Kind, RecordKind};
 use crate::plumbing::verb::{Answer, Shell, Verb, VerbError};
 use crate::wire::{
@@ -77,8 +78,11 @@ fn refused(why: impl std::fmt::Display) -> VerbError {
   VerbError::Refused(format!("artifact doc: {why}"))
 }
 
-fn words(file: &Path) -> Result<String, VerbError> {
-  std::fs::read_to_string(file).map_err(|why| refused(format!("{}: {why}", file.display())))
+fn words(ground: &Ground, file: &Path) -> Result<String, VerbError> {
+  let said = format!("{}", file.display());
+  let bytes = ground.read(&file.to_string_lossy()).map_err(refused)?;
+
+  String::from_utf8(bytes).map_err(|_| refused(format!("{said}: is not text this service can keep")))
 }
 
 fn answered(document: &Document, url: &str, attached: Vec<String>) -> Vec<String> {
@@ -96,14 +100,14 @@ struct Handed {
 
 // Every file named, read and held to what the service keeps: a file that cannot be read, one over the ceiling of
 // one file and two that share a name are refused here, so nothing is filed for them.
-fn handed(files: &[PathBuf]) -> Result<Vec<Handed>, VerbError> {
+fn handed(ground: &Ground, files: &[PathBuf]) -> Result<Vec<Handed>, VerbError> {
   let mut handed: Vec<Handed> = Vec::with_capacity(files.len());
 
   for file in files {
     let Some(name) = file.file_name().map(|name| name.to_string_lossy().into_owned()) else {
       return Err(refused(format!("{}: names no file", file.display())));
     };
-    let bytes = std::fs::read(file).map_err(|why| refused(format!("{}: {why}", file.display())))?;
+    let bytes = ground.read(&file.to_string_lossy()).map_err(refused)?;
 
     if bytes.len() > ATTACHMENT_CEILING {
       return Err(refused(format!(
@@ -200,13 +204,16 @@ pub async fn artifact_doc(
   client: &ArtifactClient,
   args: &ArtifactDocArgs,
 ) -> Result<Vec<String>, VerbError> {
+  // Every file this step names on this machine is opened beneath the ground of the hand running it, read
+  // before anything is filed (`docs/api.md`, 「The artifact verb」).
+  let ground = Ground::of(client.acting_for(), client.receiver()).await.map_err(refused)?;
   let (kind, body, html) = match (&args.body, &args.html) {
-    (Some(file), None) => (RecordKind.name(), Some(words(file)?), None),
-    (None, Some(file)) => (PAGE, None, Some(words(file)?)),
+    (Some(file), None) => (RecordKind.name(), Some(words(&ground, file)?), None),
+    (None, Some(file)) => (PAGE, None, Some(words(&ground, file)?)),
     _ => return Err(refused("name its words with exactly one of --body <file> and --html <file>")),
   };
   let title = args.title.as_deref().map(str::trim).filter(|title| !title.is_empty());
-  let files = handed(&args.files)?;
+  let files = handed(&ground, &args.files)?;
 
   if let Some(body) = &body {
     drawn(body, &files)?;

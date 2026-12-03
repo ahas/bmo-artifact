@@ -21,11 +21,17 @@ pub fn cli(env: &[(&str, String)], args: &[&str], stdin: Option<&str>) -> Ran {
 
   // The service's settings, the agent a harness's turn runs as, which the artifact verb files under where no filer
   // is named, and the account or the unit a supervisor's program works for, which it acts for.
+  // The receiver that answers a call's ground is named by the test that needs one, never inherited from the
+  // machine the suite runs on: a run that names none reaches no unit and opens no file of anybody else's.
   for (name, _) in std::env::vars().filter(|(name, _)| {
     name.starts_with("BMO_ARTIFACT_")
       || name == "BMO_TURN_AGENT"
       || name == "BMO_OWNER_ACCOUNT"
       || name == "BMO_OWNER_UNIT"
+      || name == "RECEIVER_ADDRESS"
+      || name == "RECEIVER_TOKEN"
+      || name == "BMO_RECEIVER_URL"
+      || name == "BMO_RECEIVER_TOKEN_FILE"
   }) {
     command.env_remove(name);
   }

@@ -8,6 +8,7 @@ use reqwest::{Method, RequestBuilder, Response, header};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
+use crate::ground::Boundary;
 use crate::settings::Settings;
 use crate::wire::{
   Attachment, AttachmentInput, AttachmentPage, ContentQuery, Document, DocumentChange, DocumentInput,
@@ -91,6 +92,9 @@ pub struct ArtifactClient {
   address: String,
   token: String,
   acting_for: ActingFor,
+  /// Where the receiver that answers a call's ground is reached; none where the deployment names it nowhere,
+  /// which is what keeps a call that opens a file from reaching the whole machine.
+  receiver: Option<Boundary>,
   http: reqwest::Client,
 }
 
@@ -103,8 +107,34 @@ impl ArtifactClient {
       address: address.trim_end_matches('/').to_owned(),
       token: token.to_owned(),
       acting_for: ActingFor::Nobody,
+      receiver: None,
       http: bmo_app_transport::client(address).expect("a client with no TLS and no proxy always builds"),
     }
+  }
+
+  /// The client of the service as these settings name it, carrying where a call's ground is answered where the
+  /// settings or the environment reach a receiver and nothing where they name none.
+  pub fn of_settings(settings: &Settings, address: Option<&str>) -> Self {
+    let listening = format!("http://{}", settings.server.listen);
+
+    Self::new(address.unwrap_or(&listening), &settings.server.token)
+      .with_receiver(crate::ground::boundary(settings).ok())
+  }
+
+  /// The same client, naming where a call's ground is answered.
+  pub fn with_receiver(mut self, receiver: Option<Boundary>) -> Self {
+    self.receiver = receiver;
+    self
+  }
+
+  /// Where this client's calls have their ground answered, where anywhere names a receiver.
+  pub fn receiver(&self) -> Option<&Boundary> {
+    self.receiver.as_ref()
+  }
+
+  /// Whom this client acts for on every call, which is what judges a file path the call names.
+  pub fn acting_for(&self) -> &ActingFor {
+    &self.acting_for
   }
 
   /// The same client acting for `acting_for` on every call.
@@ -150,14 +180,6 @@ impl ArtifactClient {
       },
       None => Ok(self),
     }
-  }
-
-  /// The client of the service the settings name: at `address` where one is given, else at the settings'
-  /// listening address, with the settings' token.
-  pub fn of_settings(settings: &Settings, address: Option<&str>) -> Self {
-    let listening = format!("http://{}", settings.server.listen);
-
-    Self::new(address.unwrap_or(&listening), &settings.server.token)
   }
 
   fn request(&self, method: Method, path: &str) -> RequestBuilder {

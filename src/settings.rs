@@ -45,6 +45,22 @@ pub struct Settings {
   /// Nothing set here names no node service: a synced place reaches nothing.
   #[serde(default)]
   pub node: Node,
+  /// Nothing set here leaves the receiver to be found from the environment or from the data root's own
+  /// `env/receiver.env`, which is where a call placed by the tool host finds it.
+  #[serde(default)]
+  pub receiver: Receiver,
+}
+
+/// The receiver, asked whose account a call acts as and which folders are that account's own — the ground a
+/// file path of this machine is judged against (`crate::ground`, `docs/api.md`, 「Settings」).
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct Receiver {
+  /// The receiver's base address; an empty one names none.
+  #[serde(default)]
+  pub address: String,
+  /// The file holding the token that reaches it; an empty one names none.
+  #[serde(default)]
+  pub token_file: String,
 }
 
 /// The HTTP server.

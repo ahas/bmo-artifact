@@ -4,10 +4,19 @@
 
 use crate::support;
 
+use std::path::Path;
+
+use axum::Json;
+use axum::Router;
+use axum::extract::State;
 use axum::http::Method;
-use serde_json::Value;
+use axum::routing::get;
+use serde_json::{Value, json};
 use support::cli::{Ran, cli};
 use support::service::{CALLER, SHARE_ADDRESS, Service, TOKEN};
+
+/// The account whose supervisor files in the ground test, and the folder it is answered as its own.
+const FILER: &str = "31";
 
 fn file(root: &tempfile::TempDir, name: &str, words: &str) -> String {
   let path = root.path().join(name);
@@ -21,15 +30,39 @@ async fn run(address: &str, args: &[&str]) -> Ran {
   run_for(address, Some(("BMO_OWNER_ACCOUNT", CALLER)), args).await
 }
 
-// The verb run in a supervisor's program, which holds the owner it works for, by its variable, where one is given,
-// its words as a caller's shell hands them, one argument each.
+// The verb run as a person's own step on their own machine, which the receiver answers as keeping the machine
+// whole: its files are read from wherever they stand, and the filer it prints is the shell's own name.
 async fn run_for(address: &str, owner: Option<(&'static str, &str)>, args: &[&str]) -> Ran {
+  let filer = owner.map_or(CALLER, |(_, owner)| owner);
+
+  run_named(
+    address,
+    owner,
+    &standing(json!({ "account": filer, "administrator": true })).await,
+    None,
+    args,
+  )
+  .await
+}
+
+// The verb run with the receiver at `receiver` answering its ground, in `turn`'s supervisor's turn where one is
+// named; the receiver's address goes in the environment the call is handed.
+async fn run_named(
+  address: &str,
+  owner: Option<(&'static str, &str)>,
+  receiver: &str,
+  turn: Option<&str>,
+  args: &[&str],
+) -> Ran {
   let mut env = vec![
     ("BMO_ARTIFACT_SERVER__LISTEN", address.trim_start_matches("http://").to_owned()),
     ("BMO_ARTIFACT_SERVER__TOKEN", TOKEN.to_owned()),
     ("USER", "tester".to_owned()),
+    ("RECEIVER_ADDRESS", receiver.to_owned()),
+    ("RECEIVER_TOKEN", "receiver-token".to_owned()),
   ];
 
+  env.extend(turn.map(|name| ("BMO_TURN_AGENT", name.to_owned())));
   env.extend(owner.map(|(variable, owner)| (variable, owner.to_owned())));
 
   let args: Vec<String> = ["artifact", "doc"]
@@ -45,6 +78,40 @@ async fn run_for(address: &str, owner: Option<(&'static str, &str)>, args: &[&st
   })
   .await
   .expect("the command ran")
+}
+
+/// The receiver standing at an address of the test's own, answering `answer` for the turn's supervisor.
+async fn standing(answer: Value) -> String {
+  #[derive(Clone)]
+  struct Held(Value);
+
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("the receiver stands");
+  let address = format!("http://{}", listener.local_addr().expect("its address"));
+
+  tokio::spawn(async move {
+    axum::serve(
+      listener,
+      Router::new()
+        .route("/acting-account", get(|State(held): State<Held>| async move { Json(held.0.clone()) }))
+        .with_state(Held(answer)),
+    )
+    .await
+    .expect("the receiver answers");
+  });
+
+  address
+}
+
+/// The receiver answering that the turn of a supervisor of `account` reaches `folder` of this machine and
+/// nothing else.
+async fn reaches(folder: &Path, account: &str) -> String {
+  standing(json!({
+    "supervisor": "agent-a",
+    "account": account,
+    "administrator": false,
+    "folders": [folder.to_string_lossy()],
+  }))
+  .await
 }
 
 fn number(ran: &Ran) -> i64 {
@@ -311,4 +378,55 @@ async fn a_file_that_cannot_be_attached_files_nothing() {
 
   assert_eq!(twice.code, Some(1), "{}", twice.err);
   assert_eq!(filed(&service).await, 0, "nothing is filed for a refusal");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_body_beyond_the_folders_the_receiver_answers_is_refused_without_filing() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let own = tempfile::tempdir().expect("the account's own folder");
+  let elsewhere = tempfile::tempdir().expect("a folder of somebody else's");
+  let inside = file(&own, "note.md", "# Mine\n\nThe account's own words.\n");
+  let outside = file(&elsewhere, "secret.md", "# Theirs\n\nWhat the owner wrote.\n");
+  let receiver = reaches(own.path(), FILER).await;
+  let owner = Some(("BMO_OWNER_ACCOUNT", FILER));
+
+  let filed =
+    run_named(&address, owner, &receiver, Some("agent-a"), &["--title", "A note", "--body", &inside]).await;
+
+  assert!(filed.ok, "a file of the answered folder is filed: {}", filed.err);
+
+  let refused =
+    run_named(&address, owner, &receiver, Some("agent-a"), &["--title", "Theirs", "--body", &outside])
+      .await;
+
+  assert!(!refused.ok, "a file beyond the answered folders is refused");
+  assert_eq!(
+    refused.err.matches("path-outside: the path is not one of the caller's own").count(),
+    1,
+    "the refusal says the one sentence and nothing of the file: {}",
+    refused.err
+  );
+  assert!(
+    std::fs::read_to_string(&outside).expect("the owner's file stands")
+      == "# Theirs\n\nWhat the owner wrote.\n",
+    "nothing of it was read"
+  );
+
+  let unturned = run_named(
+    &address,
+    owner,
+    &no_answer().await,
+    Some("agent-a"),
+    &["--title", "Theirs", "--body", &inside],
+  )
+  .await;
+
+  assert!(!unturned.ok, "a ground that cannot be answered files nothing");
+  assert!(unturned.err.contains("ground-unknown"), "{}", unturned.err);
+}
+
+/// The receiver answering a supervisor it knows nothing of: the body names no account and no folder.
+async fn no_answer() -> String {
+  standing(json!({ "code": "unknown-supervisor", "error": "no such supervisor" })).await
 }

@@ -743,6 +743,17 @@ then a line for each file it attached, naming the attachment's number and its na
   Where neither names an owner, the call names none: it reads only what a live share link opens, and the service
   refuses the filing 403 `forbidden`, which the verb says on standard error, the sentence saying the call names no
   owner. No option names the owner.
+- **Every file the verb names on this machine is opened beneath the caller's own ground** (bmo-receiver's
+  `docs/room-files.md`, 「Tools that take a path」, and the base library's one opening): where the environment
+  names an account, the folders the receiver answers as that account's own — its isolation home, the work folder
+  of each agent it owns, and the kept files, the pictures and the outbox of every room it stands in — and the
+  whole machine where the call names no owner, files under an organisation unit, carries the job runner's
+  `BMO_TASK_LOCKED`, or acts for the platform administrator's account. A path beyond that ground is refused with
+  `path-outside: the path is not one of the caller's own`, which says nothing of whether the file stands: a file
+  of another account's, one of the owner's, one that is nowhere, and one led out of the caller's own folder by a
+  link or by `..` are answered alike. Where no unit can answer which folders are the account's own, the call is
+  refused `ground-unknown` and nothing is read or filed. The folders are never taken from the call, and the
+  receiver is asked once a call, before any file is opened.
 
 - **A new document goes through `POST /publications`,** a rewrite through `PATCH /documents/{documentId}` and
   `POST /shares`, which answers the live link that stands.
@@ -813,6 +824,14 @@ after. A page's files and every file that is no picture are attached as handed.
 - **`artifact_publish`'s words come as `body`, or as the `path` of a file on the machine the harness runs
   on,** read whole and refused over the size one call may carry. Its link is absolute to the share address the
   settings name, so the harness hands the reader what the service answered and adds nothing to it.
+
+- **That file is opened beneath the caller's own ground**, the rule 「The artifact verb」 states. The plugin runs
+  where a supervisor's program runs and reads a file of that machine for it, so a call acting for an account
+  reaches the folders the receiver answers as that account's own and nothing else, and the whole machine is
+  reached by the platform administrator's account, a run the job runner holds and a call acting for no owner.
+  Beyond that ground the call is a failed tool result saying `path-outside: the path is not one of the caller's
+  own`; where no unit can answer which folders are the account's own it says `ground-unknown` and names `body` as
+  the argument the words go in. Nothing is opened before that answer has been read.
 
 ## The tool a tool host places
 
@@ -1011,6 +1030,8 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | `sharepoint` | `token` | this service's own caller token on the page token road |
 | `share` | `address` | the address a link's `url` stands under |
 | `wording` | `file` | the document wording file; the English default in `lang/` where none is named |
+| `receiver` | `address` | the receiver's base address, asked whose account a call acts as and which folders are that account's own (「The artifact verb」); none where none is named, and then the environment names the receiver, or its `env/receiver.env` under the data root does, and where none of these name one a call that opens a file of this machine is refused `ground-unknown` |
+| `receiver` | `token_file` | the file holding the token that reaches it, read as it stands |
 
 ## The document wording
 

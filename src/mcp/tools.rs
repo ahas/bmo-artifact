@@ -10,6 +10,7 @@ use super::tool::{ArtifactTool, LocalFile, ToolFailure};
 use crate::client::ArtifactClient;
 use crate::documents::cover::{left_out, left_out_refusal};
 use crate::documents::keeper::{SNIFF_BYTES, attachment_kind};
+use crate::ground::{self, Ground};
 use crate::kinds::{Kind, kind};
 use crate::plumbing::http::BODY_LIMIT;
 use crate::wire::{
@@ -130,11 +131,10 @@ fn file() -> ArtifactTool {
 
 crate::tool!(file);
 
-// The whole of a file this machine holds, as the text a document is filed with: refused where it cannot be
-// read, is not text, or is over what one call may carry.
-fn read_text(path: &str) -> Result<String, ToolFailure> {
-  let bytes = std::fs::read(path)
-    .map_err(|why| ToolFailure::Arguments(format!("the file {path} could not be read: {why}")))?;
+// The whole of a file this machine holds, as the text a document is filed with: opened beneath the ground of
+// the hand that named it, and refused where it cannot be read, is not text, or is over what one call may carry.
+fn read_text(ground: &Ground, path: &str) -> Result<String, ToolFailure> {
+  let bytes = ground.read(path).map_err(ToolFailure::Arguments)?;
 
   if bytes.len() > BODY_LIMIT {
     return Err(ToolFailure::Arguments(format!(
@@ -149,10 +149,12 @@ fn read_text(path: &str) -> Result<String, ToolFailure> {
 
 // The document a publish call files: its words as given, else the whole of the file it names, laid in the body
 // or the HTML its kind is filed with.
-fn publish_input(input: PublishInput) -> Result<DocumentInput, ToolFailure> {
+async fn publish_input(ground: Option<&Ground>, input: PublishInput) -> Result<DocumentInput, ToolFailure> {
   let words = match (input.body, input.path) {
     (Some(body), None) => body,
-    (None, Some(path)) => read_text(&path)?,
+    (None, Some(path)) => {
+      read_text(ground.ok_or_else(|| ToolFailure::Arguments(ground::unanswered()))?, &path)?
+    }
     (Some(_), Some(_)) => {
       return Err(ToolFailure::Arguments(
         "give the document's words as `body` or as the `path` of a file, not both".to_owned(),
@@ -190,7 +192,19 @@ fn publish() -> ArtifactTool {
     "File a document and answer with its permanent share link.",
     "POST /publications",
     |client, input: PublishInput| async move {
-      Ok::<Publication, ToolFailure>(client.publish(&publish_input(input)?).await?)
+      // A call naming a file of this machine has it opened beneath the ground of the hand that named it, read
+      // before anything is opened: a call acting for an account whose ground cannot be read files nothing. A call
+      // whose words come as `body` opens no file and asks nothing.
+      let ground = match (&input.path, &input.body) {
+        (Some(_), None) => Some(
+          Ground::of(client.acting_for(), client.receiver())
+            .await
+            .map_err(ToolFailure::Arguments)?,
+        ),
+        _ => None,
+      };
+
+      Ok::<Publication, ToolFailure>(client.publish(&publish_input(ground.as_ref(), input).await?).await?)
     },
   )
   .reading_files(&[LocalFile {
