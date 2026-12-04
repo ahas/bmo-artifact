@@ -252,6 +252,7 @@ fn content() -> ArtifactTool {
         language: None,
         download: Some(true),
         width: None,
+        version: None,
       };
       let content = client.content(key.document_id, &asked).await?;
 
@@ -290,6 +291,7 @@ async fn drawn_by_its_body(client: &ArtifactClient, input: &AttachInput) -> Resu
     language: None,
     download: Some(true),
     width: None,
+    version: None,
   };
   let body = client.content(input.document_id, &asked).await?;
   let left = left_out(&String::from_utf8_lossy(&body.bytes), [name]);

@@ -58,7 +58,7 @@ async fn filed(service: &Service) -> (i64, i64) {
 
 // The reading token the page's lines hand its sound under.
 fn reading_of(page: &str, sound: i64) -> String {
-  let tail = format!("/attachments/{sound}\"");
+  let tail = format!("/attachments/{sound}?version=");
   let end = page.find(&tail).expect("the sound's address");
   let start = page[..end].rfind("readings/").expect("a reading") + "readings/".len();
 
@@ -76,7 +76,7 @@ async fn the_consoles_page_plays_its_sounds_from_a_reading_and_loads_the_player_
   assert_eq!(page.header("cache-control"), "no-store");
   assert!(text.contains(&format!(r#"src="../../player/{}""#, player_name())), "{text}");
   assert!(
-    text.contains(&format!(r#""play":"../../readings/{token}/attachments/{sound}""#)),
+    text.contains(&format!(r#""play":"../../readings/{token}/attachments/{sound}?version="#)),
     "{text}"
   );
   assert!(text.contains(r#""words":{"common":{"action":{"play":"Play"}}}"#), "{text}");
@@ -154,7 +154,7 @@ async fn a_share_links_page_plays_its_sounds_from_the_share_route() {
   let text = String::from_utf8(page.bytes.clone()).expect("text");
 
   assert!(
-    text.contains(&format!(r#""play":"../../shares/{token}/attachments/{sound}""#)),
+    text.contains(&format!(r#""play":"../../shares/{token}/attachments/{sound}?version="#)),
     "{text}"
   );
   assert!(!text.contains("readings/"));
@@ -215,4 +215,56 @@ async fn a_reading_opens_its_one_document_and_nothing_once_forged_or_ended() {
 #[tokio::test]
 async fn a_key_drawn_from_the_services_token_outlives_a_restart() {
   assert_eq!(ReadingKey::of("token").opened(&ReadingKey::of("token").issue(5, 100), 100), Some(5));
+}
+
+#[tokio::test]
+async fn a_replaced_narration_is_played_from_a_new_address_with_its_new_bytes() {
+  let service = service().await;
+  let (id, sound) = filed(&service).await;
+  let token =
+    service.call(Method::POST, "/shares", Some(json!({ "documentId": id }))).await.json()["token"]
+      .as_str()
+      .expect("a token")
+      .to_owned();
+  let page = || {
+    let service = &service;
+    let token = &token;
+
+    async move {
+      let page = service
+        .call_by(Some(CONSOLE_TOKEN), Method::GET, &format!("/shares/{token}/content"), None, &[])
+        .await;
+
+      String::from_utf8(page.bytes).expect("text")
+    }
+  };
+  let replaced = service
+    .call(
+      Method::PUT,
+      &format!("/documents/{id}/attachments/{sound}"),
+      Some(json!({ "mediaType": "audio/ogg", "content": STANDARD.encode(b"OggS new narration") })),
+    )
+    .await
+    .json();
+  let changed = replaced["changedAt"].as_i64().expect("a time of change");
+  let text = page().await;
+
+  assert!(
+    text.contains(&format!(r#""play":"../../shares/{token}/attachments/{sound}?version={changed}""#)),
+    "{text}"
+  );
+  // The band still finds it by the name it keeps, its language suffix with it.
+  assert!(text.contains(r#"<audio src="attachment:narration-ko.ogg" data-language="ko">"#), "{text}");
+
+  let read = service
+    .call_by(
+      Some(CONSOLE_TOKEN),
+      Method::GET,
+      &format!("/shares/{token}/attachments/{sound}?version={changed}"),
+      None,
+      &[],
+    )
+    .await;
+
+  assert_eq!((read.status, read.bytes.as_slice()), (StatusCode::OK, b"OggS new narration".as_slice()));
 }

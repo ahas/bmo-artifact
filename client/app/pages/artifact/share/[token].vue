@@ -130,7 +130,7 @@ const bodyProps = computed(() => ({
   markdown: held.value?.markdown ?? "",
   slugs: contents.value.slugs,
   attachments: held.value?.attachments ?? [],
-  address: (attachment: ArtifactAttachment, download = false) => sharedAttachmentAddress(token.value, attachment.id, download)
+  address: (attachment: ArtifactAttachment, download = false) => sharedAttachmentAddress(token.value, attachment, download)
 }));
 
 const sideProps = computed(() => ({
@@ -158,7 +158,7 @@ const { data: head } = await useAsyncData(`artifact-share-head:${token.value}`, 
     const [shared, document, kind] = await Promise.all([readSharedLink(token.value), readSharedDocument(token.value), readSharedKind(token.value)]);
 
     // A document that keeps no picture has none to show.
-    const image = document.hasPicture ? new URL(sharedPictureAddress(token.value), link.origin).toString() : null;
+    const image = document.hasPicture ? new URL(sharedPictureAddress(token.value, document), link.origin).toString() : null;
     // The kind's word leads the description where the page names the kind over the title, as it does for
     // every document but a page.
     const kindWord = kind.hosted ? null : kindWordOf(document.kind);

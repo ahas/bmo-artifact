@@ -49,6 +49,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     "GET /documents/{documentId}/attachments",
     "POST /documents/{documentId}/attachments",
     "GET /documents/{documentId}/attachments/{attachmentId}",
+    "PUT /documents/{documentId}/attachments/{attachmentId}",
     "GET /documents/{documentId}/references",
     "GET /documents/{documentId}/references/{referenceId}",
     "GET /documents/{documentId}/references/{referenceId}/image",

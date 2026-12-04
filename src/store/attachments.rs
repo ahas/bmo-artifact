@@ -1,13 +1,15 @@
 //! The rows of the files a document keeps, `archive_attachments` (`docs/artifact.md`, "Attachments"), read
-//! as the API answers them. Its times are epoch seconds, answered in milliseconds.
+//! as the API answers them. Its time of keeping is epoch seconds and its time of change epoch milliseconds, both
+//! answered in milliseconds.
 
 use sea_orm::{ConnectionTrait, QueryResult};
 
-use super::{all, now_ms, one};
+use super::{all, now_ms, one, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::Attachment;
 
-const COLUMNS: &str = r#""id", "search_id", "name", "type", "media", "bytes", "role", "kept_at" * 1000 AS "created_at", "path""#;
+const COLUMNS: &str = r#""id", "search_id", "name", "type", "media", "bytes", "role", "kept_at" * 1000 AS "created_at",
+  COALESCE("changed_at", "kept_at" * 1000) AS "changed_at", "path""#;
 
 /// One kept file's row, with where it stands on the disk.
 pub struct Kept {
@@ -26,6 +28,7 @@ fn kept_of(row: &QueryResult) -> Result<Kept, Refusal> {
       byte_count: row.try_get("", "bytes")?,
       role: row.try_get("", "role")?,
       created_at: row.try_get("", "created_at")?,
+      changed_at: row.try_get("", "changed_at")?,
     },
     path: row.try_get("", "path")?,
   })
@@ -105,11 +108,12 @@ pub async fn insert<C: ConnectionTrait>(db: &C, kept: NewAttachment<'_>) -> Resu
   let row = one(
     db,
     &format!(
-      r#"INSERT INTO "archive_attachments" ("search_id", "media", "url", "path", "type", "bytes", "name", "place", "kept_at", "role")
-         VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9)
+      r#"INSERT INTO "archive_attachments" ("search_id", "media", "url", "path", "type", "bytes", "name", "place", "kept_at", "role", "changed_at")
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, $9, $10)
          ON CONFLICT ("search_id", "path") DO UPDATE SET
            "media" = excluded."media", "url" = excluded."url", "type" = excluded."type", "bytes" = excluded."bytes",
-           "name" = excluded."name", "kept_at" = excluded."kept_at", "role" = excluded."role"
+           "name" = excluded."name", "kept_at" = excluded."kept_at", "role" = excluded."role",
+           "changed_at" = excluded."changed_at"
          RETURNING {COLUMNS}"#
     ),
     vec![
@@ -122,12 +126,76 @@ pub async fn insert<C: ConnectionTrait>(db: &C, kept: NewAttachment<'_>) -> Resu
       kept.name.into(),
       (now_ms() / 1000).into(),
       kept.role.map(str::to_owned).into(),
+      now_ms().into(),
     ],
   )
   .await?
   .ok_or_else(|| Refusal::failed("the attachment's row was not written"))?;
 
   Ok(kept_of(&row)?.attachment)
+}
+
+/// The new bytes a kept file's row is rewritten to name.
+pub struct Replacement<'a> {
+  pub media: &'a str,
+  pub path: &'a str,
+  pub media_type: &'a str,
+  pub byte_count: i64,
+  /// Its new role, none where it keeps the one it has; a role of none is written as no role.
+  pub role: Option<Option<&'a str>>,
+}
+
+/// A kept file's row rewritten to name new bytes under its own number and name: the address it came from
+/// forgotten, its time of keeping kept and its time of change now. The attachment as the API answers it, none
+/// where the document keeps no such file.
+pub async fn replace<C: ConnectionTrait>(
+  db: &C,
+  document_id: i64,
+  id: i64,
+  new: Replacement<'_>,
+) -> Result<Option<Attachment>, Refusal> {
+  one(
+    db,
+    &format!(
+      r#"UPDATE "archive_attachments"
+            SET "media" = $1, "url" = NULL, "path" = $2, "type" = $3, "bytes" = $4,
+                "role" = CASE WHEN $5 THEN $6 ELSE "role" END, "changed_at" = $7
+          WHERE "search_id" = $8 AND "id" = $9
+          RETURNING {COLUMNS}"#
+    ),
+    vec![
+      new.media.into(),
+      new.path.into(),
+      new.media_type.into(),
+      new.byte_count.into(),
+      new.role.is_some().into(),
+      new.role.flatten().map(str::to_owned).into(),
+      now_ms().into(),
+      document_id.into(),
+      id.into(),
+    ],
+  )
+  .await?
+  .as_ref()
+  .map(|row| kept_of(row).map(|kept| kept.attachment))
+  .transpose()
+}
+
+/// The picture kept before the attachments held pictures at `path` forgotten, so settling never copies a file
+/// let go of back among the attachments (`docs/artifact.md`, "Where it lives").
+pub async fn forget_earlier_picture<C: ConnectionTrait>(
+  db: &C,
+  document_id: i64,
+  path: &str,
+) -> Result<(), Refusal> {
+  run(
+    db,
+    r#"DELETE FROM "search_images" WHERE "search_id" = $1 AND "path" = $2"#,
+    vec![document_id.into(), path.into()],
+  )
+  .await?;
+
+  Ok(())
 }
 
 /// The first file of a kind a document keeps, by the order it was kept; none where it keeps none.

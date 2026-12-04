@@ -5,7 +5,7 @@
   <div class="relative grid shrink-0 place-items-center overflow-hidden bg-elevated text-muted" data-cover>
     <ArtifactCoverPicture
       v-if="pictured"
-      :address="pictureAddress(props.document.id)"
+      :address="pictureAddress(props.document)"
       class="absolute inset-0 size-full"
       @error="broken = true"
     />
@@ -20,7 +20,7 @@ import { kindIcon } from "../domain/document-words";
 import type { ArtifactDocument, ArtifactKind } from "../../shared/types";
 
 const props = defineProps<{
-  document: Pick<ArtifactDocument, "id" | "hasPicture">;
+  document: Pick<ArtifactDocument, "id" | "hasPicture" | "changedAt">;
   kind: ArtifactKind | null;
 }>();
 

@@ -85,8 +85,8 @@ settings; no other unit reads or writes the database, and no other unit writes a
 | `searches` | document | its kind, title, scope, actor, owning account or owning unit, labels, description, its file's path, the company and the place it was filed under, and its times |
 | `search_findings` | piece of a document's body | the body's words the search reads; a document filed here keeps its body as one piece |
 | `search_sources` | reference | the page's address and title, and the piece of the body that refers to it |
-| `archive_attachments` | kept file | what it is read as, its type, size, name, role, path and when it was kept |
-| `search_images` | picture kept before the attachments held pictures | read once into the attachments, never written |
+| `archive_attachments` | kept file | what it is read as, its type, size, name, role, path, when it was kept and when its bytes last changed |
+| `search_images` | picture kept before the attachments held pictures | read once into the attachments; a picture's row goes when its attachment is replaced |
 | `web_search_shares` | share link | its token, its document, when it was made and when it ends |
 | `web_search_share_notes` | link that has ended | its token, what it opened, that document's title, when it ended and why |
 | `artifact_member_shares` | document shared with one member | its document, the member's account key, the permission and when it was shared |
@@ -262,6 +262,22 @@ settings; no other unit reads or writes the database, and no other unit writes a
   the extension, as `narration-ko.ogg` and `narration-en.ogg` do. A code no language is known by is no
   language.
 - **Bounds:** one file is at most 64 MiB through the API, and a document keeps one file of each name.
+- **A kept file is replaced under its own number and name** by whoever may rewrite its document.
+  - The new bytes are read for what they are and redrawn as an attached file's are, by the name it keeps.
+  - Its role stays unless a new one is given; the address it was first read from is forgotten.
+  - The new file is written beside the earlier one under a location of its own, its row then names it, and the
+    earlier file is let go of. A refusal, or a failure before the row names the new file, leaves the earlier
+    file and its row as they were.
+- **A file's time of change** is when its bytes were last kept; its time of keeping stays the first.
+- **Attaching or replacing a file is a change of its document,** and moves the document's time of change, since
+  its cover and its sounds may be what changed.
+- **What a body names stays right across a replacement:** the number and the name stay, so the body's pictures
+  and links, a page's `attachment:` sounds, a language its name carries and the listen band it stands in are
+  the same, and the cover is chosen again by its own rule (docs/api.md, 「Documents」), now from the new bytes:
+  a picture replaced by a file that is no picture stops being one.
+- **No reader is served an earlier copy.** Every address a reader is handed for a file carries the file's time
+  of change, and every address for a cover the document's, so a replaced file is asked for at an address no
+  cache has seen, and an unchanged one stays in the reader's cache for a day.
 
 ## References
 

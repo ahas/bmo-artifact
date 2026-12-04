@@ -113,7 +113,7 @@
             <div class="relative flex items-start gap-3 rounded-lg border border-default px-4 py-3 transition-colors hover:bg-elevated/50 active:bg-accented/50">
               <ArtifactCoverPicture
                 v-if="item.hasPicture && !unpictured.has(item.id)"
-                :address="pictureAddress(item.id)"
+                :address="pictureAddress(item)"
                 class="size-16 shrink-0 rounded-md border border-default bg-elevated sm:size-20"
                 @error="unpictured.add(item.id)"
               />

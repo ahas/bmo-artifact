@@ -1,4 +1,4 @@
-import { artifactAddress, everyPage, pageQuery } from "./artifact";
+import { artifactAddress, everyPage, fileQuery, pageQuery } from "./artifact";
 
 import type { PageAsked } from "./artifact";
 import type {
@@ -46,9 +46,9 @@ export function readSharedContent(token: string): Promise<string> {
   return $fetch<string>(sharedContentAddress(token), { responseType: "text" });
 }
 
-/** Where the cover picture of the document the link opens is served. */
-export function sharedPictureAddress(token: string): string {
-  return sharedAddress(token, "/picture");
+/** Where the cover picture of the document the link opens is served, at an address naming its time of change. */
+export function sharedPictureAddress(token: string, document: Pick<ArtifactDocument, "changedAt">): string {
+  return sharedAddress(token, `/picture?version=${document.changedAt}`);
 }
 
 /** Every file the document the link opens keeps, in the order it was kept. */
@@ -57,8 +57,8 @@ export function readSharedAttachments(token: string): Promise<ArtifactAttachment
 }
 
 /** Where one file the document keeps is served, and where it is taken to be saved. */
-export function sharedAttachmentAddress(token: string, attachmentId: number, download = false): string {
-  return sharedAddress(token, `/attachments/${attachmentId}${download ? "?download=true" : ""}`);
+export function sharedAttachmentAddress(token: string, attachment: Pick<ArtifactAttachment, "id" | "changedAt">, download = false): string {
+  return sharedAddress(token, `/attachments/${attachment.id}${fileQuery(attachment, download)}`);
 }
 
 /** Every page the document the link opens refers to, with what is kept of its preview. */

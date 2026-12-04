@@ -106,9 +106,17 @@ export function readContent(id: number): Promise<string> {
   return $fetch<string>(contentAddress(id), { responseType: "text" });
 }
 
-/** Where a document's cover picture is served. */
-export function pictureAddress(id: number): string {
-  return artifactAddress(`/documents/${id}/picture`);
+/**
+ * Where a document's cover picture is served, at an address naming the document's time of change, so a cover that
+ * changed is never shown from a reader's cache.
+ */
+export function pictureAddress(document: Pick<ArtifactDocument, "id" | "changedAt">): string {
+  return artifactAddress(`/documents/${document.id}/picture?version=${document.changedAt}`);
+}
+
+/** The query naming a kept file's time of change, so new bytes are never shown from a reader's cache. */
+export function fileQuery(attachment: Pick<ArtifactAttachment, "changedAt">, download: boolean): string {
+  return `?version=${attachment.changedAt}${download ? "&download=true" : ""}`;
 }
 
 /** Every member of a collection paged by `after`, read a page at a time until none is left. */
@@ -133,8 +141,8 @@ export function readAttachments(id: number): Promise<ArtifactAttachment[]> {
 }
 
 /** Where one file a document keeps is served, and where it is taken to be saved. */
-export function attachmentAddress(documentId: number, attachmentId: number, download = false): string {
-  return artifactAddress(`/documents/${documentId}/attachments/${attachmentId}${download ? "?download=true" : ""}`);
+export function attachmentAddress(documentId: number, attachment: Pick<ArtifactAttachment, "id" | "changedAt">, download = false): string {
+  return artifactAddress(`/documents/${documentId}/attachments/${attachment.id}${fileQuery(attachment, download)}`);
 }
 
 /** Every page a document refers to, with what is kept of its preview. */

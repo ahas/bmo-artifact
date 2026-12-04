@@ -182,12 +182,15 @@ pub async fn page_sounds(
   let files = kept
     .into_iter()
     .map(|kept| {
-      let play = format!("{up}{opened}/attachments/{}", kept.attachment.id);
+      let play = format!(
+        "{up}{opened}/attachments/{}?version={}",
+        kept.attachment.id, kept.attachment.changed_at
+      );
 
       (
         kept.attachment.name,
         SoundFile {
-          download: format!("{play}?download=true"),
+          download: format!("{play}&download=true"),
           play,
         },
       )

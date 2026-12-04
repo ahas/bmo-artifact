@@ -357,6 +357,18 @@ pub async fn rewrite<C: ConnectionTrait>(
   .map(drop)
 }
 
+/// A document's time of change moved to now, for a file of it attached or replaced (`docs/artifact.md`,
+/// "Attachments").
+pub async fn touch<C: ConnectionTrait>(db: &C, id: i64) -> Result<(), Refusal> {
+  run(
+    db,
+    r#"UPDATE "searches" SET "changed_at" = $1 WHERE "id" = $2"#,
+    vec![now_ms().into(), id.into()],
+  )
+  .await
+  .map(drop)
+}
+
 /// The company and the place a document is filed under, set as it is filed.
 pub async fn set_place<C: ConnectionTrait>(
   db: &C,

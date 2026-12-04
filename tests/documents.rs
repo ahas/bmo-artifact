@@ -1,5 +1,5 @@
 //! The documents as a caller reaches them (`docs/api.md`, "Documents", "Attachments" and "References"):
-//! filed by kind, listed and searched, read, rewritten, their files sent, their attachments kept and sent,
+//! filed by kind, listed and searched, read, rewritten, their files sent, their attachments kept, sent and replaced,
 //! the pages they refer to, and the kinds and readiness the service answers.
 
 use crate::support;
@@ -397,6 +397,196 @@ async fn a_picture_the_body_draws_by_a_path_ending_in_its_name_is_the_cover() {
   let image::Rgb([red, _, blue]) = *drawn.get_pixel(drawn.width() / 2, drawn.height() / 2);
 
   assert!(blue > red, "the cover is the picture the body draws by its path, not the first kept");
+}
+
+// The files a document's folder keeps, by name.
+fn kept_files(service: &Service, id: i64) -> Vec<String> {
+  let folder = service.files.path().join("searches").join(id.to_string()).join("attachments");
+  let mut names: Vec<String> = std::fs::read_dir(folder)
+    .expect("the folder reads")
+    .map(|entry| entry.expect("an entry").file_name().to_string_lossy().into_owned())
+    .collect();
+
+  names.sort();
+  names
+}
+
+// The colour at the middle of a document's cover.
+async fn cover_colour(service: &Service, id: i64) -> [u8; 3] {
+  let cover = service.call(Method::GET, &format!("/documents/{id}/picture"), None).await;
+
+  assert_eq!(cover.status, StatusCode::OK);
+
+  let drawn = image::load_from_memory(&cover.bytes).expect("a picture").to_rgb8();
+
+  drawn.get_pixel(drawn.width() / 2, drawn.height() / 2).0
+}
+
+#[tokio::test]
+async fn a_kept_picture_is_replaced_under_its_number_and_name_and_its_earlier_file_goes() {
+  let service = Service::new().await;
+  let id = service
+    .call(Method::POST, "/documents", Some(record("Replaced", "![the plan](plan.png)\n\nWords.")))
+    .await
+    .json()["id"]
+    .as_i64()
+    .expect("an id");
+  let kept = service
+    .call(
+      Method::POST,
+      &format!("/documents/{id}/attachments"),
+      Some(json!({ "name": "plan.png", "mediaType": "image/png", "content": STANDARD.encode(png_in([200, 40, 40])) })),
+    )
+    .await
+    .json();
+  let picture = kept["id"].as_i64().expect("an id");
+  let earlier_files = kept_files(&service, id);
+
+  // The picture as the archive before the attachments kept it, which settling would copy back.
+  service
+    .scratch
+    .run(
+      r#"INSERT INTO "search_images" ("search_id", "url", "path", "type", "bytes", "kept_at")
+         SELECT "search_id", 'https://example.com/plan.png', "path", "type", "bytes", "kept_at"
+           FROM "archive_attachments" WHERE "id" = $1"#,
+      vec![picture.into()],
+    )
+    .await;
+
+  let filed_at = service.call(Method::GET, &format!("/documents/{id}"), None).await.json()["changedAt"]
+    .as_i64()
+    .expect("a time of change");
+  let address = format!("/documents/{id}/attachments/{picture}");
+  let replace = |media_type: &'static str, bytes: Vec<u8>| {
+    let service = &service;
+    let address = &address;
+
+    async move {
+      service
+        .call(Method::PUT, address, Some(json!({ "mediaType": media_type, "content": STANDARD.encode(bytes) })))
+        .await
+    }
+  };
+  let replaced = replace("image/png", png_in([40, 40, 200])).await;
+
+  assert_eq!(replaced.status, StatusCode::OK, "{}", replaced.json());
+
+  let replaced = replaced.json();
+
+  assert_eq!(
+    (replaced["id"].as_i64(), replaced["name"].as_str(), replaced["kind"].as_str()),
+    (Some(picture), Some("plan.png"), Some("image"))
+  );
+  assert_eq!(replaced["createdAt"], kept["createdAt"], "its time of keeping stays the first");
+  assert!(replaced["changedAt"].as_i64() >= kept["changedAt"].as_i64());
+
+  let document = service.call(Method::GET, &format!("/documents/{id}"), None).await.json();
+
+  assert!(document["changedAt"].as_i64().expect("a time of change") >= filed_at);
+  assert_eq!(document["attachmentCount"], 1);
+
+  let [red, _, blue] = cover_colour(&service, id).await;
+
+  assert!(blue > red, "the cover the body draws by the name is the new picture");
+
+  let files = kept_files(&service, id);
+
+  assert_eq!(files.len(), 1, "{files:?}");
+  assert_ne!(files, earlier_files, "the earlier file is let go of");
+  assert_eq!(
+    service
+      .scratch
+      .count(r#"SELECT COUNT(*) FROM "search_images" WHERE "search_id" = $1"#, vec![id.into()])
+      .await,
+    0
+  );
+
+  bmo_artifact::store::documents::settle(service.scratch.db(), None)
+    .await
+    .expect("the documents settle");
+
+  let listed = service.call(Method::GET, &format!("/documents/{id}/attachments"), None).await.json();
+
+  assert_eq!(listed["items"].as_array().map(Vec::len), Some(1), "no earlier picture comes back");
+
+  // A picture replaced by a sound stops being one.
+  let sound = replace("audio/mpeg", b"ID3\x04\0\0\0\0\0\0sound".to_vec()).await.json();
+
+  assert_eq!((sound["name"].as_str(), sound["kind"].as_str()), (Some("plan.png"), Some("audio")));
+  assert_eq!(
+    service.call(Method::GET, &format!("/documents/{id}"), None).await.json()["hasPicture"],
+    false
+  );
+  assert_eq!(
+    service.call(Method::GET, &address, None).await.bytes,
+    b"ID3\x04\0\0\0\0\0\0sound"
+  );
+  assert_eq!(
+    service.event_kinds().await,
+    ["document.created", "attachment.created", "attachment.changed", "attachment.changed"]
+  );
+}
+
+#[tokio::test]
+async fn a_replacement_keeps_the_role_unless_it_names_one_and_is_refused_where_nothing_stands_to_replace() {
+  let service = Service::new().await;
+  let id = service
+    .call(Method::POST, "/documents", Some(record("Narrated", "Words.")))
+    .await
+    .json()["id"]
+    .as_i64()
+    .expect("an id");
+  let sound = service
+    .call(
+      Method::POST,
+      &format!("/documents/{id}/attachments"),
+      Some(json!({ "name": "narration-ko.ogg", "mediaType": "audio/ogg", "role": "head", "content": STANDARD.encode(b"OggS first") })),
+    )
+    .await
+    .json()["id"]
+    .as_i64()
+    .expect("an id");
+  let replace = |attachment: i64, body: Value| {
+    let service = &service;
+
+    async move { service.call(Method::PUT, &format!("/documents/{id}/attachments/{attachment}"), Some(body)).await }
+  };
+  let unnamed = replace(sound, json!({ "mediaType": "audio/ogg", "content": STANDARD.encode(b"OggS second") })).await;
+
+  assert_eq!(
+    (unnamed.status, unnamed.json()["role"].as_str(), unnamed.json()["name"].as_str()),
+    (StatusCode::OK, Some("head"), Some("narration-ko.ogg"))
+  );
+
+  let cleared =
+    replace(sound, json!({ "mediaType": "audio/ogg", "role": "", "content": STANDARD.encode(b"OggS third") })).await;
+
+  assert_eq!(cleared.json()["role"], Value::Null);
+
+  let missing =
+    replace(sound + 1000, json!({ "mediaType": "audio/ogg", "content": STANDARD.encode(b"OggS") })).await;
+
+  assert_eq!((missing.status, missing.json()["code"].as_str()), (StatusCode::NOT_FOUND, Some("not-found")));
+
+  let unreadable = replace(sound, json!({ "mediaType": "audio/ogg", "content": "not base64!" })).await;
+
+  assert_eq!(unreadable.status, StatusCode::BAD_REQUEST);
+
+  let stranger = service
+    .call_by(
+      Some(support::service::TOKEN),
+      Method::PUT,
+      &format!("/documents/{id}/attachments/{sound}"),
+      Some(json!({ "mediaType": "audio/ogg", "content": STANDARD.encode(b"OggS stranger") })),
+      &[("owner-key", "2")],
+    )
+    .await;
+
+  assert_ne!(stranger.status, StatusCode::OK, "a reader who does not keep the document replaces nothing");
+  assert_eq!(
+    service.call(Method::GET, &format!("/documents/{id}/attachments/{sound}"), None).await.bytes,
+    b"OggS third"
+  );
 }
 
 #[tokio::test]

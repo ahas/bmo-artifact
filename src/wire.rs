@@ -372,6 +372,10 @@ pub struct ContentQuery {
   /// picture not shrunk to it, goes out as kept.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub width: Option<u32>,
+  /// The reader's own word, which the service does not read: a file's `changedAt`, so a replaced file is asked
+  /// for at a new address.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub version: Option<String>,
 }
 
 /// How a document's cover picture is sent.
@@ -383,6 +387,20 @@ pub struct PictureQuery {
   /// is no wider.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub width: Option<u32>,
+  /// The reader's own word, which the service does not read: the document's `changedAt`, so a cover that
+  /// changed is asked for at a new address.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub version: Option<String>,
+}
+
+/// How the cover picture of the document a live link opens is sent.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SharedPictureQuery {
+  /// The reader's own word, which the service does not read: the document's `changedAt`, so a cover that
+  /// changed is asked for at a new address.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub version: Option<String>,
 }
 
 /// One kind a document may be filed as.
@@ -463,8 +481,10 @@ pub struct Attachment {
   /// The caller's word for its part in the document; `head` marks a file a reader is shown at a markdown
   /// document's head, a sound in the listen band. A page stands its sounds where it writes them.
   pub role: Option<String>,
-  /// Epoch milliseconds.
+  /// When it was first kept, in epoch milliseconds.
   pub created_at: i64,
+  /// When its bytes were last kept, in epoch milliseconds: its `createdAt` until it is replaced.
+  pub changed_at: i64,
 }
 
 /// A page of attachments, in the order they were kept.
@@ -481,6 +501,18 @@ pub struct AttachmentPage {
 pub struct AttachmentInput {
   pub name: String,
   pub media_type: String,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub role: Option<String>,
+  /// The file's bytes in base64.
+  pub content: String,
+}
+
+/// The new bytes of a kept file, kept under its own number and name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentReplacement {
+  pub media_type: String,
+  /// Its new role; the role it has is kept where none is given.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub role: Option<String>,
   /// The file's bytes in base64.

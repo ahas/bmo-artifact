@@ -216,7 +216,7 @@ const properties = computed<BarProperty[]>(() => {
 });
 
 function fileAddress(attachment: ArtifactAttachment, download = false): string {
-  return attachmentAddress(documentId.value, attachment.id, download);
+  return attachmentAddress(documentId.value, attachment, download);
 }
 
 function openShare(): void {

@@ -18,7 +18,7 @@ use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, answer};
 use crate::plumbing::openapi::{Operation, bytes_answer, header, id_parameter, json_answer, query};
 use crate::wire::{
   AttachmentPage, ContentQuery, Document, DocumentKind, PageQuery, Reference, ReferencePage,
-  SharedDocumentQuery,
+  SharedDocumentQuery, SharedPictureQuery,
 };
 
 /// Every share read's path, as the manifest names them under `shareReads`, `GET /shares/{token}` among them,
@@ -160,12 +160,12 @@ impl Route for ReadSharedPicture {
     picture(call.standing(), id, None).await
   }
 
-  fn operation(&self, _generator: &mut SchemaGenerator) -> Operation {
+  fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
     Operation {
       id: "listSharesPictureByToken",
       tag: "shares",
       summary: "The cover picture of the document a live link opens.",
-      parameters: vec![token_parameter()],
+      parameters: [vec![token_parameter()], query::<SharedPictureQuery>(generator)].concat(),
       body: None,
       answers: vec![(200, bytes_answer())],
       codes: CODES,

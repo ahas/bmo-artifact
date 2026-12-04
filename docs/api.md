@@ -163,7 +163,7 @@ lives」).
 | `description` | what it reads as before it is opened: the one the filer gave, else a page's declared description, else the opening prose of its body as plain words; cut at 160 characters; null where it has none |
 | `attachmentCount` | how many files it keeps |
 | `hasPicture` | whether it keeps a picture, so `GET /documents/{documentId}/picture` has a cover to send |
-| `createdAt`, `changedAt` | when it was filed and last rewritten |
+| `createdAt`, `changedAt` | when it was filed, and when it was last rewritten or a file of it attached or replaced |
 | `permission` | for a reader that reads the document alone, through a share or a share link, the permission it reads it under, `read` (「Readers」); absent where the reader reaches it wholly, and in every event |
 
 ### Kinds
@@ -199,7 +199,7 @@ blank `key` is refused `bad-request`. The values are the callers' own strings, m
 | `PATCH /documents/{documentId}` | `title?`, `body?`, `html?`, `labels` | 200, the document |
 | `DELETE /documents/{documentId}` | | 204 |
 | `GET /documents/{documentId}/content` | query `scheme?`, `download?` | 200, the file |
-| `GET /documents/{documentId}/picture` | query `width?` | 200, the cover picture as JPEG |
+| `GET /documents/{documentId}/picture` | query `width?`, `version?` | 200, the cover picture as JPEG |
 | `POST /documents/{documentId}/reads` | | 204 |
 | `GET /document-reads` | query `limit?` | 200, a page of the documents most read |
 | `GET /document-reads/recent` | query `limit?` | 200, a page of the documents the reader read last |
@@ -292,17 +292,29 @@ A document the reader read last:
 | `kind` | what it is read as: `image`, `audio`, `video`, `text`, `page` or `file` |
 | `byteCount` | its size |
 | `role` | the caller's word for its part in the document, null for none; `head` marks a file a reader is shown at a markdown document's head, a narration's sound among them, which the reader plays in the listen band; a sound named as a head sound is with another language stands beside it there (docs/artifact.md, 「How a document is drawn」). A page stands its sounds where it writes them, by their names (docs/artifact.md, 「An HTML page」) |
-| `createdAt` | when it was kept |
+| `createdAt` | when it was first kept |
+| `changedAt` | when its bytes were last kept, the moment it was first kept until it is replaced |
 
 | Route | Takes | Answers |
 |---|---|---|
 | `GET /documents/{documentId}/attachments` | query `after?`, `limit?` | 200, a page of attachments, in the order they were kept |
 | `POST /documents/{documentId}/attachments` | `name`, `mediaType`, `role?`, `content` in base64 | 201, the attachment |
-| `GET /documents/{documentId}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range` header | 200 or 206, the bytes |
+| `GET /documents/{documentId}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`, `version?`; the `Range` header | 200 or 206, the bytes |
+| `PUT /documents/{documentId}/attachments/{attachmentId}` | `mediaType`, `role?`, `content` in base64 | 200, the attachment |
 
 - **A file is kept as docs/artifact.md 「Attachments」 says:** its kind read from its bytes and its name, a
   picture kept upright as AVIF, a name the document already keeps refused `bad-request`. One file is at
   most 64 MiB, refused `too-large` past it.
+- **Attaching moves the document's `changedAt`,** and so does replacing.
+- **`PUT` replaces the file's bytes under its number and its name** (docs/artifact.md, 「Attachments」): read
+  and kept as an attached file is, by the name it keeps, its `role` replaced where one is given and kept where
+  it is left out, its `createdAt` kept and its `changedAt` now. It is the owner's, as attaching is
+  (「Readers」); an attachment of another document is `not-found`, and a file over the ceiling `too-large`,
+  with nothing changed. It is an `attachment.changed`.
+- **`version`** is the reader's own word, which the service does not read: the screens and the pages the
+  service hosts name a file's `changedAt` in it, so a replaced file is asked for at a new address while the
+  bytes of every address stay in a reader's cache for a day. The cover routes take it alike, named with the
+  document's `changedAt`.
 - **`width`** asks a kept picture drawn small: the copy at the first step of the ladder at or above it,
   answered 200 whole, as docs/artifact.md 「A picture drawn small」 says; a width a picture is not shrunk to
   sends the file as kept. The share and reading routes for an attachment take it alike.
@@ -362,9 +374,9 @@ what the route under `/documents/{documentId}` it stands for answers for that do
 | `GET /shares/{token}/document` | query `visitor?` | 200, the document; with `visitor`, a read kept (「Reads」) |
 | `GET /shares/{token}/kind` | | 200, the document's kind, as `GET /document-kinds` lists it |
 | `GET /shares/{token}/content` | query `scheme?`, `language?`, `download?` | 200, the file |
-| `GET /shares/{token}/picture` | | 200, the cover picture as JPEG |
+| `GET /shares/{token}/picture` | query `version?` | 200, the cover picture as JPEG |
 | `GET /shares/{token}/attachments` | query `after?`, `limit?` | 200, a page of attachments |
-| `GET /shares/{token}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range` header | 200 or 206, the bytes, answering any origin |
+| `GET /shares/{token}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`, `version?`; the `Range` header | 200 or 206, the bytes, answering any origin |
 | `GET /shares/{token}/references` | query `after?`, `limit?` | 200, a page of references |
 | `GET /shares/{token}/references/{referenceId}` | | 200, the reference, its preview read |
 | `GET /shares/{token}/references/{referenceId}/image` | | 200, the page's preview picture |
@@ -398,7 +410,7 @@ draws its card from, as data a console writes into the head of the page it serve
 |---|---|
 | `title` | the document's title, as the page shows it |
 | `description` | the document's description led by its kind's word where the page names the kind over the title, joined in the pack's sentence; absent where the document has none |
-| `image` | `/shares/{token}/picture` with the link's token, the share read of the cover picture; absent where the document keeps none |
+| `image` | `/shares/{token}/picture` with the link's token and the document's `changedAt` as its `version`, the share read of the cover picture; absent where the document keeps none |
 | `url` | the link's address, as `GET /shares/{token}` answers it |
 | `locale` | the pack's `artifact.preview.locale` |
 | `siteName` | the pack's `artifact.preview.site_name` |
@@ -419,7 +431,7 @@ console relays them with no session, as a sandboxed page asks for them with none
 
 | Route | Takes | Answers |
 |---|---|---|
-| `GET /readings/{token}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range` header | 200 or 206, the bytes, answering any origin |
+| `GET /readings/{token}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`, `version?`; the `Range` header | 200 or 206, the bytes, answering any origin |
 | `GET /player/{token}` | | 200, the player's script, the token being its file's name |
 
 - **A reading token whose signature does not hold, or whose time has passed,** is `not-found`, and so is an
@@ -660,6 +672,7 @@ value is written.
 | `document.changed` | a document rewritten | the document |
 | `document.deleted` | a document let go of, alone or with its scope | `id` |
 | `attachment.created` | a file attached | the attachment |
+| `attachment.changed` | a file replaced | the attachment |
 | `share.created` | a link made | the link |
 | `share.deleted` | a link taken away, swept or let go of | `token` |
 | `import.created` | an import asked for | the import |

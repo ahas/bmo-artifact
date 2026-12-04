@@ -13,8 +13,8 @@ use unicode_normalization::UnicodeNormalization;
 use crate::Refusal;
 use crate::helpers::picture;
 use crate::places::{Located, Places, local};
-use crate::store::attachments::{self, NewAttachment};
-use crate::store::documents;
+use crate::store::attachments::{self, NewAttachment, Replacement};
+use crate::store::{documents, now_ms};
 use crate::wire::Attachment;
 
 /// What a kept file is read as: `image`, `audio`, `video`, `text`, `page` or `file`.
@@ -53,9 +53,7 @@ async fn document_folder<C: ConnectionTrait>(
   places: &Places,
   document_id: i64,
 ) -> Result<Located, Refusal> {
-  let row = documents::read(db, document_id)
-    .await?
-    .ok_or_else(|| Refusal::absent(format!("there is no document {document_id}")))?;
+  let row = document_row(db, document_id).await?;
   let owner = row.document.owner.as_deref();
 
   Ok(match &row.file {
@@ -75,41 +73,51 @@ async fn document_folder<C: ConnectionTrait>(
   })
 }
 
-/// One file kept beside a document: refused where it has no name, is over the ceiling or bears a name the
-/// document already keeps; otherwise written under `attachments/`, a picture as AVIF where it can be, and its
-/// row written. The attachment as the API answers it.
-pub async fn keep<C: ConnectionTrait>(
-  db: &C,
-  places: &Places,
-  document_id: i64,
-  handed: Handed<'_>,
-) -> Result<Attachment, Refusal> {
-  let name = handed.name.trim();
+async fn document_row<C: ConnectionTrait>(db: &C, document_id: i64) -> Result<documents::Row, Refusal> {
+  documents::read(db, document_id)
+    .await?
+    .ok_or_else(|| Refusal::absent(format!("there is no document {document_id}")))
+}
 
-  if name.is_empty() {
-    return Err(Refusal::bad("an attachment needs a name"));
-  }
-
-  if handed.bytes.len() > ATTACHMENT_CEILING {
+fn within_ceiling(name: &str, bytes: &[u8]) -> Result<(), Refusal> {
+  if bytes.len() > ATTACHMENT_CEILING {
     return Err(Refusal::too_large(format!(
       "{name} weighs {} bytes, over the ceiling of {ATTACHMENT_CEILING}",
-      handed.bytes.len()
+      bytes.len()
     )));
   }
 
-  if attachments::named(db, document_id, name).await?.is_some() {
-    return Err(Refusal::bad(format!("document {document_id} already keeps a file named {name}")));
-  }
+  Ok(())
+}
 
-  let head = &handed.bytes[..handed.bytes.len().min(SNIFF_BYTES)];
+/// A file read for what it is and redrawn the way a kept file is, and the location it is to be written at.
+struct Prepared {
+  media: Media,
+  media_type: String,
+  bytes: Vec<u8>,
+  target: Located,
+}
+
+/// `bytes` named `name` read for what they are, a picture redrawn as AVIF where it can be, and given a location
+/// under the document's `attachments/` told apart by `location_key`, which names one location for one key.
+async fn prepare<C: ConnectionTrait>(
+  db: &C,
+  places: &Places,
+  document_id: i64,
+  name: &str,
+  bytes: Vec<u8>,
+  given_type: Option<&str>,
+  location_key: &str,
+) -> Result<Prepared, Refusal> {
+  let head = &bytes[..bytes.len().min(SNIFF_BYTES)];
   let (media, sniffed) = attachment_kind(head, name);
-  let kind = match (sniffed.as_str(), handed.media_type) {
+  let given = match (sniffed.as_str(), given_type) {
     ("application/octet-stream" | "text/plain", Some(given)) if !given.trim().is_empty() => {
       given.trim().to_owned()
     }
     _ => sniffed,
   };
-  let digest: String = Sha256::digest(name.as_bytes())
+  let digest: String = Sha256::digest(location_key.as_bytes())
     .iter()
     .map(|byte| format!("{byte:02x}"))
     .collect::<String>()[..12]
@@ -123,8 +131,7 @@ pub async fn keep<C: ConnectionTrait>(
     .extension()
     .map(|ext| format!(".{}", ext.to_string_lossy().to_lowercase()))
     .unwrap_or_default();
-  let (bytes, kind, target) = if media == "image" {
-    let bytes = handed.bytes;
+  let (bytes, media_type, target) = if media == "image" {
     let (bytes, redrawn) = tokio::task::spawn_blocking(move || {
       let redrawn = picture::archived(&bytes, KEPT_PICTURE);
 
@@ -139,29 +146,129 @@ pub async fn keep<C: ConnectionTrait>(
 
     match redrawn {
       Some(avif) => (avif, KEPT_PICTURE_TYPE.to_owned(), at(format!("{digest}-{}.avif", file_name(&stem)))),
-      None => (bytes, kind, at(format!("{digest}-{}{extension}", file_name(&stem)))),
+      None => (bytes, given, at(format!("{digest}-{}{extension}", file_name(&stem)))),
     }
   } else {
-    (handed.bytes, kind, at(format!("{digest}-{}", file_name(name))))
+    (bytes, given, at(format!("{digest}-{}", file_name(name))))
   };
-  let byte_count = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
 
-  target.place.write(&target.at, bytes).await?;
+  Ok(Prepared {
+    media,
+    media_type,
+    bytes,
+    target,
+  })
+}
 
-  attachments::insert(
+/// One file kept beside a document: refused where it has no name, is over the ceiling or bears a name the
+/// document already keeps; otherwise written under `attachments/`, a picture as AVIF where it can be, its
+/// row written, and the document's time of change moved. The attachment as the API answers it.
+pub async fn keep<C: ConnectionTrait>(
+  db: &C,
+  places: &Places,
+  document_id: i64,
+  handed: Handed<'_>,
+) -> Result<Attachment, Refusal> {
+  let name = handed.name.trim();
+
+  if name.is_empty() {
+    return Err(Refusal::bad("an attachment needs a name"));
+  }
+
+  within_ceiling(name, &handed.bytes)?;
+
+  if attachments::named(db, document_id, name).await?.is_some() {
+    return Err(Refusal::bad(format!("document {document_id} already keeps a file named {name}")));
+  }
+
+  let prepared = prepare(db, places, document_id, name, handed.bytes, handed.media_type, name).await?;
+  let byte_count = i64::try_from(prepared.bytes.len()).unwrap_or(i64::MAX);
+  let path = prepared.target.path();
+
+  prepared.target.place.write(&prepared.target.at, prepared.bytes).await?;
+
+  let kept = attachments::insert(
     db,
     NewAttachment {
       document_id,
-      media,
+      media: prepared.media,
       url: handed.url,
-      path: &target.path(),
-      media_type: &kind,
+      path: &path,
+      media_type: &prepared.media_type,
       byte_count,
       name,
       role: handed.role.map(str::trim).filter(|role| !role.is_empty()),
     },
   )
-  .await
+  .await?;
+
+  documents::touch(db, document_id).await?;
+
+  Ok(kept)
+}
+
+/// The new bytes of a kept file: the type its giver says they are, and its new role where one is given.
+pub struct Replacing<'a> {
+  pub bytes: Vec<u8>,
+  pub media_type: Option<&'a str>,
+  pub role: Option<&'a str>,
+}
+
+/// A kept file replaced under its own number and name (`docs/artifact.md`, "Attachments"): refused where the
+/// document keeps no such file or the bytes are over the ceiling; otherwise the new bytes read and redrawn as a
+/// kept file's are, written under a location of their own, the row rewritten to name them, the earlier file let
+/// go of, and the document's time of change moved. The attachment as the API answers it.
+pub async fn replace<C: ConnectionTrait>(
+  db: &C,
+  places: &Places,
+  document_id: i64,
+  attachment_id: i64,
+  replacing: Replacing<'_>,
+) -> Result<Attachment, Refusal> {
+  let absent = || Refusal::absent(format!("document {document_id} keeps no attachment {attachment_id}"));
+  let earlier = attachments::read(db, document_id, attachment_id).await?.ok_or_else(absent)?;
+  let name = earlier.attachment.name.as_str();
+
+  within_ceiling(name, &replacing.bytes)?;
+
+  // The moment the bytes are kept tells their location apart from the earlier file's, so the earlier one
+  // stands until the row names the new.
+  let location_key = format!("{name}\n{}", now_ms());
+  let prepared =
+    prepare(db, places, document_id, name, replacing.bytes, replacing.media_type, &location_key).await?;
+  let byte_count = i64::try_from(prepared.bytes.len()).unwrap_or(i64::MAX);
+  let path = prepared.target.path();
+
+  prepared.target.place.write(&prepared.target.at, prepared.bytes).await?;
+
+  let replaced = attachments::replace(
+    db,
+    document_id,
+    attachment_id,
+    Replacement {
+      media: prepared.media,
+      path: &path,
+      media_type: &prepared.media_type,
+      byte_count,
+      role: replacing.role.map(|role| Some(role.trim()).filter(|role| !role.is_empty())),
+    },
+  )
+  .await?
+  .ok_or_else(absent)?;
+
+  if earlier.path != path {
+    let row = document_row(db, document_id).await?;
+
+    // An earlier file at a place that cannot be reached stays there, as a let-go document's folder does.
+    if let Ok(file) = places.locate(row.storage.as_ref(), row.document.owner.as_deref(), &earlier.path) {
+      let _ = file.place.delete(&file.at).await;
+    }
+  }
+
+  attachments::forget_earlier_picture(db, document_id, &earlier.path).await?;
+  documents::touch(db, document_id).await?;
+
+  Ok(replaced)
 }
 
 // What each file ending names, where a file's own bytes do not settle what it is.

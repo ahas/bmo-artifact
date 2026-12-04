@@ -70,7 +70,9 @@ impl Route for ReadShareHead {
       &ShareHead {
         title: shown.title,
         description,
-        image: shown.has_picture.then(|| format!("/shares/{token}/picture")),
+        image: shown
+          .has_picture
+          .then(|| format!("/shares/{token}/picture?version={}", shown.changed_at)),
         url: link.url,
         locale: word(face, language, "preview.locale").unwrap_or_default(),
         site_name: word(face, language, "preview.site_name").unwrap_or_default(),

@@ -81,6 +81,7 @@ async fn a_research_reads_as_its_title_its_kind_led_description_and_its_picture_
   assert_eq!(pictured.status, StatusCode::CREATED, "{}", pictured.json());
 
   let token = shared(&service, id).await;
+  let changed = service.call(Method::GET, &format!("/documents/{id}"), None).await.json()["changedAt"].clone();
   let (status, english) = head(&service, &format!("/shares/{token}/head")).await;
 
   assert_eq!(status, StatusCode::OK, "{english}");
@@ -89,7 +90,7 @@ async fn a_research_reads_as_its_title_its_kind_led_description_and_its_picture_
     json!({
       "title": "Plan \"one\" <two>",
       "description": "Research - What it found",
-      "image": format!("/shares/{token}/picture"),
+      "image": format!("/shares/{token}/picture?version={changed}"),
       "url": format!("{SHARE_ADDRESS}/{token}"),
       "locale": "en_US",
       "siteName": "Documents",
