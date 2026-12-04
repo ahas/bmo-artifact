@@ -63,6 +63,7 @@ impl Directory {
       path.push(UnitRef {
         id,
         name: name.clone(),
+        picture: None,
       });
       at = *parent;
     }
@@ -80,6 +81,7 @@ impl Directory {
       .map(|(id, (name, _))| UnitRef {
         id: *id,
         name: name.clone(),
+        picture: None,
       })
       .collect();
 
@@ -185,6 +187,7 @@ async fn unit(
     children: directory.children(unit),
     heads: Vec::new(),
     members: Vec::new(),
+    picture: None,
   })
   .into_response()
 }
