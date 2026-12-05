@@ -11,12 +11,13 @@ use serde::de::DeserializeOwned;
 use crate::ground::Boundary;
 use crate::settings::Settings;
 use crate::wire::{
-  Attachment, AttachmentInput, AttachmentPage, ContentQuery, Document, DocumentChange, DocumentInput,
-  DocumentKindPage, DocumentPage, DocumentReadsPage, DocumentReadsQuery, DocumentsQuery, DryRunQuery,
-  EventPage, EventsQuery, GroundStanding, Health, Import, ImportInput, LabelValuePage, LabelValuesQuery,
-  MemberShare, MemberShareChange, MemberShareInput, MemberSharePage, OWNER_UNIT_HEADER, PageQuery,
-  Publication, RecentReadsPage, Reference, ReferencePage, ScopeHolding, Share, ShareInput, SharePage,
-  SharesQuery, StorageEntry, StorageInput, StoragePlaces, UnitShareInput, UnitSharePage, WireError,
+  Attachment, AttachmentInput, AttachmentPage, AttachmentReplacement, ContentQuery, Document,
+  DocumentChange, DocumentInput, DocumentKindPage, DocumentPage, DocumentReadsPage, DocumentReadsQuery,
+  DocumentsQuery, DryRunQuery, EventPage, EventsQuery, GroundStanding, Health, Import, ImportInput,
+  LabelValuePage, LabelValuesQuery, MemberShare, MemberShareChange, MemberShareInput, MemberSharePage,
+  OWNER_UNIT_HEADER, PageQuery, Publication, RecentReadsPage, Reference, ReferencePage, ScopeHolding,
+  Share, ShareInput, SharePage, SharesQuery, StorageEntry, StorageInput, StoragePlaces, UnitShareInput,
+  UnitSharePage, WireError,
 };
 
 // Everything but the unreserved characters is written percent-encoded in a path segment.
@@ -319,6 +320,30 @@ impl ArtifactClient {
   ) -> Result<Attachment, ClientFailure> {
     Self::json(self.request(Method::POST, &format!("/documents/{document_id}/attachments")).json(input))
       .await
+  }
+
+  /// `PUT /documents/{documentId}/attachments/{attachmentId}`: a kept file replaced under its number and name.
+  pub async fn replace_attachment(
+    &self,
+    document_id: i64,
+    attachment_id: i64,
+    input: &AttachmentReplacement,
+  ) -> Result<Attachment, ClientFailure> {
+    Self::json(
+      self
+        .request(Method::PUT, &format!("/documents/{document_id}/attachments/{attachment_id}"))
+        .json(input),
+    )
+    .await
+  }
+
+  /// `DELETE /documents/{documentId}/attachments/{attachmentId}`: a kept file removed.
+  pub async fn remove_attachment(&self, document_id: i64, attachment_id: i64) -> Result<(), ClientFailure> {
+    Self::sent(
+      self.request(Method::DELETE, &format!("/documents/{document_id}/attachments/{attachment_id}")),
+    )
+    .await
+    .map(drop)
   }
 
   /// `GET /documents/{documentId}/attachments/{attachmentId}`, a range of it where `range` names one.

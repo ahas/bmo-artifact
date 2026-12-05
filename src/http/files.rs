@@ -6,7 +6,9 @@
 use axum::body::Body;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
+use headers::{ETag, Header, HeaderMapExt, IfNoneMatch, IfRange};
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use sha2::{Digest, Sha256};
 
 use super::drawn_copies;
 use super::hosted_page::{
@@ -14,14 +16,17 @@ use super::hosted_page::{
 };
 use crate::Refusal;
 use crate::helpers::picture;
-use crate::places::Located;
+use crate::places::{self, Located};
 use crate::plumbing::http::{Call, Refused, Standing};
 use crate::readings::now_seconds;
 use crate::store::attachments;
 use crate::wire::ContentQuery;
 
-/// How long a reader's own cache may keep a kept file.
+/// How long a reader's own cache may keep a kept file that never changes under its address.
 pub const PRIVATE_DAY: &str = "private, max-age=86400";
+/// How a reader's own cache keeps a kept file that may be replaced under its address: it keeps it, and asks
+/// each time, by the file's tag, whether it still stands as kept.
+pub const REVALIDATED: &str = "private, no-cache";
 /// A file that changes under its address, never kept.
 pub const NO_STORE: &str = "no-store";
 
@@ -230,10 +235,13 @@ pub async fn hosted_file(
   Ok(response)
 }
 
-/// How a call asks for a kept file: its query and the range its header names.
+/// How a call asks for a kept file: its query, the range its header names, and the tags its cache holds the
+/// file under, `If-None-Match`, and its range under, `If-Range`.
 pub struct Asking {
   pub query: ContentQuery,
   pub range: Option<String>,
+  pub none_match: Option<String>,
+  pub if_range: Option<String>,
 }
 
 impl Asking {
@@ -242,8 +250,58 @@ impl Asking {
     Ok(Self {
       query: call.query()?,
       range: call.header("range"),
+      none_match: call.header("if-none-match"),
+      if_range: call.header("if-range"),
     })
   }
+
+  // Whether the cache asking already holds the file under `tag`.
+  fn holds(&self, tag: &ETag) -> bool {
+    held_under(self.none_match.as_deref(), tag)
+  }
+
+  // The range asked for, none where the range is asked of a file other than the one standing under `tag`.
+  fn range_of(&self, tag: &ETag) -> Option<&str> {
+    let stale = match self.if_range.as_deref() {
+      None => false,
+      Some(asked) => decoded::<IfRange>(Some(asked)).is_none_or(|held| held.is_modified(Some(tag), None)),
+    };
+
+    if stale { None } else { self.range.as_deref() }
+  }
+}
+
+/// Whether a cache whose `If-None-Match` names `none_match` already holds what goes out under `tag`.
+pub fn held_under(none_match: Option<&str>, tag: &ETag) -> bool {
+  decoded::<IfNoneMatch>(none_match).is_some_and(|held| !held.precondition_passes(tag))
+}
+
+// A header's value read as its kind, none where it is absent or reads as none.
+fn decoded<Kind: Header>(value: Option<&str>) -> Option<Kind> {
+  let value = HeaderValue::from_str(value?).ok()?;
+
+  Kind::decode(&mut std::iter::once(&value)).ok()
+}
+
+/// The tag a kept file goes out under, which changes whenever the file is written, and with the step a picture
+/// is drawn small at.
+pub fn file_tag(written: &places::Kept, at: &Located, drawn: Option<u32>) -> ETag {
+  let seen = format!("{}|{}|{}|{drawn:?}", written.version, written.bytes, at.path());
+  let digest: String =
+    Sha256::digest(seen.as_bytes())[..12].iter().map(|byte| format!("{byte:02x}")).collect();
+
+  format!("\"{digest}\"").parse().expect("a quoted run of hex digits is a tag")
+}
+
+/// What answers a call whose cache already holds the file under `tag`: nothing but the tag.
+pub fn unchanged(tag: &ETag, cache: &str) -> Response {
+  let mut response = Response::new(Body::empty());
+
+  *response.status_mut() = StatusCode::NOT_MODIFIED;
+  response.headers_mut().typed_insert(tag.clone());
+  set(response.headers_mut(), header::CACHE_CONTROL, cache);
+
+  response
 }
 
 /// A kept file of `document` sent under the isolation its type is let, as it is asked for: a page as a hosted
@@ -262,10 +320,27 @@ pub async fn send(
   let page = file.media_type.split(';').next().is_some_and(|kind| kind.trim() == "text/html");
   let mut response = if page && !download {
     hosted_file(standing, file, asked, document, reach).await?
-  } else if let Some(width) = asked.width.filter(|_| !download && is_picture(&file.media_type)) {
-    drawn_file(file, width, cache).await?
   } else {
-    kept_file(file, download, asking.range.as_deref(), cache).await?
+    let width = asked.width.filter(|_| !download && is_picture(&file.media_type));
+    let written = file
+      .at
+      .exists()
+      .await
+      .map_err(unread)?
+      .ok_or_else(|| Refused::from(Refusal::absent("the file is not at its place")))?;
+    let tag = file_tag(&written, &file.at, width.map(picture::drawn_step));
+
+    if asking.holds(&tag) {
+      return Ok(unchanged(&tag, cache));
+    }
+
+    let mut response = match width {
+      Some(width) => drawn_file(file, width, cache).await?,
+      None => kept_file(file, download, asking.range_of(&tag), cache).await?,
+    };
+
+    response.headers_mut().typed_insert(tag);
+    response
   };
   let headers = response.headers_mut();
   let policy = if page { hosted_page_policy() } else { KEPT_FILE_POLICY.to_owned() };

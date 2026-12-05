@@ -1,0 +1,19 @@
+{
+  "additionalProperties": false,
+  "description": "One kept file of a document, by its number.",
+  "properties": {
+    "attachmentId": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "documentId": {
+      "format": "int64",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "documentId",
+    "attachmentId"
+  ],
+  "type": "object"
+}

@@ -17,6 +17,8 @@ pub enum EventKind {
   DocumentChanged,
   DocumentDeleted,
   AttachmentCreated,
+  AttachmentReplaced,
+  AttachmentDeleted,
   ShareCreated,
   ShareDeleted,
   ImportCreated,
@@ -25,11 +27,13 @@ pub enum EventKind {
 
 impl EventKind {
   /// Every kind the service publishes.
-  pub const ALL: [Self; 8] = [
+  pub const ALL: [Self; 10] = [
     Self::DocumentCreated,
     Self::DocumentChanged,
     Self::DocumentDeleted,
     Self::AttachmentCreated,
+    Self::AttachmentReplaced,
+    Self::AttachmentDeleted,
     Self::ShareCreated,
     Self::ShareDeleted,
     Self::ImportCreated,
@@ -43,6 +47,8 @@ impl EventKind {
       Self::DocumentChanged => "document.changed",
       Self::DocumentDeleted => "document.deleted",
       Self::AttachmentCreated => "attachment.created",
+      Self::AttachmentReplaced => "attachment.replaced",
+      Self::AttachmentDeleted => "attachment.deleted",
       Self::ShareCreated => "share.created",
       Self::ShareDeleted => "share.deleted",
       Self::ImportCreated => "import.created",

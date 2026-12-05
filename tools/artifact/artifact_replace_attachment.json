@@ -1,0 +1,37 @@
+{
+  "description": "A kept file put in place under its number and name.",
+  "properties": {
+    "attachmentId": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "content": {
+      "description": "The file's bytes in base64.",
+      "type": "string"
+    },
+    "documentId": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "mediaType": {
+      "description": "The type the file is given as, read where its bytes do not settle it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "role": {
+      "description": "Its part in the document; absent keeps the one the kept file had.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "documentId",
+    "attachmentId",
+    "content"
+  ],
+  "type": "object"
+}

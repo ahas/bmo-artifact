@@ -26,6 +26,17 @@ capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
+name = "artifact_attachments"
+title = "A document's attachments"
+description = "List a document's attachments in the order they were kept, a page at a time."
+input = "artifact_attachments.json"
+output = "artifact_attachments.output.json"
+manual = "artifact_attachments.md"
+hints = { read_only = true }
+capabilities = ["documents.file"]
+
+[[entry]]
+namespace = "artifact"
 name = "artifact_content"
 title = "A document's file"
 description = "Read a document's file as filed, in base64."
@@ -86,6 +97,27 @@ description = "File a document and answer with its permanent share link."
 input = "artifact_publish.json"
 output = "artifact_publish.output.json"
 manual = "artifact_publish.md"
+capabilities = ["documents.file"]
+
+[[entry]]
+namespace = "artifact"
+name = "artifact_remove_attachment"
+title = "Remove an attachment"
+description = "Remove a kept file from its document."
+input = "artifact_remove_attachment.json"
+output = "artifact_remove_attachment.output.json"
+manual = "artifact_remove_attachment.md"
+hints = { destructive = true }
+capabilities = ["documents.file"]
+
+[[entry]]
+namespace = "artifact"
+name = "artifact_replace_attachment"
+title = "Replace an attachment"
+description = "Replace a kept file's bytes under its own number and name."
+input = "artifact_replace_attachment.json"
+output = "artifact_replace_attachment.output.json"
+manual = "artifact_replace_attachment.md"
 capabilities = ["documents.file"]
 
 [[entry]]

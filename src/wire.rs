@@ -498,6 +498,20 @@ pub struct AttachmentInput {
   pub content: String,
 }
 
+/// A file put in place of a kept one, which keeps its number and its name.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentReplacement {
+  /// The type the file is given as, read where its bytes do not settle it.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub media_type: Option<String>,
+  /// Its part in the document; absent keeps the one the kept file had.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub role: Option<String>,
+  /// The file's bytes in base64.
+  pub content: String,
+}
+
 /// A page a document refers to.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

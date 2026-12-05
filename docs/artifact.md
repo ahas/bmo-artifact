@@ -261,6 +261,14 @@ settings; no other unit reads or writes the database, and no other unit writes a
 - **A name may carry a language** as its last part, a two-letter language code after a hyphen and before
   the extension, as `narration-ko.ogg` and `narration-en.ogg` do. A code no language is known by is no
   language.
+- **A kept file is replaced under its own number and name,** by whoever may rewrite the document: the new
+  bytes are read and kept as a new file is, and the row keeps its number, its name and, unless a new one is
+  given, its role. A body that draws the name, a reference to the number and a language its name carries
+  stand as they were; the cover is drawn again from the new bytes.
+- **A kept file is removed** with its bytes, by the same hands. A body that drew it draws nothing there, and
+  the cover falls to the next picture the body draws or the document keeps.
+- **A file is served under a tag of what was written,** so a reader's cache asks again before using a copy
+  and is handed the new bytes once a file is replaced.
 - **Bounds:** one file is at most 64 MiB through the API, and a document keeps one file of each name.
 
 ## References

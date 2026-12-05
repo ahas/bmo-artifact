@@ -681,3 +681,166 @@ fn the_ladder_runs_from_16_to_2048_each_step_at_most_a_quarter_wider() {
     "{steps:?}"
   );
 }
+
+#[tokio::test]
+async fn a_kept_file_is_replaced_under_its_number_and_name_and_removed_with_no_stale_copy_left() {
+  let mut service = Service::new().await;
+  let id = service
+    .call(Method::POST, "/documents", Some(record("Briefed", "![the plan](plan.png)\n\nWords.")))
+    .await
+    .json()["id"]
+    .as_i64()
+    .expect("an id");
+  let attach = |name: &'static str, bytes: Vec<u8>, role: Option<&'static str>| {
+    let service = &service;
+
+    async move {
+      service
+        .call(
+          Method::POST,
+          &format!("/documents/{id}/attachments"),
+          Some(json!({ "name": name, "mediaType": "application/octet-stream", "role": role, "content": STANDARD.encode(bytes) })),
+        )
+        .await
+        .json()
+    }
+  };
+  let sound = attach("narration-ko.ogg", b"OggS first draft".to_vec(), Some("head")).await;
+  let sound_id = sound["id"].as_i64().expect("an id");
+  let picture_id = attach("plan.png", png_in([200, 40, 40]), None).await["id"].as_i64().expect("an id");
+  let sound_path = format!("/documents/{id}/attachments/{sound_id}");
+  let token =
+    service.call(Method::POST, "/shares", Some(json!({ "documentId": id }))).await.json()["token"]
+      .as_str()
+      .expect("a token")
+      .to_owned();
+  let shared_sound = format!("/shares/{token}/attachments/{sound_id}");
+  let first = service.call(Method::GET, &sound_path, None).await;
+  let first_tag = first.header("etag");
+
+  assert_eq!(first.bytes, b"OggS first draft");
+  assert_eq!(first.header("cache-control"), "private, no-cache", "a cache asks each time");
+  assert_eq!(
+    service
+      .call_with(Method::GET, &sound_path, None, &[("if-none-match", &first_tag)])
+      .await
+      .status,
+    StatusCode::NOT_MODIFIED,
+    "a cache holding the file under its tag is told it stands"
+  );
+
+  let cover = |none_match: String| {
+    let service = &service;
+
+    async move {
+      service
+        .call_with(
+          Method::GET,
+          &format!("/documents/{id}/picture"),
+          None,
+          &[("if-none-match", &none_match)],
+        )
+        .await
+    }
+  };
+  let red_cover = cover(String::new()).await;
+  let red_tag = red_cover.header("etag");
+  let replaced = service
+    .call(
+      Method::PUT,
+      &sound_path,
+      Some(json!({ "mediaType": "audio/ogg", "content": STANDARD.encode(b"OggS spoken anew") })),
+    )
+    .await;
+
+  assert_eq!(replaced.status, StatusCode::OK, "{}", replaced.json());
+  assert_eq!(
+    (
+      replaced.json()["id"].as_i64(),
+      replaced.json()["name"].as_str(),
+      replaced.json()["role"].as_str(),
+      replaced.json()["kind"].as_str()
+    ),
+    (Some(sound_id), Some("narration-ko.ogg"), Some("head"), Some("audio")),
+    "the number, the name with its language and the role stay"
+  );
+
+  let again = service
+    .call_with(Method::GET, &sound_path, None, &[("if-none-match", &first_tag)])
+    .await;
+
+  assert_eq!((again.status, again.bytes.as_slice()), (StatusCode::OK, b"OggS spoken anew".as_slice()));
+  assert_ne!(again.header("etag"), first_tag);
+  assert_eq!(service.call(Method::GET, &shared_sound, None).await.bytes, b"OggS spoken anew");
+
+  let stale_range = service
+    .call_with(Method::GET, &sound_path, None, &[("range", "bytes=0-3"), ("if-range", &first_tag)])
+    .await;
+
+  assert_eq!(
+    (stale_range.status, stale_range.bytes.as_slice()),
+    (StatusCode::OK, b"OggS spoken anew".as_slice()),
+    "a range asked of the old file is answered with the new one whole"
+  );
+
+  let picture_path = format!("/documents/{id}/attachments/{picture_id}");
+  let repainted = service
+    .call(
+      Method::PUT,
+      &picture_path,
+      Some(json!({ "content": STANDARD.encode(png_in([40, 40, 200])) })),
+    )
+    .await;
+
+  assert_eq!(repainted.status, StatusCode::OK, "{}", repainted.json());
+  assert_eq!(repainted.json()["mediaType"], "image/avif");
+
+  let blue_cover = cover(red_tag.clone()).await;
+
+  assert_eq!(blue_cover.status, StatusCode::OK, "the cover drawn from the old picture is not held");
+
+  let drawn = image::load_from_memory(&blue_cover.bytes).expect("a picture").to_rgb8();
+  let image::Rgb([red, _, blue]) = *drawn.get_pixel(drawn.width() / 2, drawn.height() / 2);
+
+  assert!(blue > red, "the cover is drawn from the new bytes");
+
+  // A picture the older pictures table keeps at the same path is not brought back once the file is removed.
+  service
+    .scratch
+    .run(
+      r#"INSERT INTO "search_images" ("search_id", "url", "path", "type", "bytes", "kept_at")
+         SELECT "search_id", 'https://example.com/plan.png', "path", "type", "bytes", "kept_at" FROM "archive_attachments" WHERE "id" = $1"#,
+      vec![picture_id.into()],
+    )
+    .await;
+
+  assert_eq!(service.call(Method::DELETE, &picture_path, None).await.status, StatusCode::NO_CONTENT);
+  assert_eq!(service.call(Method::GET, &picture_path, None).await.status, StatusCode::NOT_FOUND);
+  assert_eq!(service.call(Method::DELETE, &picture_path, None).await.status, StatusCode::NOT_FOUND);
+
+  service.restart();
+
+  let listed = service.call(Method::GET, &format!("/documents/{id}/attachments"), None).await.json();
+
+  assert_eq!(listed["items"].as_array().map(Vec::len), Some(1), "{listed}");
+  assert_eq!(
+    service.call(Method::GET, &format!("/documents/{id}"), None).await.json()["hasPicture"],
+    false
+  );
+  assert_eq!(
+    service.call(Method::GET, &format!("/documents/{id}/picture"), None).await.status,
+    StatusCode::NOT_FOUND
+  );
+  assert_eq!(
+    service.event_kinds().await,
+    [
+      "document.created",
+      "attachment.created",
+      "attachment.created",
+      "share.created",
+      "attachment.replaced",
+      "attachment.replaced",
+      "attachment.deleted"
+    ]
+  );
+}

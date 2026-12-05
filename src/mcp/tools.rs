@@ -14,8 +14,9 @@ use crate::ground::{self, Ground};
 use crate::kinds::{Kind, kind};
 use crate::plumbing::http::BODY_LIMIT;
 use crate::wire::{
-  Attachment, AttachmentInput, ContentQuery, Document, DocumentChange, DocumentInput, DocumentPage,
-  DocumentsQuery, Import, ImportInput, Labels, Publication, Share, ShareInput, SharePage, SharesQuery,
+  Attachment, AttachmentInput, AttachmentPage, AttachmentReplacement, ContentQuery, Document,
+  DocumentChange, DocumentInput, DocumentPage, DocumentsQuery, Import, ImportInput, Labels, PageQuery,
+  Publication, Share, ShareInput, SharePage, SharesQuery,
 };
 
 /// One document, by its number.
@@ -82,6 +83,33 @@ pub struct AttachInput {
   pub document_id: i64,
   #[serde(flatten)]
   pub attachment: AttachmentInput,
+}
+
+/// A page of a document's kept files.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct AttachmentsInput {
+  pub document_id: i64,
+  #[serde(flatten)]
+  pub page: PageQuery,
+}
+
+/// A kept file put in place under its number and name.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ReplaceAttachmentInput {
+  pub document_id: i64,
+  pub attachment_id: i64,
+  #[serde(flatten)]
+  pub replacement: AttachmentReplacement,
+}
+
+/// One kept file of a document, by its number.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AttachmentKey {
+  pub document_id: i64,
+  pub attachment_id: i64,
 }
 
 /// One share link, by its token.
@@ -314,6 +342,51 @@ fn attach() -> ArtifactTool {
 }
 
 crate::tool!(attach);
+
+fn attachments() -> ArtifactTool {
+  ArtifactTool::new(
+    "artifact_attachments",
+    "List a document's attachments in the order they were kept, a page at a time.",
+    "GET /documents/{documentId}/attachments",
+    |client, input: AttachmentsInput| async move {
+      Ok::<AttachmentPage, ToolFailure>(client.attachments(input.document_id, &input.page).await?)
+    },
+  )
+}
+
+crate::tool!(attachments);
+
+fn replace_attachment() -> ArtifactTool {
+  ArtifactTool::new(
+    "artifact_replace_attachment",
+    "Replace a kept file's bytes under its own number and name.",
+    "PUT /documents/{documentId}/attachments/{attachmentId}",
+    |client, input: ReplaceAttachmentInput| async move {
+      Ok::<Attachment, ToolFailure>(
+        client
+          .replace_attachment(input.document_id, input.attachment_id, &input.replacement)
+          .await?,
+      )
+    },
+  )
+}
+
+crate::tool!(replace_attachment);
+
+fn remove_attachment() -> ArtifactTool {
+  ArtifactTool::new(
+    "artifact_remove_attachment",
+    "Remove a kept file from its document.",
+    "DELETE /documents/{documentId}/attachments/{attachmentId}",
+    |client, key: AttachmentKey| async move {
+      client.remove_attachment(key.document_id, key.attachment_id).await?;
+
+      Ok::<Nothing, ToolFailure>(Nothing {})
+    },
+  )
+}
+
+crate::tool!(remove_attachment);
 
 fn shares() -> ArtifactTool {
   ArtifactTool::new(

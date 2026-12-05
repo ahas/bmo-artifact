@@ -50,6 +50,8 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     "GET /documents/{documentId}/attachments",
     "POST /documents/{documentId}/attachments",
     "GET /documents/{documentId}/attachments/{attachmentId}",
+    "PUT /documents/{documentId}/attachments/{attachmentId}",
+    "DELETE /documents/{documentId}/attachments/{attachmentId}",
     "GET /documents/{documentId}/references",
     "GET /documents/{documentId}/references/{referenceId}",
     "GET /documents/{documentId}/references/{referenceId}/image",
@@ -119,12 +121,14 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
   assert_eq!(reach("/document-reads/recent", "get"), "screen");
   assert_eq!(reach("/documents", "post"), "closed");
   assert_eq!(reach("/publications", "post"), "closed");
+  assert_eq!(reach("/documents/{documentId}/attachments/{attachmentId}", "put"), "closed");
+  assert_eq!(reach("/documents/{documentId}/attachments/{attachmentId}", "delete"), "closed");
   assert_eq!(reach("/storage-places", "get"), "screen");
   assert_eq!(reach("/storage/{link}", "put"), "screen");
   assert_eq!(document["info"]["version"], env!("CARGO_PKG_VERSION"));
   assert_eq!(document["x-calls"], serde_json::json!(["explorer", "node", "web"]));
   assert_eq!(document["x-harness"]["plugin"], "bmo-artifact");
-  assert_eq!(document["x-events"].as_array().map(Vec::len), Some(8));
+  assert_eq!(document["x-events"].as_array().map(Vec::len), Some(10));
 
   let tools: Vec<&str> = document["x-tools"]
     .as_array()
@@ -137,12 +141,15 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     tools,
     [
       "artifact_attach",
+      "artifact_attachments",
       "artifact_content",
       "artifact_document",
       "artifact_documents",
       "artifact_file",
       "artifact_import",
       "artifact_publish",
+      "artifact_remove_attachment",
+      "artifact_replace_attachment",
       "artifact_rewrite",
       "artifact_search",
       "artifact_share",

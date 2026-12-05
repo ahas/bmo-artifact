@@ -92,8 +92,8 @@ among them, reaches every document.
   and a caller holding the service's token that names an account, as a supervisor's MCP server and artifact verb do
   for the account they act for. It reaches:
   - **wholly,** the documents it owns, and, where it is the platform administrator, the documents with no owner,
-    those no account and no unit owns: it reads them, and rewrites, attaches to, lets go of and shares them on the
-    routes it reaches;
+    those no account and no unit owns: it reads them, and rewrites, attaches to, replaces and removes the files of,
+    lets go of and shares them on the routes it reaches;
   - **to read alone,** the documents shared with its account (「Member shares」) or with a unit it stands in or under
     (「Unit shares」), each answered with `permission` `read`;
   - and no other document: a document another account or a unit owns reaches the administrator only through a
@@ -124,7 +124,8 @@ among them, reaches every document.
   - `GET /documents/{documentId}` and every route under it answer a document it does not reach 404 `not-found`, in
     the sentence of a document that does not stand, and so does every route that changes one;
   - a route that changes a document or how it is shared — `PATCH` and `DELETE /documents/{documentId}`, `POST
-    /documents/{documentId}/attachments`, `POST /shares`, `DELETE /shares/{token}`, and every route of 「Member
+    /documents/{documentId}/attachments`, `PUT` and `DELETE /documents/{documentId}/attachments/{attachmentId}`,
+    `POST /shares`, `DELETE /shares/{token}`, and every route of 「Member
     shares」 and 「Unit shares」 — is refused 403 `forbidden` on a document it reads alone;
   - `GET /imports/{importId}` answers the imports its owner asked for alone, any other 404 `not-found`;
   - `GET /events` and the routes of 「Scopes」, which reach every document, are the platform administrator's account
@@ -308,11 +309,21 @@ A document the reader read last:
 |---|---|---|
 | `GET /documents/{documentId}/attachments` | query `after?`, `limit?` | 200, a page of attachments, in the order they were kept |
 | `POST /documents/{documentId}/attachments` | `name`, `mediaType`, `role?`, `content` in base64 | 201, the attachment |
-| `GET /documents/{documentId}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range` header | 200 or 206, the bytes |
+| `GET /documents/{documentId}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range`, `If-None-Match` and `If-Range` headers | 200 or 206, the bytes; 304 where the cache holds them |
+| `PUT /documents/{documentId}/attachments/{attachmentId}` | `content` in base64, `mediaType?`, `role?` | 200, the attachment |
+| `DELETE /documents/{documentId}/attachments/{attachmentId}` | nothing | 204 |
 
 - **A file is kept as docs/artifact.md 「Attachments」 says:** its kind read from its bytes and its name, a
   picture kept upright as AVIF, a name the document already keeps refused `bad-request`. One file is at
   most 64 MiB, refused `too-large` past it.
+- **`PUT` replaces a kept file under its own number and name,** read and kept as a new file is; `role` absent keeps
+  the role it had, and `createdAt` becomes the moment the new bytes were kept. **`DELETE` removes it** with its
+  bytes. Both are refused 403 `forbidden` on a document the reader reads alone, and answer `not-found` for an
+  attachment of another document.
+- **The bytes go out under a tag, `ETag`, that changes whenever the file is written,** with `Cache-Control:
+  private, no-cache`: a cache keeps them and asks each time, answered 304 while they stand and the new bytes once
+  they are replaced. A range asked under an `If-Range` that names another tag is answered with the whole file.
+  The share and reading routes for an attachment, and the cover picture's routes, answer alike.
 - **`width`** asks a kept picture drawn small: the copy at the first step of the ladder at or above it,
   answered 200 whole, as docs/artifact.md 「A picture drawn small」 says; a width a picture is not shrunk to
   sends the file as kept. The share and reading routes for an attachment take it alike.
@@ -374,7 +385,7 @@ what the route under `/documents/{documentId}` it stands for answers for that do
 | `GET /shares/{token}/content` | query `scheme?`, `language?`, `download?` | 200, the file |
 | `GET /shares/{token}/picture` | | 200, the cover picture as JPEG |
 | `GET /shares/{token}/attachments` | query `after?`, `limit?` | 200, a page of attachments |
-| `GET /shares/{token}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range` header | 200 or 206, the bytes, answering any origin |
+| `GET /shares/{token}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range`, `If-None-Match` and `If-Range` headers | 200 or 206, the bytes, answering any origin; 304 where the cache holds them |
 | `GET /shares/{token}/references` | query `after?`, `limit?` | 200, a page of references |
 | `GET /shares/{token}/references/{referenceId}` | | 200, the reference, its preview read |
 | `GET /shares/{token}/references/{referenceId}/image` | | 200, the page's preview picture |
@@ -429,7 +440,7 @@ console relays them with no session, as a sandboxed page asks for them with none
 
 | Route | Takes | Answers |
 |---|---|---|
-| `GET /readings/{token}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range` header | 200 or 206, the bytes, answering any origin |
+| `GET /readings/{token}/attachments/{attachmentId}` | query `scheme?`, `language?`, `download?`, `width?`; the `Range`, `If-None-Match` and `If-Range` headers | 200 or 206, the bytes, answering any origin; 304 where the cache holds them |
 | `GET /player/{token}` | | 200, the player's script, the token being its file's name |
 
 - **A reading token whose signature does not hold, or whose time has passed,** is `not-found`, and so is an
@@ -670,6 +681,8 @@ value is written.
 | `document.changed` | a document rewritten | the document |
 | `document.deleted` | a document let go of, alone or with its scope | `id` |
 | `attachment.created` | a file attached | the attachment |
+| `attachment.replaced` | a kept file replaced under its number | the attachment |
+| `attachment.deleted` | a kept file removed | the attachment as it stood |
 | `share.created` | a link made | the link |
 | `share.deleted` | a link taken away, swept or let go of | `token` |
 | `import.created` | an import asked for | the import |
@@ -736,9 +749,10 @@ person runs.
 
 ## The artifact verb
 
-`bmo artifact doc --title <words> (--body <file> | --html <file>) [--file <path>]... [--replace <id>] [--chat <room>] [--by <name>]`
+`bmo artifact doc --title <words> (--body <file> | --html <file>) [--file <path>]... [--replace <id> [--remove <name>]...] [--chat <room>] [--by <name>]`
 files a document from a shell and prints its number and the permanent link to hand to a reader, a line each,
-then a line for each file it attached, naming the attachment's number and its name.
+then a line for each file it attached, replaced or removed, naming the attachment's number and its name, with
+`replaced` or `removed` after it for those.
 
 | Option | What it does |
 |---|---|
@@ -746,7 +760,8 @@ then a line for each file it attached, naming the attachment's number and its na
 | `--body <file>` | Its words, as markdown: a `record` |
 | `--html <file>` | An HTML page as it stands: a `page`; exactly one of `--body` and `--html` is named |
 | `--file <path>` | A file attached to the document filed or rewritten, under its own name, the last part of its path; named again for each file |
-| `--replace <id>` | Rewrites that document under its number, which keeps its link and its attachments, in place of filing a new one |
+| `--replace <id>` | Rewrites that document under its number, which keeps its link and its attachments, in place of filing a new one; a `--file` under a name it keeps replaces that file |
+| `--remove <name>` | With `--replace`, removes the file the document keeps under that name; named again for each file |
 | `--chat <room>` | The room it is held under as its `scope`; it is the owner's own where left out |
 | `--by <name>` | Who files it: `BMO_TURN_AGENT` where left out, then `USER` |
 
@@ -777,16 +792,20 @@ then a line for each file it attached, naming the attachment's number and its na
 - **Each file is attached through `POST /documents/{documentId}/attachments`** once the document is filed
   or rewritten, in the order the files are named, its type the one the service reads from its first bytes and
   its name (docs/artifact.md, 「Attachments」). A body draws a picture so attached by that name.
+- **With `--replace`, a file under a name the document keeps replaces that file** through `PUT
+  /documents/{documentId}/attachments/{attachmentId}`, which keeps its number, its name and the body that draws
+  it; the names and numbers are read through `GET /documents/{documentId}/attachments`. Each `--remove` goes
+  through `DELETE /documents/{documentId}/attachments/{attachmentId}` after the files are attached.
 - **A file is refused before anything is filed** where it cannot be read, where it weighs over the ceiling of
-  one file, where two files share a name, or, with `--replace`, where the document already keeps a file of
-  that name, which it reads through `GET /documents/{documentId}/attachments`: a kept file is never replaced, so a changed file is attached under a new name, which the body
-  names.
+  one file, or where two files share a name; a `--remove` naming no file the document keeps, or a file also
+  handed, is refused alike.
 - **A picture the body does not draw is refused, and nothing is filed.** A document's pictures stand in its
   body (docs/artifact.md, 「Attachments」), so every picture handed with a markdown body is one the body draws by
   its name, as a markdown picture whose target is that name. The refusal names each picture left out and the
   form that draws it. A page draws what it carries inside itself, so a file handed with `--html` is held to
   nothing here, and a file that is no picture is attached whether or not the body names it.
-- **It speaks no narration.** A narration is a sound a client attaches (`POST /documents/{documentId}/attachments`).
+- **It speaks no narration.** A narration is a sound a client attaches (`POST /documents/{documentId}/attachments`)
+  and puts anew in place of the one it keeps (`PUT /documents/{documentId}/attachments/{attachmentId}`).
 
 ## The client
 
@@ -832,6 +851,9 @@ after. A page's files and every file that is no picture are attached as handed.
 | `artifact_rewrite` | `PATCH /documents/{documentId}` | `documentId` and the route's body | the document |
 | `artifact_content` | `GET /documents/{documentId}/content` | `documentId` | `content`, the file in base64, and `mediaType` |
 | `artifact_attach` | `POST /documents/{documentId}/attachments` | `documentId` and the route's body | the attachment |
+| `artifact_attachments` | `GET /documents/{documentId}/attachments` | `documentId` and the route's query | a page of attachments |
+| `artifact_replace_attachment` | `PUT /documents/{documentId}/attachments/{attachmentId}` | `documentId`, `attachmentId` and the route's body | the attachment |
+| `artifact_remove_attachment` | `DELETE /documents/{documentId}/attachments/{attachmentId}` | `documentId`, `attachmentId` | an empty object |
 | `artifact_shares` | `GET /shares` | the route's query | a page of links |
 | `artifact_share` | `POST /shares` | the route's body | the link |
 | `artifact_unshare` | `DELETE /shares/{token}` | `token` | an empty object |
@@ -868,8 +890,8 @@ is handed. Its folder is `tools/artifact/`; its executable is `artifact-tool`.
   the manifest being what the tool generates, states the tool's description, and names its manual, the file
   `<entry>.md` beside the manifest: how it is called, its arguments, its answer and each refusal with what to do
   next. Those that call a `GET` route — `artifact_documents`, `artifact_search`, `artifact_document`,
-  `artifact_content` and `artifact_shares` — are marked read-only; `artifact_unshare` is marked destructive and
-  `artifact_import` as reaching outside the machine.
+  `artifact_content`, `artifact_attachments` and `artifact_shares` — are marked read-only; `artifact_unshare` and
+  `artifact_remove_attachment` are marked destructive and `artifact_import` as reaching outside the machine.
 - **Each entry asks the capability `documents.file`,** so a session is shown them only where its issuer grants it.
 - **Each call acts for the record's owner:** its `ownerAccount`, named in `Owner-Key` as the MCP server names
   `BMO_OWNER_ACCOUNT`, else the unit its `labels.unit` names, a positive whole number written as a number or as its

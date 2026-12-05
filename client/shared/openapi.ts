@@ -153,9 +153,11 @@ export interface paths {
         };
         /** One attachment's bytes, with Range. */
         get: operations["readDocumentsAttachmentsByDocumentIdAttachmentId"];
-        put?: never;
+        /** Replace a kept file's bytes under its own number and name. */
+        put: operations["replaceDocumentsAttachmentsByDocumentIdAttachmentId"];
         post?: never;
-        delete?: never;
+        /** Remove a kept file from its document. */
+        delete: operations["deleteDocumentsAttachmentsByDocumentIdAttachmentId"];
         options?: never;
         head?: never;
         patch?: never;
@@ -914,6 +916,15 @@ export interface components {
         AttachmentPage: {
             items: components["schemas"]["Attachment"][];
             more: boolean;
+        };
+        /** @description A file put in place of a kept one, which keeps its number and its name. */
+        AttachmentReplacement: {
+            /** @description The file's bytes in base64. */
+            content: string;
+            /** @description The type the file is given as, read where its bytes do not settle it. */
+            mediaType?: string | null;
+            /** @description Its part in the document; absent keeps the one the kept file had. */
+            role?: string | null;
         };
         /** @description One unit of a company's tree, as the account service names it. */
         CompanyUnit: {
@@ -1816,6 +1827,56 @@ export interface operations {
                 content: {
                     "application/octet-stream": string;
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceDocumentsAttachmentsByDocumentIdAttachmentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentReplacement"];
+            };
+        };
+        responses: {
+            /** @description Replace a kept file's bytes under its own number and name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Attachment"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDocumentsAttachmentsByDocumentIdAttachmentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remove a kept file from its document. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

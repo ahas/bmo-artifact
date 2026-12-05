@@ -281,7 +281,8 @@ async fn filed(service: &Service) -> usize {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_files_it_is_handed_are_attached_under_their_own_names_and_a_kept_name_is_never_replaced() {
+async fn the_files_it_is_handed_are_attached_under_their_own_names_a_kept_name_is_replaced_and_one_is_removed()
+ {
   let service = Service::new().await;
   let address = service.listening().await;
   let root = tempfile::tempdir().expect("a folder");
@@ -306,22 +307,32 @@ async fn the_files_it_is_handed_are_attached_under_their_own_names_and_a_kept_na
 
   let id_word = id.to_string();
   let again = file(&root, "again.md", "# Report\n\n![The plan](plan.png)\n\nOther words.\n");
+  let missing = run(&address, &["--replace", &id_word, "--body", &again, "--remove", "nowhere.png"]).await;
+
+  assert_eq!(missing.code, Some(1), "{}", missing.out);
+  assert!(missing.err.contains("keeps no file named nowhere.png"), "{}", missing.err);
+
   let kept_name = run(
     &address,
     &["--replace", &id_word, "--title", "Renamed", "--body", &again, "--file", &plan],
   )
   .await;
 
-  assert_eq!(kept_name.code, Some(1), "{}", kept_name.out);
-  assert!(kept_name.err.contains("already keeps a file named plan.png"), "{}", kept_name.err);
-
-  let standing: Value = service.call(Method::GET, &format!("/documents/{id}"), None).await.json();
-
-  assert_eq!(standing["title"], "A report", "nothing is rewritten for a refusal");
+  assert!(kept_name.ok, "{}", kept_name.err);
+  assert_eq!(
+    kept_name.out.lines().nth(2),
+    Some(format!("{} replaced", lines[2]).as_str()),
+    "the kept file is replaced under its own number and name"
+  );
+  assert_eq!(kept(&service, id).await.len(), 2);
 
   let second = picture(&root, "plan-2.png");
   let redrawn = file(&root, "redrawn.md", "# Report\n\n![The plan, again](plan-2.png)\n");
-  let rewritten = run(&address, &["--replace", &id_word, "--body", &redrawn, "--file", &second]).await;
+  let rewritten = run(
+    &address,
+    &["--replace", &id_word, "--body", &redrawn, "--file", &second, "--remove", "plan.png"],
+  )
+  .await;
 
   assert!(rewritten.ok, "{}", rewritten.err);
   assert!(
@@ -329,7 +340,18 @@ async fn the_files_it_is_handed_are_attached_under_their_own_names_and_a_kept_na
     "{}",
     rewritten.out
   );
-  assert_eq!(kept(&service, id).await.len(), 3);
+  assert!(
+    rewritten.out.lines().nth(3).is_some_and(|line| line.ends_with(": plan.png removed")),
+    "{}",
+    rewritten.out
+  );
+  assert_eq!(
+    kept(&service, id).await,
+    [
+      ("notes.md".to_owned(), "text".to_owned()),
+      ("plan-2.png".to_owned(), "image".to_owned())
+    ]
+  );
 }
 
 #[tokio::test(flavor = "multi_thread")]

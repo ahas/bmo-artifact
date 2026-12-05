@@ -1,8 +1,8 @@
 //! A document filed from a shell (`docs/api.md`, "The artifact verb"): `bmo artifact doc` files it, or rewrites it
-//! under its number, attaches the files it is handed, and prints its number, the link to hand to a reader and
-//! the files it attached.
+//! under its number, attaches the files it is handed, replacing a rewritten document's file of the same name and
+//! removing those it is told to, and prints its number, the link to hand to a reader and the files it touched.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use base64::Engine;
@@ -16,7 +16,8 @@ use crate::ground::Ground;
 use crate::kinds::{Kind, RecordKind};
 use crate::plumbing::verb::{Answer, Shell, Verb, VerbError};
 use crate::wire::{
-  AttachmentInput, Document, DocumentChange, DocumentInput, Labels, PageQuery, ShareInput,
+  AttachmentInput, AttachmentReplacement, Document, DocumentChange, DocumentInput, Labels, PageQuery,
+  ShareInput,
 };
 
 // The most attachments one read of a document's files answers.
@@ -41,9 +42,13 @@ pub struct ArtifactDocArgs {
   /// draws by that name, as ![caption](name), at the place its words speak of it.
   #[arg(long = "file")]
   files: Vec<PathBuf>,
-  /// The document rewritten under its number, in place of a new one.
+  /// The document rewritten under its number, in place of a new one. A file handed under a name it already keeps
+  /// replaces that file under its number.
   #[arg(long)]
   replace: Option<i64>,
+  /// A file the document rewritten with --replace keeps, removed by its name; named again for each file.
+  #[arg(long = "remove", requires = "replace")]
+  removed: Vec<String>,
   /// The room it is held under; the owner's own where left out.
   #[arg(long)]
   chat: Option<i64>,
@@ -58,8 +63,9 @@ pub struct ArtifactDoc;
 impl Verb for ArtifactDoc {
   const NAME: &'static str = "artifact doc";
   const ABOUT: &'static str = "Files a document from a shell, or rewrites it under its number, attaches the files it is \
-                               handed, and prints its number, the permanent link to hand to a reader and the files it \
-                               attached.";
+                               handed, replaces a rewritten document's file of the same name or removes those it is \
+                               told to, and prints its number, the permanent link to hand to a reader and the files \
+                               it touched.";
 
   type Args = ArtifactDocArgs;
 
@@ -145,9 +151,9 @@ fn drawn(body: &str, files: &[Handed]) -> Result<(), VerbError> {
   Err(refused(format!("{}, so nothing was filed", left_out_refusal(&left))))
 }
 
-// The names of the files a document keeps, read page by page.
-async fn kept_names(client: &ArtifactClient, document_id: i64) -> Result<HashSet<String>, VerbError> {
-  let mut names = HashSet::new();
+// The files a document keeps, each one's number by its name, read page by page.
+async fn kept_names(client: &ArtifactClient, document_id: i64) -> Result<HashMap<String, i64>, VerbError> {
+  let mut names = HashMap::new();
   let mut after = None;
 
   loop {
@@ -163,7 +169,7 @@ async fn kept_names(client: &ArtifactClient, document_id: i64) -> Result<HashSet
       .map_err(refused)?;
 
     after = page.items.last().map(|one| one.id);
-    names.extend(page.items.into_iter().map(|one| one.name));
+    names.extend(page.items.into_iter().map(|one| (one.name, one.id)));
 
     if !page.more || after.is_none() {
       return Ok(names);
@@ -172,16 +178,33 @@ async fn kept_names(client: &ArtifactClient, document_id: i64) -> Result<HashSet
 }
 
 // Each file attached to the document in the order it was named, its type the one the service reads from its
-// first bytes and its name; a line naming each.
+// first bytes and its name, a file under a name in `kept` put in place of the one kept under it; a line naming
+// each.
 async fn attach(
   client: &ArtifactClient,
   document_id: i64,
   files: Vec<Handed>,
+  kept: &HashMap<String, i64>,
 ) -> Result<Vec<String>, VerbError> {
   let mut lines = Vec::with_capacity(files.len());
 
   for file in files {
     let (_, media_type) = kind_of(&file);
+
+    if let Some(&id) = kept.get(&file.name) {
+      let input = AttachmentReplacement {
+        content: STANDARD.encode(&file.bytes),
+        media_type: Some(media_type),
+        role: None,
+      };
+      let attachment = client.replace_attachment(document_id, id, &input).await.map_err(|why| {
+        refused(format!("document {document_id} stands, but {} is not replaced: {why}", file.name))
+      })?;
+
+      lines.push(format!("attachment {}: {} replaced", attachment.id, attachment.name));
+      continue;
+    }
+
     let input = AttachmentInput {
       content: STANDARD.encode(&file.bytes),
       name: file.name,
@@ -223,16 +246,20 @@ pub async fn artifact_doc(
     // A rewrite names every label it keeps, so the labels it stands under are carried across.
     let standing = client.document(id).await.map_err(refused)?;
 
-    // A kept file is never replaced, so a name the document keeps is refused before it is rewritten.
-    if !files.is_empty() {
-      let kept = kept_names(client, id).await?;
+    // A file to remove is one the document keeps and none handed, which is settled before it is rewritten.
+    let kept = kept_names(client, id).await?;
+    let mut removed = Vec::with_capacity(args.removed.len());
 
-      if let Some(file) = files.iter().find(|one| kept.contains(&one.name)) {
-        return Err(refused(format!(
-          "document {id} already keeps a file named {}; attach a changed file under a new name",
-          file.name
-        )));
+    for name in &args.removed {
+      let Some(&number) = kept.get(name) else {
+        return Err(refused(format!("document {id} keeps no file named {name} to remove")));
+      };
+
+      if files.iter().any(|one| &one.name == name) {
+        return Err(refused(format!("{name} is both handed and removed; hand it alone to replace it")));
       }
+
+      removed.push((number, name));
     }
 
     let change = DocumentChange {
@@ -250,9 +277,17 @@ pub async fn artifact_doc(
       .await
       .map_err(refused)?;
 
-    let attached = attach(client, id, files).await?;
+    let mut touched = attach(client, id, files, &kept).await?;
 
-    return Ok(answered(&document, &share.url, attached));
+    for (number, name) in removed {
+      client
+        .remove_attachment(id, number)
+        .await
+        .map_err(|why| refused(format!("document {id} stands, but {name} is not removed: {why}")))?;
+      touched.push(format!("attachment {number}: {name} removed"));
+    }
+
+    return Ok(answered(&document, &share.url, touched));
   }
 
   let Some(title) = title else {
@@ -278,7 +313,7 @@ pub async fn artifact_doc(
     .await
     .map_err(refused)?;
 
-  let attached = attach(client, published.document.id, files).await?;
+  let attached = attach(client, published.document.id, files, &HashMap::new()).await?;
 
   Ok(answered(&published.document, &published.share.url, attached))
 }

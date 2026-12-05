@@ -3,7 +3,7 @@
 
 use sea_orm::{ConnectionTrait, QueryResult};
 
-use super::{all, now_ms, one};
+use super::{all, now_ms, one, run};
 use crate::plumbing::refusal::Refusal;
 use crate::wire::Attachment;
 
@@ -147,4 +147,91 @@ pub async fn first_of_kind<C: ConnectionTrait>(
   .as_ref()
   .map(kept_of)
   .transpose()
+}
+
+/// What a kept file's row is rewritten to for the file that replaces it: where it now stands, what it is read
+/// as, its type, its size, and its role, none to keep the one it had.
+pub struct Replacement<'a> {
+  pub media: &'a str,
+  pub path: &'a str,
+  pub media_type: &'a str,
+  pub byte_count: i64,
+  pub role: Option<&'a str>,
+}
+
+/// One file's row rewritten under its own number and name for the file that replaces it, kept as of now. The
+/// address it came from goes, since the new bytes did not come from there. The attachment as the API answers it.
+pub async fn replace<C: ConnectionTrait>(
+  db: &C,
+  document_id: i64,
+  id: i64,
+  kept: Replacement<'_>,
+) -> Result<Attachment, Refusal> {
+  let row = one(
+    db,
+    &format!(
+      r#"UPDATE "archive_attachments"
+            SET "media" = $3, "url" = NULL, "path" = $4, "type" = $5, "bytes" = $6, "kept_at" = $7,
+                "role" = COALESCE($8, "role")
+          WHERE "search_id" = $1 AND "id" = $2
+         RETURNING {COLUMNS}"#
+    ),
+    vec![
+      document_id.into(),
+      id.into(),
+      kept.media.into(),
+      kept.path.into(),
+      kept.media_type.into(),
+      kept.byte_count.into(),
+      (now_ms() / 1000).into(),
+      kept.role.map(str::to_owned).into(),
+    ],
+  )
+  .await?
+  .ok_or_else(|| Refusal::absent(format!("document {document_id} keeps no attachment {id}")))?;
+
+  Ok(kept_of(&row)?.attachment)
+}
+
+/// The rows of a file a document no longer keeps at `path` taken: its attachment row where `id` names one,
+/// and every picture row of the older pictures table kept at that path, which the tables' settling would
+/// otherwise bring back among the attachments.
+pub async fn forget<C: ConnectionTrait>(
+  db: &C,
+  document_id: i64,
+  id: Option<i64>,
+  path: &str,
+) -> Result<(), Refusal> {
+  if let Some(id) = id {
+    run(
+      db,
+      r#"DELETE FROM "archive_attachments" WHERE "search_id" = $1 AND "id" = $2"#,
+      vec![document_id.into(), id.into()],
+    )
+    .await?;
+  }
+
+  run(
+    db,
+    r#"DELETE FROM "search_images" WHERE "search_id" = $1 AND "path" = $2"#,
+    vec![document_id.into(), path.into()],
+  )
+  .await?;
+
+  Ok(())
+}
+
+/// Whether any row of any document, an attachment or a picture of the older pictures table, still names a file
+/// at `path`.
+pub async fn held<C: ConnectionTrait>(db: &C, path: &str) -> Result<bool, Refusal> {
+  Ok(
+    one(
+      db,
+      r#"SELECT 1 AS "held" WHERE EXISTS (SELECT 1 FROM "archive_attachments" WHERE "path" = $1)
+                              OR EXISTS (SELECT 1 FROM "search_images" WHERE "path" = $1)"#,
+      vec![path.into()],
+    )
+    .await?
+    .is_some(),
+  )
 }

@@ -143,6 +143,33 @@
         ],
         "type": "object"
       },
+      "AttachmentReplacement": {
+        "description": "A file put in place of a kept one, which keeps its number and its name.",
+        "properties": {
+          "content": {
+            "description": "The file's bytes in base64.",
+            "type": "string"
+          },
+          "mediaType": {
+            "description": "The type the file is given as, read where its bytes do not settle it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "description": "Its part in the document; absent keeps the one the kept file had.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "type": "object"
+      },
       "CompanyUnit": {
         "description": "One unit of a company's tree, as the account service names it.",
         "properties": {
@@ -2129,6 +2156,49 @@
       }
     },
     "/documents/{documentId}/attachments/{attachmentId}": {
+      "delete": {
+        "operationId": "deleteDocumentsAttachmentsByDocumentIdAttachmentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Remove a kept file from its document."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Remove a kept file from its document.",
+        "tags": [
+          "documents"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "forbidden",
+          "not-found",
+          "upstream-failed"
+        ],
+        "x-console": "closed"
+      },
       "get": {
         "operationId": "readDocumentsAttachmentsByDocumentIdAttachmentId",
         "parameters": [
@@ -2253,6 +2323,67 @@
           "forbidden"
         ],
         "x-console": "screen"
+      },
+      "put": {
+        "operationId": "replaceDocumentsAttachmentsByDocumentIdAttachmentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentReplacement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                }
+              }
+            },
+            "description": "Replace a kept file's bytes under its own number and name."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Replace a kept file's bytes under its own number and name.",
+        "tags": [
+          "documents"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "forbidden",
+          "not-found",
+          "too-large",
+          "upstream-failed"
+        ],
+        "x-console": "closed"
       }
     },
     "/documents/{documentId}/company-units": {
@@ -4941,6 +5072,8 @@
     "document.changed",
     "document.deleted",
     "attachment.created",
+    "attachment.replaced",
+    "attachment.deleted",
     "share.created",
     "share.deleted",
     "import.created",
@@ -4993,6 +5126,43 @@
         "$ref": "#/components/schemas/Attachment"
       },
       "route": "POST /documents/{documentId}/attachments"
+    },
+    {
+      "description": "List a document's attachments in the order they were kept, a page at a time.",
+      "input": {
+        "description": "A page of a document's kept files.",
+        "properties": {
+          "after": {
+            "description": "Only the members after this one, by its id.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "documentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limit": {
+            "description": "At most this many: 30 where none is given, 200 at most.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "documentId"
+        ],
+        "type": "object"
+      },
+      "name": "artifact_attachments",
+      "output": {
+        "$ref": "#/components/schemas/AttachmentPage"
+      },
+      "route": "GET /documents/{documentId}/attachments"
     },
     {
       "description": "Read a document's file as filed, in base64.",
@@ -5240,6 +5410,78 @@
         "$ref": "#/components/schemas/Publication"
       },
       "route": "POST /publications"
+    },
+    {
+      "description": "Remove a kept file from its document.",
+      "input": {
+        "additionalProperties": false,
+        "description": "One kept file of a document, by its number.",
+        "properties": {
+          "attachmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "documentId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "documentId",
+          "attachmentId"
+        ],
+        "type": "object"
+      },
+      "name": "artifact_remove_attachment",
+      "output": {
+        "$ref": "#/components/schemas/Nothing"
+      },
+      "route": "DELETE /documents/{documentId}/attachments/{attachmentId}"
+    },
+    {
+      "description": "Replace a kept file's bytes under its own number and name.",
+      "input": {
+        "description": "A kept file put in place under its number and name.",
+        "properties": {
+          "attachmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "content": {
+            "description": "The file's bytes in base64.",
+            "type": "string"
+          },
+          "documentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mediaType": {
+            "description": "The type the file is given as, read where its bytes do not settle it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "description": "Its part in the document; absent keeps the one the kept file had.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "documentId",
+          "attachmentId",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "artifact_replace_attachment",
+      "output": {
+        "$ref": "#/components/schemas/Attachment"
+      },
+      "route": "PUT /documents/{documentId}/attachments/{attachmentId}"
     },
     {
       "description": "Rewrite a document under its number; its attachments and share links stay.",

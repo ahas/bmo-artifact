@@ -28,7 +28,7 @@ An answer with `isError: true` is a refusal; its text says why.
 | Refusal | What to do |
 |---|---|
 | `bad-request`: `the body draws no picture named <name> ...` | Nothing was attached. Rewrite the body with `artifact/artifact_rewrite` to draw `![caption](<name>)`, then attach again. |
-| `bad-request`: `document <id> already keeps a file named <name>` | Attach the changed file under a new name and draw that name in the body. |
+| `bad-request`: `document <id> already keeps a file named <name>` | Put the changed file in its place with `artifact/artifact_replace_attachment`, naming the attachment's `id`. |
 | `bad-request`: `an attachment needs a name` | Pass `name`. |
 | `not-found` | Check `documentId` with `artifact/artifact_search`. |
 | `too-large` | The file is over 64 MiB. Make it smaller. |

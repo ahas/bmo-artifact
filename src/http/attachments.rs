@@ -1,23 +1,26 @@
-//! A document's attachments (`docs/api.md`, "Attachments"): listed, attached, and each one's bytes sent.
+//! A document's attachments (`docs/api.md`, "Attachments"): listed, attached, replaced under their number,
+//! removed, and each one's bytes sent.
 
 use axum::http::{Method, StatusCode};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use schemars::generate::SchemaGenerator;
 
 use super::documents::{document, locate};
-use super::files::{Asking, KeptFile, Opened, PRIVATE_DAY, Reach, send};
+use super::files::{Asking, KeptFile, Opened, REVALIDATED, Reach, send};
 use super::readers::{kept, reached};
 use crate::Refusal;
-use crate::documents::keeper::{Handed, keep};
+use crate::documents::keeper::{Handed, Replacing, keep, remove, replace};
 use crate::events::EventKind;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer};
 use crate::plumbing::openapi::{
   Operation, bytes_answer, header, id_parameter, json_answer, json_body, query,
 };
 use crate::store::{attachments, page_limit};
-use crate::wire::{Attachment, AttachmentInput, AttachmentPage, ContentQuery, PageQuery};
+use crate::wire::{
+  Attachment, AttachmentInput, AttachmentPage, AttachmentReplacement, ContentQuery, PageQuery,
+};
 
 /// A page of a document's attachments, in the order they were kept.
 pub async fn attachment_page(standing: &Standing, id: i64, asked: &PageQuery) -> Result<Response, Refused> {
@@ -57,7 +60,7 @@ pub async fn attachment_bytes(
     name: kept.attachment.name,
   };
 
-  send(standing, asking, &file, PRIVATE_DAY, id, reach).await
+  send(standing, asking, &file, REVALIDATED, id, reach).await
 }
 
 pub struct ListAttachments;
@@ -100,9 +103,7 @@ impl Route for Attach {
     let input: AttachmentInput = call.json().await?;
     let standing = call.standing();
     let owner = document(standing, id).await?.document;
-    let bytes = STANDARD
-      .decode(input.content.trim())
-      .map_err(|why| Refused::bad(format!("content is not base64: {why}")))?;
+    let bytes = decoded(&input.content)?;
     let db = standing.db().await?;
     let kept = keep(
       db,
@@ -176,3 +177,96 @@ impl Route for ReadAttachment {
 }
 
 crate::route!(ReadAttachment);
+
+// The bytes a call hands over, decoded from base64.
+fn decoded(content: &str) -> Result<Vec<u8>, Refused> {
+  STANDARD
+    .decode(content.trim())
+    .map_err(|why| Refused::bad(format!("content is not base64: {why}")))
+}
+
+pub struct ReplaceAttachment;
+
+impl Route for ReplaceAttachment {
+  const METHOD: Method = Method::PUT;
+  const PATH: &'static str = "/documents/{documentId}/attachments/{attachmentId}";
+
+  async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
+    let id = kept(&mut call).await?;
+    let attachment = call.path_id("attachmentId").await?;
+    let input: AttachmentReplacement = call.json().await?;
+    let standing = call.standing();
+    let owner = document(standing, id).await?.document;
+    let db = standing.db().await?;
+    let replaced = replace(
+      db,
+      &standing.places,
+      id,
+      attachment,
+      Replacing {
+        bytes: decoded(&input.content)?,
+        media_type: input.media_type.as_deref(),
+        role: input.role.as_deref(),
+      },
+    )
+    .await?;
+
+    standing
+      .events
+      .publish(db, EventKind::AttachmentReplaced, owner.scope.as_deref(), &replaced)
+      .await?;
+
+    Ok(answer(StatusCode::OK, &replaced))
+  }
+
+  fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
+    Operation {
+      id: "replaceDocumentsAttachmentsByDocumentIdAttachmentId",
+      tag: "documents",
+      summary: "Replace a kept file's bytes under its own number and name.",
+      parameters: vec![id_parameter("documentId"), id_parameter("attachmentId")],
+      body: json_body::<AttachmentReplacement>(generator),
+      answers: vec![(200, json_answer::<Attachment>(generator))],
+      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "too-large", "upstream-failed"],
+    }
+  }
+}
+
+crate::route!(ReplaceAttachment);
+
+pub struct RemoveAttachment;
+
+impl Route for RemoveAttachment {
+  const METHOD: Method = Method::DELETE;
+  const PATH: &'static str = "/documents/{documentId}/attachments/{attachmentId}";
+
+  async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
+    let id = kept(&mut call).await?;
+    let attachment = call.path_id("attachmentId").await?;
+    let standing = call.standing();
+    let owner = document(standing, id).await?.document;
+    let db = standing.db().await?;
+    let removed = remove(db, &standing.places, id, attachment).await?;
+
+    standing
+      .events
+      .publish(db, EventKind::AttachmentDeleted, owner.scope.as_deref(), &removed)
+      .await?;
+
+    Ok(StatusCode::NO_CONTENT.into_response())
+  }
+
+  fn operation(&self, _generator: &mut SchemaGenerator) -> Operation {
+    Operation {
+      id: "deleteDocumentsAttachmentsByDocumentIdAttachmentId",
+      tag: "documents",
+      summary: "Remove a kept file from its document.",
+      parameters: vec![id_parameter("documentId"), id_parameter("attachmentId")],
+      body: None,
+      answers: vec![(204, None)],
+      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "upstream-failed"],
+    }
+  }
+}
+
+crate::route!(RemoveAttachment);

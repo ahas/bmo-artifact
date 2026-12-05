@@ -4,11 +4,14 @@
 use axum::body::Body;
 use axum::http::{HeaderValue, Method, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use headers::HeaderMapExt;
 use schemars::generate::SchemaGenerator;
 use serde_json::json;
 
 use super::drawn_copies;
-use super::files::{Asking, KeptFile, NO_STORE, Opened, PRIVATE_DAY, Reach, send};
+use super::files::{
+  Asking, KeptFile, NO_STORE, Opened, REVALIDATED, Reach, file_tag, held_under, send, unchanged,
+};
 use super::readers::{Reader, kept, reached};
 use crate::Refusal;
 use crate::documents::cover::{cover_card, cover_file};
@@ -303,7 +306,12 @@ pub async fn content(
 /// A document's cover picture as the card a link's preview shows, or, asked at a width, that card's copy at the
 /// ladder's step (docs/artifact.md, "A picture drawn small"), made once and kept in memory under the cover's file
 /// and the moment it was written.
-pub async fn picture(standing: &Standing, id: i64, width: Option<u32>) -> Result<Response, Refused> {
+pub async fn picture(
+  standing: &Standing,
+  id: i64,
+  width: Option<u32>,
+  none_match: Option<&str>,
+) -> Result<Response, Refused> {
   let row = document(standing, id).await?;
   let body = match (kinds::kind(Some(&row.document.kind)).hosted(), &row.file) {
     (false, Some(path)) => match locate(standing, &row, path) {
@@ -316,12 +324,14 @@ pub async fn picture(standing: &Standing, id: i64, width: Option<u32>) -> Result
   let path = cover_file(standing.db().await?, id, body.as_deref()).await?.ok_or_else(none)?;
   let at = locate(standing, &row, &path).map_err(|_| none())?;
   let step = width.map(pictures::drawn_step);
-  let key = match (step, at.exists().await) {
-    (Some(step), Ok(Some(written))) => {
-      Some(format!("cover|{step}|{}|{}|{}", written.version, written.bytes, at.path()))
-    }
-    _ => None,
-  };
+  let written = at.exists().await.map_err(Refused::from)?.ok_or_else(none)?;
+  let tag = file_tag(&written, &at, Some(step.unwrap_or(0)));
+
+  if held_under(none_match, &tag) {
+    return Ok(unchanged(&tag, REVALIDATED));
+  }
+
+  let key = step.map(|step| format!("cover|{step}|{}|{}|{}", written.version, written.bytes, at.path()));
   let (card, media_type) = match key.as_deref().and_then(drawn_copies::kept) {
     Some(copy) => (copy.bytes.to_vec(), copy.media_type),
     None => {
@@ -355,7 +365,8 @@ pub async fn picture(standing: &Standing, id: i64, width: Option<u32>) -> Result
     .insert(header::CONTENT_TYPE, HeaderValue::from_static(media_type));
   response
     .headers_mut()
-    .insert(header::CACHE_CONTROL, HeaderValue::from_static(PRIVATE_DAY));
+    .insert(header::CACHE_CONTROL, HeaderValue::from_static(REVALIDATED));
+  response.headers_mut().typed_insert(tag);
 
   Ok(response)
 }
@@ -400,7 +411,9 @@ impl Route for ReadPicture {
     let id = reached(&mut call).await?;
     let asked: PictureQuery = call.query()?;
 
-    picture(call.standing(), id, asked.width).await
+    let none_match = call.header("if-none-match");
+
+    picture(call.standing(), id, asked.width, none_match.as_deref()).await
   }
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {

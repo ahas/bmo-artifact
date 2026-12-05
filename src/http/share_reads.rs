@@ -156,8 +156,9 @@ impl Route for ReadSharedPicture {
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let id = opened(&mut call).await?;
+    let none_match = call.header("if-none-match");
 
-    picture(call.standing(), id, None).await
+    picture(call.standing(), id, None, none_match.as_deref()).await
   }
 
   fn operation(&self, _generator: &mut SchemaGenerator) -> Operation {

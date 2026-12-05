@@ -1,0 +1,29 @@
+{
+  "description": "A page of a document's kept files.",
+  "properties": {
+    "after": {
+      "description": "Only the members after this one, by its id.",
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "documentId": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "limit": {
+      "description": "At most this many: 30 where none is given, 200 at most.",
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "documentId"
+  ],
+  "type": "object"
+}

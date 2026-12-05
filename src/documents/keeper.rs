@@ -13,7 +13,7 @@ use unicode_normalization::UnicodeNormalization;
 use crate::Refusal;
 use crate::helpers::picture;
 use crate::places::{Located, Places, local};
-use crate::store::attachments::{self, NewAttachment};
+use crate::store::attachments::{self, NewAttachment, Replacement};
 use crate::store::documents;
 use crate::wire::Attachment;
 
@@ -90,20 +90,158 @@ pub async fn keep<C: ConnectionTrait>(
     return Err(Refusal::bad("an attachment needs a name"));
   }
 
-  if handed.bytes.len() > ATTACHMENT_CEILING {
-    return Err(Refusal::too_large(format!(
-      "{name} weighs {} bytes, over the ceiling of {ATTACHMENT_CEILING}",
-      handed.bytes.len()
+  within_ceiling(name, &handed.bytes)?;
+
+  if attachments::named(db, document_id, name).await?.is_some() {
+    return Err(Refusal::bad(format!(
+      "document {document_id} already keeps a file named {name}; replace that attachment under its number"
     )));
   }
 
-  if attachments::named(db, document_id, name).await?.is_some() {
-    return Err(Refusal::bad(format!("document {document_id} already keeps a file named {name}")));
+  let folder = document_folder(db, places, document_id).await?;
+  let written = write(&folder, name, handed.bytes, handed.media_type).await?;
+
+  attachments::insert(
+    db,
+    NewAttachment {
+      document_id,
+      media: written.media,
+      url: handed.url,
+      path: &written.at.path(),
+      media_type: &written.media_type,
+      byte_count: written.byte_count,
+      name,
+      role: role_of(handed.role),
+    },
+  )
+  .await
+}
+
+/// A file put in place of a kept one: its bytes, the type its giver says it is, and its role, none to keep the
+/// one the file had.
+pub struct Replacing<'a> {
+  pub bytes: Vec<u8>,
+  pub media_type: Option<&'a str>,
+  pub role: Option<&'a str>,
+}
+
+/// A kept file replaced under its own number and name (`docs/artifact.md`, "Attachments"): the new bytes read
+/// for what they are and written as a kept file is, the row rewritten to them, and the file the old bytes stood
+/// in let go of where the new ones stand elsewhere. The attachment as the API answers it.
+pub async fn replace<C: ConnectionTrait>(
+  db: &C,
+  places: &Places,
+  document_id: i64,
+  id: i64,
+  replacing: Replacing<'_>,
+) -> Result<Attachment, Refusal> {
+  let old = attachments::read(db, document_id, id)
+    .await?
+    .ok_or_else(|| Refusal::absent(format!("document {document_id} keeps no attachment {id}")))?;
+
+  within_ceiling(&old.attachment.name, &replacing.bytes)?;
+
+  let folder = document_folder(db, places, document_id).await?;
+  let written = write(&folder, &old.attachment.name, replacing.bytes, replacing.media_type).await?;
+  let path = written.at.path();
+  let replaced = attachments::replace(
+    db,
+    document_id,
+    id,
+    Replacement {
+      media: written.media,
+      path: &path,
+      media_type: &written.media_type,
+      byte_count: written.byte_count,
+      role: role_of(replacing.role),
+    },
+  )
+  .await?;
+
+  if old.path != path {
+    attachments::forget(db, document_id, None, &old.path).await?;
+    let_go_of(db, places, document_id, &old.path).await?;
   }
 
-  let head = &handed.bytes[..handed.bytes.len().min(SNIFF_BYTES)];
+  Ok(replaced)
+}
+
+/// A kept file removed: its row, and the file it stood in at its place. The attachment as it stood.
+pub async fn remove<C: ConnectionTrait>(
+  db: &C,
+  places: &Places,
+  document_id: i64,
+  id: i64,
+) -> Result<Attachment, Refusal> {
+  let old = attachments::read(db, document_id, id)
+    .await?
+    .ok_or_else(|| Refusal::absent(format!("document {document_id} keeps no attachment {id}")))?;
+
+  attachments::forget(db, document_id, Some(id), &old.path).await?;
+  let_go_of(db, places, document_id, &old.path).await?;
+
+  Ok(old.attachment)
+}
+
+// The file a row kept at `path` let go of at the document's place, once no row of any document names it still:
+// a single file alone, never a folder, since a place lets a folder go with everything under it.
+async fn let_go_of<C: ConnectionTrait>(
+  db: &C,
+  places: &Places,
+  document_id: i64,
+  path: &str,
+) -> Result<(), Refusal> {
+  if path.trim().is_empty() || attachments::held(db, path).await? {
+    return Ok(());
+  }
+
+  let row = documents::read(db, document_id)
+    .await?
+    .ok_or_else(|| Refusal::absent(format!("there is no document {document_id}")))?;
+  let at = places.locate(row.storage.as_ref(), row.document.owner.as_deref(), path)?;
+
+  if at.place.exists(&at.at).await?.is_none() {
+    return Ok(());
+  }
+
+  at.place.delete(&at.at).await
+}
+
+fn role_of(role: Option<&str>) -> Option<&str> {
+  role.map(str::trim).filter(|role| !role.is_empty())
+}
+
+fn within_ceiling(name: &str, bytes: &[u8]) -> Result<(), Refusal> {
+  if bytes.len() > ATTACHMENT_CEILING {
+    return Err(Refusal::too_large(format!(
+      "{name} weighs {} bytes, over the ceiling of {ATTACHMENT_CEILING}",
+      bytes.len()
+    )));
+  }
+
+  Ok(())
+}
+
+// A file as it was written under a document's folder: where, what it is read as, its type and its size.
+struct Written {
+  at: Located,
+  media: Media,
+  media_type: String,
+  byte_count: i64,
+}
+
+// The bytes of a file named `name` written under `folder`'s `attachments/`: its kind read from its bytes and
+// its name, a picture redrawn as AVIF where it can be. The same name is always written at the same place, so a
+// file written again stands over the one before.
+async fn write(
+  folder: &Located,
+  name: &str,
+  bytes: Vec<u8>,
+  given: Option<&str>,
+) -> Result<Written, Refusal> {
+  let head = &bytes[..bytes.len().min(SNIFF_BYTES)];
   let (media, sniffed) = attachment_kind(head, name);
-  let kind = match (sniffed.as_str(), handed.media_type) {
+  let kind = match (sniffed.as_str(), given) {
     ("application/octet-stream" | "text/plain", Some(given)) if !given.trim().is_empty() => {
       given.trim().to_owned()
     }
@@ -114,7 +252,6 @@ pub async fn keep<C: ConnectionTrait>(
     .map(|byte| format!("{byte:02x}"))
     .collect::<String>()[..12]
     .to_owned();
-  let folder = document_folder(db, places, document_id).await?;
   let at = |name: String| Located {
     place: std::sync::Arc::clone(&folder.place),
     at: format!("{}/attachments/{name}", folder.at),
@@ -124,7 +261,6 @@ pub async fn keep<C: ConnectionTrait>(
     .map(|ext| format!(".{}", ext.to_string_lossy().to_lowercase()))
     .unwrap_or_default();
   let (bytes, kind, target) = if media == "image" {
-    let bytes = handed.bytes;
     let (bytes, redrawn) = tokio::task::spawn_blocking(move || {
       let redrawn = picture::archived(&bytes, KEPT_PICTURE);
 
@@ -142,26 +278,18 @@ pub async fn keep<C: ConnectionTrait>(
       None => (bytes, kind, at(format!("{digest}-{}{extension}", file_name(&stem)))),
     }
   } else {
-    (handed.bytes, kind, at(format!("{digest}-{}", file_name(name))))
+    (bytes, kind, at(format!("{digest}-{}", file_name(name))))
   };
   let byte_count = i64::try_from(bytes.len()).unwrap_or(i64::MAX);
 
   target.place.write(&target.at, bytes).await?;
 
-  attachments::insert(
-    db,
-    NewAttachment {
-      document_id,
-      media,
-      url: handed.url,
-      path: &target.path(),
-      media_type: &kind,
-      byte_count,
-      name,
-      role: handed.role.map(str::trim).filter(|role| !role.is_empty()),
-    },
-  )
-  .await
+  Ok(Written {
+    at: target,
+    media,
+    media_type: kind,
+    byte_count,
+  })
 }
 
 // What each file ending names, where a file's own bytes do not settle what it is.

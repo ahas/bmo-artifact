@@ -19,6 +19,9 @@ documents of the account your session acts for; nobody else reads them until the
 | `artifact/artifact_file` | File a document, with labels, and no link | `body`: an object holding `kind`, `title`, `actorName` |
 | `artifact/artifact_rewrite` | Rewrite a document under its number | `documentId`, `labels` |
 | `artifact/artifact_attach` | Attach a file | `documentId`, `name`, `mediaType`, `content` (base64) |
+| `artifact/artifact_attachments` | List a document's attachments, paged | `documentId` |
+| `artifact/artifact_replace_attachment` | Replace a kept file under its number and name | `documentId`, `attachmentId`, `content` (base64) |
+| `artifact/artifact_remove_attachment` | Remove a kept file | `documentId`, `attachmentId` |
 | `artifact/artifact_search` | Find documents by a phrase, newest first | `q` |
 | `artifact/artifact_documents` | List documents by `kind`, `scope`, `label`, `q`, paged | none |
 | `artifact/artifact_document` | Read one document's record | `documentId` |
@@ -42,7 +45,8 @@ but the tool host refuses it: pass the words as `body`.
    then on.
 3. File it and get its link in one call:
    `bmo use artifact/artifact_publish --json '{"title": "<title>", "description": "<a line or two>", "body": "<markdown>", "actorName": "<your name>"}'`.
-4. Attach every picture the body draws with `artifact/artifact_attach`, under the name the body uses.
+4. Attach every picture the body draws with `artifact/artifact_attach`, under the name the body uses. A changed
+   file goes in place of the kept one with `artifact/artifact_replace_attachment`, which keeps its number and name.
 5. Hand over `share.url` exactly as answered, adding nothing, and never the file itself. The link has no end,
    opens without a console login, survives restarts, and after a rewrite shows the newest body.
 
