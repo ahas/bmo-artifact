@@ -13,10 +13,10 @@ use crate::settings::Settings;
 use crate::wire::{
   Attachment, AttachmentInput, AttachmentPage, ContentQuery, Document, DocumentChange, DocumentInput,
   DocumentKindPage, DocumentPage, DocumentReadsPage, DocumentReadsQuery, DocumentsQuery, DryRunQuery,
-  EventPage, EventsQuery, Health, Import, ImportInput, LabelValuePage, LabelValuesQuery, MemberShare,
-  MemberShareChange, MemberShareInput, MemberSharePage, OWNER_UNIT_HEADER, PageQuery, Publication,
-  RecentReadsPage, Reference, ReferencePage, ScopeHolding, Share, ShareInput, SharePage, SharesQuery,
-  StorageEntry, StorageInput, StoragePlaces, UnitShareInput, UnitSharePage, WireError,
+  EventPage, EventsQuery, GroundStanding, Health, Import, ImportInput, LabelValuePage, LabelValuesQuery,
+  MemberShare, MemberShareChange, MemberShareInput, MemberSharePage, OWNER_UNIT_HEADER, PageQuery,
+  Publication, RecentReadsPage, Reference, ReferencePage, ScopeHolding, Share, ShareInput, SharePage,
+  SharesQuery, StorageEntry, StorageInput, StoragePlaces, UnitShareInput, UnitSharePage, WireError,
 };
 
 // Everything but the unreserved characters is written percent-encoded in a path segment.
@@ -242,6 +242,13 @@ impl ArtifactClient {
   /// `GET /health`.
   pub async fn health(&self) -> Result<Health, ClientFailure> {
     Self::json(self.request(Method::GET, "/health")).await
+  }
+
+  /// `GET /ground`, the standing of the account this client acts for: whether it is the platform administrator,
+  /// the one standing a call that names a file keeps the machine whole with where no receiver names a ground
+  /// (`docs/api.md`, "The ground").
+  pub async fn ground(&self) -> Result<GroundStanding, ClientFailure> {
+    Self::json(self.request(Method::GET, "/ground")).await
   }
 
   /// `GET /events`, as a page.

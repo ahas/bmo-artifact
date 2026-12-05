@@ -34,6 +34,17 @@ pub struct Health {
   pub version: String,
 }
 
+/// The standing of the account a call acts for, as the service answers it (`docs/api.md`, "The ground"): the
+/// account the answer is about and whether it is the platform administrator.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct GroundStanding {
+  /// The account the answer is about; null where the call names no account.
+  pub account: Option<String>,
+  /// Whether that account is the platform administrator, as the account service answers it.
+  pub administrator: bool,
+}
+
 /// One event: its number, its kind, when it was kept and the member it is about.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

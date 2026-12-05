@@ -37,6 +37,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     .collect();
   let wanted: BTreeSet<String> = [
     "GET /health",
+    "GET /ground",
     "GET /events",
     "GET /documents",
     "POST /documents",

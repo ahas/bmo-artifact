@@ -206,7 +206,7 @@ pub async fn artifact_doc(
 ) -> Result<Vec<String>, VerbError> {
   // Every file this step names on this machine is opened beneath the ground of the hand running it, read
   // before anything is filed (`docs/api.md`, 「The artifact verb」).
-  let ground = Ground::of(client.acting_for(), client.receiver()).await.map_err(refused)?;
+  let ground = Ground::of(client).await.map_err(refused)?;
   let (kind, body, html) = match (&args.body, &args.html) {
     (Some(file), None) => (RecordKind.name(), Some(words(&ground, file)?), None),
     (None, Some(file)) => (PAGE, None, Some(words(&ground, file)?)),

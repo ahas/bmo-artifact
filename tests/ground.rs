@@ -19,6 +19,7 @@ use bmo_artifact::settings::{SETTINGS_FILE, Settings};
 
 use crate::support::ROOT;
 use crate::support::cli::{Ran, cli};
+use crate::support::service::{CALLER, Service};
 
 const MINE: &str = "what the account wrote";
 const PRIVATE: &str = "what the owner wrote";
@@ -147,16 +148,19 @@ async fn unknown_receiver() -> String {
   address
 }
 
-/// The service keeping every body it was filed with, answering nothing of its own.
-async fn service() -> (String, Arc<Mutex<Vec<Value>>>) {
+/// The service keeping every body it was filed with, answering nothing of its own, and answering `standing` of
+/// `GET /ground` where one is given and nothing where none is.
+async fn service(standing: Option<Value>) -> (String, Arc<Mutex<Vec<Value>>>) {
   #[derive(Clone)]
   struct Held {
     filed: Arc<Mutex<Vec<Value>>>,
+    standing: Option<Value>,
   }
 
   let filed: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
   let held = Held {
     filed: filed.clone(),
+    standing,
   };
   let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("the service stands");
   let address = format!("http://{}", listener.local_addr().expect("its address"));
@@ -173,6 +177,17 @@ async fn service() -> (String, Arc<Mutex<Vec<Value>>>) {
             held.filed.lock().expect("the filings").push(read);
 
             StatusCode::INTERNAL_SERVER_ERROR
+          }),
+        )
+        .route(
+          "/ground",
+          get(|State(held): State<Held>| async move {
+            match held.standing.clone() {
+              Some(standing) => (StatusCode::OK, Json(standing)),
+              None => {
+                (StatusCode::NOT_FOUND, Json(json!({ "code": "not-found", "error": "no such route" })))
+              }
+            }
           }),
         )
         .with_state(held),
@@ -332,14 +347,11 @@ async fn a_turns_ground_is_asked_once_of_the_receiver_and_holds_the_call_to_it()
   let scratch = Scratch::new("ask");
   let (address, asked) = receiver(answer(60, vec![word(&scratch.home)])).await;
 
-  let ground = Ground::asking(
-    &ActingFor::Account(ACCOUNT.to_owned()),
-    Some(&boundary(&address)),
-    Some("agent-a"),
-    false,
-  )
-  .await
-  .expect("the turn's folders");
+  let client =
+    ArtifactClient::new("http://127.0.0.1:9", "a-token").acting(ActingFor::Account(ACCOUNT.to_owned()));
+  let ground = Ground::asking(&client, Some(&boundary(&address)), Some("agent-a"), false)
+    .await
+    .expect("the turn's folders");
 
   assert_eq!(ground.read(&word(&scratch.mine())).unwrap(), MINE.as_bytes());
   assert_eq!(
@@ -356,14 +368,11 @@ async fn a_turns_ground_is_asked_once_of_the_receiver_and_holds_the_call_to_it()
 #[tokio::test]
 async fn a_receiver_that_refuses_leaves_the_call_without_a_ground() {
   let scratch = Scratch::new("refusal");
-  let why = Ground::asking(
-    &ActingFor::Account(ACCOUNT.to_owned()),
-    Some(&boundary(&unknown_receiver().await)),
-    Some("agent-a"),
-    false,
-  )
-  .await
-  .expect_err("an unanswered supervisor is no ground");
+  let client =
+    ArtifactClient::new("http://127.0.0.1:9", "a-token").acting(ActingFor::Account(ACCOUNT.to_owned()));
+  let why = Ground::asking(&client, Some(&boundary(&unknown_receiver().await)), Some("agent-a"), false)
+    .await
+    .expect_err("an unanswered supervisor is no ground");
 
   assert!(why.starts_with(UNKNOWN) && why.contains("no such supervisor"), "{why}");
   assert_eq!(std::fs::read(scratch.private()).expect("the owner's file stands"), PRIVATE.as_bytes());
@@ -398,7 +407,7 @@ fn the_settings_name_the_receiver_and_its_token_is_read_as_it_stands() {
 #[tokio::test]
 async fn a_publish_that_names_a_file_without_a_turn_files_nothing() {
   let scratch = Scratch::new("entry");
-  let (service, filed) = service().await;
+  let (service, filed) = service(None).await;
   let (address, asked) = receiver(answer(60, vec![word(&scratch.home)])).await;
 
   let refused = publish(
@@ -424,7 +433,7 @@ async fn a_publish_that_names_a_file_without_a_turn_files_nothing() {
 #[tokio::test]
 async fn a_publish_that_names_a_file_by_a_hand_acting_for_no_owner_opens_it() {
   let scratch = Scratch::new("entry-machine");
-  let (service, filed) = service().await;
+  let (service, filed) = service(None).await;
 
   let failed = publish(
     ActingFor::Nobody,
@@ -446,7 +455,7 @@ async fn a_publish_that_names_a_file_by_a_hand_acting_for_no_owner_opens_it() {
 
 #[tokio::test]
 async fn a_publish_of_words_alone_asks_nothing_of_any_receiver() {
-  let (service, filed) = service().await;
+  let (service, filed) = service(None).await;
 
   let failed = publish(
     ActingFor::Account(ACCOUNT.to_owned()),
@@ -466,7 +475,7 @@ async fn a_publish_of_words_alone_asks_nothing_of_any_receiver() {
 #[tokio::test]
 async fn a_call_that_names_a_file_where_no_receiver_is_named_files_nothing() {
   let scratch = Scratch::new("no-boundary");
-  let (service, filed) = service().await;
+  let (service, filed) = service(None).await;
 
   let refused = publish(
     ActingFor::Account(ACCOUNT.to_owned()),
@@ -481,6 +490,105 @@ async fn a_call_that_names_a_file_where_no_receiver_is_named_files_nothing() {
 
   assert!(said.starts_with(UNKNOWN), "no receiver named, nothing opened: {said}");
   assert!(filed.lock().expect("the filings").is_empty(), "nothing was filed");
+}
+
+// Where no receiver is named anywhere a call reads, the service itself answers whether the account it acts for
+// is the platform administrator (`docs/api.md`, "The ground"): the administrator's file opens whole, as it
+// always has, and any other account is refused rather than reaching the machine.
+
+#[tokio::test]
+async fn a_publish_where_no_receiver_is_named_files_for_an_administrator_the_service_answers() {
+  let scratch = Scratch::new("no-receiver-admin");
+  let (service, filed) = service(Some(json!({ "account": CALLER, "administrator": true }))).await;
+
+  let failed = publish(
+    ActingFor::Account(CALLER.to_owned()),
+    None,
+    &service,
+    json!({ "title": "Notes", "path": word(&scratch.private()), "actorName": "tester" }),
+  )
+  .await
+  .expect_err("the stand-in service answers nothing of its own");
+
+  let filed = filed.lock().expect("the filings").clone();
+
+  assert_eq!(filed.len(), 1, "the administrator's file is filed whole: {filed:?}");
+  assert_eq!(filed[0]["body"], PRIVATE, "{filed:?}");
+  let said = why(failed);
+
+  assert!(said.starts_with("the service:"), "{said}");
+}
+
+#[tokio::test]
+async fn a_publish_where_no_receiver_is_named_files_nothing_for_an_account_that_is_no_administrator() {
+  let scratch = Scratch::new("no-receiver-other");
+  let (service, filed) = service(Some(json!({ "account": ACCOUNT, "administrator": false }))).await;
+
+  let refused = publish(
+    ActingFor::Account(ACCOUNT.to_owned()),
+    None,
+    &service,
+    json!({ "title": "Notes", "path": word(&scratch.mine()), "actorName": "agent-a" }),
+  )
+  .await
+  .expect_err("a ground that cannot be read opens nothing");
+
+  let said = why(refused);
+
+  assert!(said.starts_with(UNKNOWN), "no receiver named, no administrator: {said}");
+  assert!(filed.lock().expect("the filings").is_empty(), "nothing was filed");
+}
+
+#[tokio::test]
+async fn an_administrator_answer_about_another_account_grants_nothing_to_this_one() {
+  let scratch = Scratch::new("no-receiver-borrowed");
+  let (service, filed) = service(Some(json!({ "account": CALLER, "administrator": true }))).await;
+
+  let refused = publish(
+    ActingFor::Account(ACCOUNT.to_owned()),
+    None,
+    &service,
+    json!({ "title": "Notes", "path": word(&scratch.mine()), "actorName": "agent-a" }),
+  )
+  .await
+  .expect_err("another account's standing is not this call's ground");
+
+  let said = why(refused);
+
+  assert!(said.starts_with(UNKNOWN), "{said}");
+  assert!(filed.lock().expect("the filings").is_empty(), "nothing was filed");
+}
+
+#[tokio::test]
+async fn the_service_answers_the_standing_of_the_account_a_call_acts_for() {
+  let service = Service::new().await;
+
+  // A call on the service's token naming the administrator's account is answered the administrator it is.
+  let answered = service.call_with(reqwest::Method::GET, "/ground", None, &[("owner-key", CALLER)]).await;
+
+  assert_eq!(answered.status, axum::http::StatusCode::OK, "the route answered {}", answered.status);
+  let standing: Value = answered.json();
+
+  assert_eq!(standing["account"], CALLER, "{standing}");
+  assert_eq!(standing["administrator"], true, "{standing}");
+
+  // An account the account service knows no other of is no administrator.
+  let answered = service.call_with(reqwest::Method::GET, "/ground", None, &[("owner-key", "60")]).await;
+
+  assert_eq!(answered.status, axum::http::StatusCode::OK);
+  let standing: Value = answered.json();
+
+  assert_eq!(standing["account"], "60", "{standing}");
+  assert_eq!(standing["administrator"], false, "{standing}");
+
+  // A call naming no owner stands for no account, and no standing is answered for it.
+  let answered = service.call_naming_no_owner(reqwest::Method::GET, "/ground", None).await;
+
+  assert_eq!(answered.status, axum::http::StatusCode::OK);
+  let standing: Value = answered.json();
+
+  assert_eq!(standing["account"], Value::Null, "{standing}");
+  assert_eq!(standing["administrator"], false, "{standing}");
 }
 
 // `bmo-artifact html-read` as a caller runs it: the page it names and the folder its pictures are written
@@ -605,16 +713,22 @@ async fn a_run_the_job_runner_holds_and_a_hand_filing_under_a_unit_keep_the_mach
   let scratch = Scratch::new("hands");
   let boundary = boundary("http://127.0.0.1:9");
 
-  let held =
-    Ground::asking(&ActingFor::Account(ACCOUNT.to_owned()), Some(&boundary), Some("agent-a"), true)
+  let held = {
+    let client =
+      ArtifactClient::new("http://127.0.0.1:9", "a-token").acting(ActingFor::Account(ACCOUNT.to_owned()));
+    Ground::asking(&client, Some(&boundary), Some("agent-a"), true)
       .await
-      .expect("a job's run is the deployment's own hand");
+      .expect("a job's run is the deployment's own hand")
+  };
 
   assert_eq!(held.read(&word(&scratch.private())).unwrap(), PRIVATE.as_bytes());
 
-  let unit = Ground::asking(&ActingFor::Unit(5), Some(&boundary), None, false)
-    .await
-    .expect("a unit's hand stands for no account");
+  let unit = {
+    let client = ArtifactClient::new("http://127.0.0.1:9", "a-token").acting(ActingFor::Unit(5));
+    Ground::asking(&client, Some(&boundary), None, false)
+      .await
+      .expect("a unit's hand stands for no account")
+  };
 
   assert_eq!(unit.read(&word(&scratch.private())).unwrap(), PRIVATE.as_bytes());
 }

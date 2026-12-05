@@ -196,11 +196,7 @@ fn publish() -> ArtifactTool {
       // before anything is opened: a call acting for an account whose ground cannot be read files nothing. A call
       // whose words come as `body` opens no file and asks nothing.
       let ground = match (&input.path, &input.body) {
-        (Some(_), None) => Some(
-          Ground::of(client.acting_for(), client.receiver())
-            .await
-            .map_err(ToolFailure::Arguments)?,
-        ),
+        (Some(_), None) => Some(Ground::of(&client).await.map_err(ToolFailure::Arguments)?),
         _ => None,
       };
 

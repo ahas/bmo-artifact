@@ -55,7 +55,7 @@ impl Verb for HtmlRead {
       .map_err(|why| VerbError::Refused(format!("html-read: {why}")))?;
     // The page and the pictures folder are opened beneath the ground of the hand running it, before anything
     // is read or written (`docs/api.md`, 「The artifact verb」).
-    let ground = Ground::of(client.acting_for(), client.receiver())
+    let ground = Ground::of(&client)
       .await
       .map_err(|why| VerbError::Refused(format!("html-read: {why}")))?;
 

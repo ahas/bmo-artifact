@@ -573,6 +573,27 @@
         ],
         "type": "object"
       },
+      "GroundStanding": {
+        "description": "The standing of the account a call acts for, as the service answers it (`docs/api.md`, \"The ground\"): the\naccount the answer is about and whether it is the platform administrator.",
+        "properties": {
+          "account": {
+            "description": "The account the answer is about; null where the call names no account.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "administrator": {
+            "description": "Whether that account is the platform administrator, as the account service answers it.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "account",
+          "administrator"
+        ],
+        "type": "object"
+      },
       "Health": {
         "description": "Readiness and version.",
         "properties": {
@@ -3149,6 +3170,35 @@
         "x-console": "closed"
       }
     },
+    "/ground": {
+      "get": {
+        "operationId": "readGround",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroundStanding"
+                }
+              }
+            },
+            "description": "The standing of the account a call acts for: whether it is the platform administrator."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The standing of the account a call acts for: whether it is the platform administrator.",
+        "tags": [
+          "ground"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "forbidden"
+        ],
+        "x-console": "closed"
+      }
+    },
     "/health": {
       "get": {
         "operationId": "readHealth",
@@ -4843,6 +4893,9 @@
     },
     {
       "name": "events"
+    },
+    {
+      "name": "ground"
     },
     {
       "name": "health"

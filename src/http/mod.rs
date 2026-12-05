@@ -7,6 +7,7 @@ pub mod documents;
 pub mod drawn_copies;
 pub mod events;
 pub mod files;
+pub mod ground;
 pub mod health;
 pub mod hosted_page;
 pub mod imports;

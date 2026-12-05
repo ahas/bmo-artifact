@@ -145,6 +145,16 @@ among them, reaches every document.
   console」), and decides no document's reach. No body field names a reader or an owner.
 - **The share reads, the share head and the readings** are held to their token alone, whoever reads.
 
+## The ground
+
+- **`GET /ground`** answers 200 with `account`, the account the call names in `Owner-Key` (null where it names
+  no account or a unit), and `administrator`, whether that account is the platform administrator, the account
+  service's answer (「Readers」). It is the answer a call that opens a file of this machine takes where no
+  receiver is named anywhere the call reads (「The artifact verb」 and 「The harness plugin」): the machine whole
+  on the answer that the account is the platform administrator's, and `ground-unknown` on any other, so the path
+  rule holds for every account but the administrator's where no receiver answers. The route is reached by the
+  service's token alone.
+
 ## Documents
 
 A document is one row of the document tables and one file at its place (docs/artifact.md, 「Where it
@@ -757,7 +767,10 @@ then a line for each file it attached, naming the attachment's number and its na
   of another account's, one of the owner's, one that is nowhere, and one led out of the caller's own folder by a
   link or by `..` are answered alike. Where no unit can answer which folders are the account's own, the call is
   refused `ground-unknown` and nothing is read or filed. The folders are never taken from the call, and the
-  receiver is asked once a call, before any file is opened.
+  receiver is asked once a call, before any file is opened. Where no receiver is named anywhere the call reads,
+  the service itself answers whether the account is the platform administrator (`GET /ground`, 「The ground」),
+  and the administrator's account keeps the whole machine as it always has; any other account is refused
+  `ground-unknown`.
 
 - **A new document goes through `POST /publications`,** a rewrite through `PATCH /documents/{documentId}` and
   `POST /shares`, which answers the live link that stands.
@@ -835,7 +848,9 @@ after. A page's files and every file that is no picture are attached as handed.
   reached by the platform administrator's account, a run the job runner holds and a call acting for no owner.
   Beyond that ground the call is a failed tool result saying `path-outside: the path is not one of the caller's
   own`; where no unit can answer which folders are the account's own it says `ground-unknown` and names `body` as
-  the argument the words go in. Nothing is opened before that answer has been read.
+  the argument the words go in. Where no receiver is named anywhere the call reads, the service answers whether
+  the account is the platform administrator (`GET /ground`, 「The ground」), and the administrator's account keeps
+  the whole machine. Nothing is opened before that answer has been read.
 
 ## The tool a tool host places
 
@@ -1034,7 +1049,7 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | `sharepoint` | `token` | this service's own caller token on the page token road |
 | `share` | `address` | the address a link's `url` stands under |
 | `wording` | `file` | the document wording file; the English default in `lang/` where none is named |
-| `receiver` | `address` | the receiver's base address, asked whose account a call acts as and which folders are that account's own (「The artifact verb」); none where none is named, and then the environment names the receiver, or its `env/receiver.env` under the data root does, and where none of these name one a call that opens a file of this machine is refused `ground-unknown` |
+| `receiver` | `address` | the receiver's base address, asked whose account a call acts as and which folders are that account's own (「The artifact verb」); none where none is named, and then the environment names the receiver, or its `env/receiver.env` under the data root does, and where none of these name one the service answers whether the account is the platform administrator (`GET /ground`, 「The ground」), and any other account is refused `ground-unknown` |
 | `receiver` | `token_file` | the file holding the token that reaches it, read as it stands |
 
 ## The document wording

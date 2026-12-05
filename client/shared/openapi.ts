@@ -368,6 +368,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ground": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The standing of the account a call acts for: whether it is the platform administrator. */
+        get: operations["readGround"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1076,6 +1093,16 @@ export interface components {
         EventPage: {
             items: components["schemas"]["Event"][];
             more: boolean;
+        };
+        /**
+         * @description The standing of the account a call acts for, as the service answers it (`docs/api.md`, "The ground"): the
+         *     account the answer is about and whether it is the platform administrator.
+         */
+        GroundStanding: {
+            /** @description The account the answer is about; null where the call names no account. */
+            account: string | null;
+            /** @description Whether that account is the platform administrator, as the account service answers it. */
+            administrator: boolean;
         };
         /** @description Readiness and version. */
         Health: {
@@ -2198,6 +2225,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["EventPage"];
                     "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readGround: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The standing of the account a call acts for: whether it is the platform administrator. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroundStanding"];
                 };
             };
             default: components["responses"]["Error"];

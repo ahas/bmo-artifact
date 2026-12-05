@@ -10,7 +10,10 @@
 //! The opening is the base library's, the one every unit taking a caller's path stands on. What is held here is
 //! only whom a call acts for, where that is answered, and the sentence a path beyond the ground is answered
 //! with. The folders are never taken from the call: the receiver answers them, and a ground that cannot be read
-//! refuses the call rather than reaching the machine.
+//! refuses the call rather than reaching the machine. Where no receiver is named anywhere a call reads, the
+//! service itself answers whether the account is the platform administrator (`GET /ground`, `docs/api.md`,
+//! "The ground"), and the administrator's account keeps the machine whole as it always has; any other account
+//! is refused rather than reaching the machine.
 
 use std::collections::BTreeMap;
 use std::io::{Read as _, Write as _};
@@ -18,7 +21,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::client::ActingFor;
+use crate::client::{ActingFor, ArtifactClient};
 use crate::settings::Settings;
 
 /// The job runner's marker: a run carrying it is the deployment's own hand and keeps the machine whole.
@@ -66,21 +69,27 @@ impl Ground {
     Self(bmo_app_transport::Ground::Own(folders))
   }
 
-  /// The standing of a call acting for `acting`, read from the turn's environment and the receiver before any
-  /// file is opened. The receiver is asked once where the hand acts for an account: for the turn's supervisor
-  /// where the program stands in a turn, and for the deployment's own hand where it stands in none, which is how
-  /// the administrator's account is known. A hand that needs no asking reaches no receiver at all, so `boundary`
-  /// is where one would be found and its absence is answered only by such a hand.
-  pub async fn of(acting: &ActingFor, boundary: Option<&Boundary>) -> Result<Self, String> {
-    Self::asking(acting, boundary, variable(AGENT_VARIABLE).as_deref(), variable(JOB_VARIABLE).is_some())
-      .await
+  /// The standing of a call its `client` makes, read from the turn's environment and the ground's answerers
+  /// before any file is opened. Where the hand acts for an account, the receiver is asked once: for the turn's
+  /// supervisor where the program stands in a turn, and for the deployment's own hand where it stands in none,
+  /// which is how the administrator's account is known. Where no receiver is named anywhere, the service answers
+  /// the account's standing itself. A hand that needs no asking reaches no answerer at all, so `boundary` is
+  /// where a receiver would be found and its absence decides only for such a hand.
+  pub async fn of(client: &ArtifactClient) -> Result<Self, String> {
+    Self::asking(
+      client,
+      client.receiver(),
+      variable(AGENT_VARIABLE).as_deref(),
+      variable(JOB_VARIABLE).is_some(),
+    )
+    .await
   }
 
   /// The same standing, with the turn given from outside the environment: `agent` names the supervisor the call's
   /// turn runs as where it runs in one, and `held` says a run the job runner holds, which is the deployment's own
   /// hand whoever its seat belongs to.
   pub async fn asking(
-    acting: &ActingFor,
+    client: &ArtifactClient,
     boundary: Option<&Boundary>,
     agent: Option<&str>,
     held: bool,
@@ -89,17 +98,24 @@ impl Ground {
       return Ok(Self::whole_machine());
     }
 
-    let account = match acting {
+    let account = match client.acting_for() {
       // A hand naming no owner, or filing under an organisation unit rather than an account, stands for no
       // account of this machine: it is the deployment's own hand, as it has always been, and asks nothing of any
       // receiver.
       ActingFor::Nobody | ActingFor::Unit(_) => return Ok(Self::whole_machine()),
-      ActingFor::Account(account) => account,
+      ActingFor::Account(account) => account.clone(),
     };
 
-    let answered = acting_account(boundary.ok_or_else(unanswered)?, agent).await?;
+    // Where a receiver is named it answers the standing, as it has. Where none is named anywhere, the service
+    // itself answers whether the account is the platform administrator, and any other account is refused rather
+    // than reaching the machine.
+    let Some(boundary) = boundary else {
+      return kept_by_the_service(client, &account).await;
+    };
 
-    Self::standing(&answered, account, agent)
+    let answered = acting_account(boundary, agent).await?;
+
+    Self::standing(&answered, &account, agent)
   }
 
   /// The standing the receiver's answer gives a call acting for `account`: the machine whole where the account
@@ -184,7 +200,7 @@ impl std::fmt::Debug for Ground {
   }
 }
 
-/// What a call naming a file of this machine is refused with where no receiver is named anywhere it reads.
+/// What a call naming a file of this machine is refused with where its ground is not answered at all.
 pub fn unanswered() -> String {
   refused(
     "no receiver is named anywhere this call reads, so the folders that are the caller's own are not answered; \
@@ -192,9 +208,36 @@ pub fn unanswered() -> String {
   )
 }
 
+/// The standing of a call acting for `account` where no receiver is named anywhere it reads: the service answers
+/// whether the account is the platform administrator, the one standing that keeps the machine whole as it always
+/// has (`GET /ground`, `docs/api.md`, "The ground"). An answer about another account, an answer saying no, and no
+/// answer that reads each refuse the call rather than reach the machine.
+async fn kept_by_the_service(client: &ArtifactClient, account: &str) -> Result<Ground, String> {
+  let answered = match client.ground().await {
+    Ok(answered) => answered,
+    Err(why) => {
+      return Err(refused(&format!(
+        "no receiver is named anywhere this call reads, and the service did not answer whose standing is \
+         {account}'s own: {why}; file the words as `body`, or name the receiver in [receiver] of the settings"
+      )));
+    }
+  };
+  let named = answered.account.as_deref().map(|held| Value::String(held.to_owned()));
+
+  if answered.administrator && names(named.as_ref(), account) {
+    return Ok(Ground::whole_machine());
+  }
+
+  Err(refused(&format!(
+    "no receiver is named anywhere this call reads, and the service answers that {account} is no platform \
+     administrator, so the folders that are its own are not answered; file the words as `body`, or name the \
+     receiver in [receiver] of the settings"
+  )))
+}
+
 /// Where the receiver that answers a call's ground is reached: the settings' own entry first, then the
-/// environment, then the env file the receiver writes under the data root. A call that names none has no ground
-/// to read, and so opens no file.
+/// environment, then the env file the receiver writes under the data root. A call that names none has the
+/// service answer the account's standing in its place.
 pub fn boundary(settings: &Settings) -> Result<Boundary, String> {
   if !settings.receiver.address.trim().is_empty() && !settings.receiver.token_file.trim().is_empty() {
     return Ok(Boundary {
