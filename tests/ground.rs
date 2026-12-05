@@ -18,6 +18,7 @@ use bmo_artifact::mcp::tool::{ToolFailure, tools};
 use bmo_artifact::settings::{SETTINGS_FILE, Settings};
 
 use crate::support::ROOT;
+use crate::support::cli::{Ran, cli};
 
 const MINE: &str = "what the account wrote";
 const PRIVATE: &str = "what the owner wrote";
@@ -480,6 +481,123 @@ async fn a_call_that_names_a_file_where_no_receiver_is_named_files_nothing() {
 
   assert!(said.starts_with(UNKNOWN), "no receiver named, nothing opened: {said}");
   assert!(filed.lock().expect("the filings").is_empty(), "nothing was filed");
+}
+
+// `bmo-artifact html-read` as a caller runs it: the page it names and the folder its pictures are written
+// into are opened beneath the ground the receiver answers, as every path a filing call names
+// (`docs/api.md`, 「The artifact verb」).
+
+/// A page carrying one picture inside itself as a data address.
+const PAGE: &str =
+  "<title>Gallery</title><p>Words of the page</p><img src=\"data:image/png;base64,aGVsbG8=\">";
+
+/// The environment a call of the turn of a supervisor of `ACCOUNT` runs in, the receiver at `address`
+/// answering its ground.
+fn html_read_env(address: &str) -> Vec<(&'static str, String)> {
+  vec![
+    ("BMO_OWNER_ACCOUNT", ACCOUNT.to_owned()),
+    ("BMO_TURN_AGENT", "agent-a".to_owned()),
+    ("RECEIVER_ADDRESS", address.to_owned()),
+    ("RECEIVER_TOKEN", "a-token".to_owned()),
+  ]
+}
+
+fn read_page(env: &[(&str, String)], args: &[&str]) -> Ran {
+  cli(env, &[["html-read"].as_slice(), args].concat(), None)
+}
+
+// The CLI run blocks its thread while the receiver it names answers on the test's own runtime, so these run
+// on a runtime with threads beside the test's, as `artifact doc`'s ground tests run.
+#[tokio::test(flavor = "multi_thread")]
+async fn html_read_opens_its_page_and_its_pictures_folder_beneath_the_callers_own_ground() {
+  let scratch = Scratch::new("html-own");
+  let (address, asked) = receiver(answer(60, vec![word(&scratch.home)])).await;
+
+  let page = scratch.home.join("page.html");
+
+  std::fs::write(&page, PAGE).expect("the page stands");
+
+  let pictures = scratch.home.join("drawn");
+  let ran = read_page(
+    &html_read_env(&address),
+    &[page.to_str().expect("a path"), "--pictures", pictures.to_str().expect("a path")],
+  );
+
+  assert!(ran.ok, "{}", ran.err);
+  assert!(ran.out.contains("title: Gallery"), "{}", ran.out);
+  assert!(
+    ran
+      .out
+      .contains(&format!("pictures: 1 inside the page, written to {}", pictures.display())),
+    "{}",
+    ran.out
+  );
+  assert_eq!(
+    std::fs::read(pictures.join("picture-01.png")).expect("the picture is written"),
+    b"hello".to_vec(),
+    "the picture stands under the reading's name"
+  );
+  assert_eq!(
+    *asked.lock().expect("the asks"),
+    ["/acting-account?supervisor=agent-a".to_owned()],
+    "the ground is asked once, for the turn's supervisor"
+  );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn html_read_refuses_a_page_beyond_the_ground_without_saying_what_stands_there() {
+  let scratch = Scratch::new("html-outside");
+  let (address, _asked) = receiver(answer(60, vec![word(&scratch.home)])).await;
+  let env = html_read_env(&address);
+
+  let owner_page = scratch.root.join("owner/page.html");
+
+  std::fs::write(&owner_page, PAGE).expect("the owner's page stands");
+
+  // A page of another's, one that is nowhere, and one led out of the caller's own folder by `..` are
+  // answered alike, and nothing of the file is said.
+  for named in [
+    word(&owner_page),
+    word(&scratch.root.join("owner/nowhere.html")),
+    word(&scratch.home.join("../owner/page.html")),
+  ] {
+    let refused = read_page(&env, &[&named]);
+
+    assert!(!refused.ok, "{named}");
+    assert_eq!(refused.code, Some(1), "{named}");
+    assert!(refused.err.contains(OUTSIDE), "{}", refused.err);
+    assert!(
+      !refused.err.contains("No such file") && !refused.err.contains("os error"),
+      "the refusal says nothing of the file: {}",
+      refused.err
+    );
+  }
+
+  assert_eq!(
+    std::fs::read(scratch.private()).expect("the owner's file stands"),
+    PRIVATE.as_bytes(),
+    "nothing was read"
+  );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn html_read_refuses_a_pictures_folder_beyond_the_ground_and_makes_nothing_for_it() {
+  let scratch = Scratch::new("html-pictures");
+  let (address, _asked) = receiver(answer(60, vec![word(&scratch.home)])).await;
+  let env = html_read_env(&address);
+
+  let page = scratch.home.join("page.html");
+
+  std::fs::write(&page, PAGE).expect("the page stands");
+
+  let beyond = scratch.root.join("pictures");
+  let page_word = word(&page);
+  let beyond_word = word(&beyond);
+  let refused = read_page(&env, &[&page_word, "--pictures", &beyond_word]);
+
+  assert!(!refused.ok, "{}", refused.out);
+  assert!(refused.err.contains(OUTSIDE), "{}", refused.err);
+  assert!(!beyond.exists(), "no folder was made beyond the ground");
 }
 
 #[tokio::test]

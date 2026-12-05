@@ -94,5 +94,9 @@ fn a_file_that_cannot_be_read_is_refused() {
   let gone = read(&["no-such-page.html"]);
 
   assert_eq!(gone.code, Some(1));
-  assert!(gone.err.contains("html-read: no-such-page.html cannot be read."), "{}", gone.err);
+  assert!(
+    gone.err.contains("html-read: the file no-such-page.html could not be read"),
+    "{}",
+    gone.err
+  );
 }

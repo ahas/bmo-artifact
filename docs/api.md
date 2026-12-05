@@ -703,7 +703,9 @@ person runs.
   listen address read as the loopback one; `consoleToken`, the console's token; and `token`, the service's.
 - **`bmo-artifact mcp [--address <url>]`** serves the harness tools (「The harness plugin」).
 - **`bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>] [--from <line>]`** reads an HTML file
-  for its words in order, cut at the answer ceiling (docs/artifact.md, 「An HTML page」).
+  for its words in order, cut at the answer ceiling (docs/artifact.md, 「An HTML page」). The page it names and
+  the folder `--pictures` writes into are opened beneath the caller's own ground, the rule 「The artifact verb」
+  states, before anything is read or written.
 - **`bmo-artifact artifact doc`** files or rewrites a document from a shell (「The artifact verb」).
 - **`bmo-artifact nouns`** prints the nouns `bmo` dispatches to this command, one a line: `artifact doc` and
   `html-read`, then each former spelling of a noun, after a tab, with the mark `former`. It reads no settings,
@@ -713,7 +715,9 @@ person runs.
   (bmo-cli's docs/api.md, 「The nouns a unit declares」); this command's own help leaves it out too.
   None of this command's nouns stands under a former spelling.
 - **The nouns' words:** `html-read` is `bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>]
-  [--from <line>]`. It calls no route: it reads the file where it stands. `artifact doc` is below.
+  [--from <line>]`. It calls no route: it reads the page where it stands, beneath the caller's own ground as
+  「The artifact verb」 states, and the `--pictures` folder is made only where that ground reaches. `artifact doc`
+  is below.
 - **The settings a command stands on** are the ones in the directory it was started in, where `settings.toml`
   stands there; from any other directory, the deployed release's own, above the binary's `bin/`. A path a
   setting names that is relative is read from the directory those settings stand in, wherever the process

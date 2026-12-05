@@ -464,6 +464,11 @@ place.
   - Every picture written inside the page as a data address stands in the reading as a markdown picture
     named `picture-01` and onward; `--stem` names them otherwise, and `--pictures <dir>` writes them out.
   - The words are cut at the answer ceiling, and `--from` carries on at the line the cut names.
+  - **The page and the `--pictures` folder are opened beneath the caller's own ground**, as every path a
+    filing call names (`docs/api.md`, 「The artifact verb」): a call acting for an account reaches that
+    account's own folders and nothing else, a path beyond them is refused `path-outside: the path is not one
+    of the caller's own` saying nothing of whether a file stands, and a hand keeping the machine whole reads
+    and writes where it stands, as before.
 - **Its design is the service's where it brings none.** The design's page sheet and the reader's scheme
   go ahead of the page's own lines. What they do depends on what the page brings:
   - **No stylesheet of its own:** the page is drawn wholly in the design: the reading column, the

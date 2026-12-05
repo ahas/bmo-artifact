@@ -1,5 +1,5 @@
-//! Whom one call of this service's client reaches on this machine, and the one opening of the file it names
-//! by path (`docs/api.md`, 「The artifact verb」 and 「The harness plugin」).
+//! Whom one call of this service's client reaches on this machine, and the one opening of the files and folders
+//! it names by path (`docs/api.md`, 「The artifact verb」 and 「The harness plugin」).
 //!
 //! A call acting for an account that is not the platform administrator's reaches that account's own folders and
 //! nothing else: the file its `path` names is opened beneath one of them, so nothing outward is followed, a link
@@ -13,7 +13,7 @@
 //! refuses the call rather than reaching the machine.
 
 use std::collections::BTreeMap;
-use std::io::Read as _;
+use std::io::{Read as _, Write as _};
 use std::path::{Component, Path, PathBuf};
 
 use serde_json::Value;
@@ -152,6 +152,26 @@ impl Ground {
     opened.read_to_end(&mut bytes).map_err(|why| refusing(&why, &said))?;
 
     Ok(bytes)
+  }
+
+  /// Every folder of a path the call named, made beneath its own ground and no further: a folder the ground
+  /// does not reach is refused with the one sentence and nothing is made for it.
+  pub fn create_dir_all(&self, path: &str) -> Result<(), String> {
+    let named = absolute(path);
+    let said = format!("the folder {path} could not be made");
+
+    self.0.create_dir_all(&named).map_err(|why| refusing(&why, &said))
+  }
+
+  /// A file the call named by path, written whole beneath its own ground and nowhere else, made where it does
+  /// not stand and emptied where it does. The place is folded as the reading's is, so the judged file is the
+  /// written file and a path beyond the ground meets the one sentence.
+  pub fn write(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+    let named = absolute(path);
+    let said = format!("the file {path} could not be written");
+    let mut opened = self.0.open_write(&named).map_err(|why| refusing(&why, &said))?;
+
+    opened.write_all(bytes).map_err(|why| refusing(&why, &said))
   }
 }
 

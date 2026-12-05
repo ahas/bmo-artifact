@@ -4,6 +4,10 @@
 //! where one document takes the pictures of two pages; with `--pictures` those pictures are written into that
 //! folder under the same names. The words are cut at the answer ceiling, and `--from` carries on from the line the
 //! cut names.
+//!
+//! The page and the pictures folder are opened beneath the ground of the hand running it, judged as every path a
+//! filing call names (`docs/api.md`, 「The artifact verb」): a call acting for an account reaches that account's own
+//! folders and nothing else, and a hand keeping the machine whole reads and writes where it stands, as before.
 
 use std::path::PathBuf;
 use std::sync::LazyLock;
@@ -11,7 +15,9 @@ use std::sync::LazyLock;
 use clap::Args;
 use regex::Regex;
 
+use crate::client::ArtifactClient;
 use crate::documents::page_reading::{PICTURE_STEM, read_html};
+use crate::ground::Ground;
 use crate::helpers::ceiling::{Said, cap_items};
 use crate::plumbing::verb::{Answer, Shell, Verb, VerbError};
 
@@ -43,22 +49,32 @@ impl Verb for HtmlRead {
 
   type Args = HtmlReadArgs;
 
-  async fn run(&self, args: HtmlReadArgs, _shell: &Shell) -> Result<Answer, VerbError> {
-    html_read(&args).map(Answer::from)
+  async fn run(&self, args: HtmlReadArgs, shell: &Shell) -> Result<Answer, VerbError> {
+    let client = ArtifactClient::of_settings(&shell.settings, None)
+      .for_environment_owner()
+      .map_err(|why| VerbError::Refused(format!("html-read: {why}")))?;
+    // The page and the pictures folder are opened beneath the ground of the hand running it, before anything
+    // is read or written (`docs/api.md`, 「The artifact verb」).
+    let ground = Ground::of(client.acting_for(), client.receiver())
+      .await
+      .map_err(|why| VerbError::Refused(format!("html-read: {why}")))?;
+
+    html_read(&ground, &args).map(Answer::from)
   }
 }
 
 crate::verb!(HtmlRead);
 
-/// The file's reading, cut at the ceiling, with its pictures written where they were asked to be.
-pub fn html_read(asked: &HtmlReadArgs) -> Result<Vec<String>, VerbError> {
+/// The file's reading, cut at the ceiling, with its pictures written where they were asked to be. Every path is
+/// opened beneath `ground`, the one judging the paths a filing call names.
+pub fn html_read(ground: &Ground, asked: &HtmlReadArgs) -> Result<Vec<String>, VerbError> {
   static STEM: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^[\p{L}\p{N}_-]{1,40}$").expect("a pattern"));
 
-  let file = asked.file.display();
   let refused = |why: String| Err(VerbError::Refused(format!("html-read: {why}")));
-  let Ok(bytes) = std::fs::read(&asked.file) else {
-    return refused(format!("{file} cannot be read."));
+  let bytes = match ground.read(&asked.file.to_string_lossy()) {
+    Ok(bytes) => bytes,
+    Err(why) => return refused(why),
   };
   let from = match asked.from.as_deref().map_or(Ok(1), str::parse::<usize>) {
     Ok(from) if from >= 1 => from,
@@ -73,11 +89,11 @@ pub fn html_read(asked: &HtmlReadArgs) -> Result<Vec<String>, VerbError> {
   let reading = read_html(&String::from_utf8_lossy(&bytes), stem);
 
   if let Some(folder) = asked.pictures.as_ref().filter(|_| !reading.pictures.is_empty()) {
-    let written = std::fs::create_dir_all(folder).and_then(|()| {
+    let written = ground.create_dir_all(&folder.to_string_lossy()).and_then(|()| {
       reading
         .pictures
         .iter()
-        .try_for_each(|picture| std::fs::write(folder.join(&picture.name), &picture.bytes))
+        .try_for_each(|picture| ground.write(&folder.join(&picture.name).to_string_lossy(), &picture.bytes))
     });
 
     if let Err(why) = written {
