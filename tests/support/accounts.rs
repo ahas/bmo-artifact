@@ -1,6 +1,6 @@
-//! A stand-in account service, listening on a port of the test's own: the three reads this service makes of it
-//! (`docs/api.md`, "What this service calls"), answered from the units, users and administrators the test places,
-//! behind the account service's bearer token.
+//! A stand-in account service, listening on a port of the test's own: the reads this service makes of it
+//! (`docs/api.md`, "What this service calls"), answered from the units, their pictures, the users and the
+//! administrators the test places, behind the account service's bearer token.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::get;
 use bmo_web_client::{Unit, UnitRef, UserUnit, UserView};
@@ -17,11 +17,21 @@ use serde_json::json;
 /// The token the stand-in takes as its bearer.
 pub const ACCOUNTS_TOKEN: &str = "accounts-token";
 
+/// A unit's picture: its bytes, their type and the moment it was set.
+#[derive(Clone)]
+struct Picture {
+  bytes: Vec<u8>,
+  kind: String,
+  moment: String,
+}
+
 /// The units and users the stand-in answers, which a test places and moves.
 #[derive(Default)]
 pub struct Directory {
   /// Each unit's name and parent, none for a company.
   units: Mutex<HashMap<i64, (String, Option<i64>)>>,
+  /// Each unit's picture that keeps one.
+  pictures: Mutex<HashMap<i64, Picture>>,
   /// The unit each user stands in.
   users: Mutex<HashMap<String, i64>>,
   /// The users who are the platform administrator.
@@ -34,6 +44,24 @@ impl Directory {
   /// A unit placed under `parent`, or a company where none is given.
   pub fn unit(&self, id: i64, name: &str, parent: Option<i64>) {
     self.units.lock().expect("the units").insert(id, (name.to_owned(), parent));
+  }
+
+  /// A picture `unit` keeps, set at `moment`, replacing the one it kept.
+  pub fn picture(&self, unit: i64, bytes: &[u8], kind: &str, moment: &str) {
+    let picture = Picture {
+      bytes: bytes.to_vec(),
+      kind: kind.to_owned(),
+      moment: moment.to_owned(),
+    };
+
+    self.pictures.lock().expect("the pictures").insert(unit, picture);
+  }
+
+  // The address of `unit`'s picture as the account service carries it, none where it keeps none.
+  fn picture_address(&self, unit: i64) -> Option<String> {
+    let pictures = self.pictures.lock().expect("the pictures");
+
+    pictures.get(&unit).map(|picture| format!("/units/{unit}/picture?v={}", picture.moment))
   }
 
   /// A user standing in `unit`, moved there where they stood elsewhere.
@@ -97,6 +125,7 @@ impl Directory {
       .route("/users/{user}", get(user_view))
       .route("/users/{user}/unit", get(user_unit))
       .route("/units/{unit}", get(unit))
+      .route("/units/{unit}/picture", get(unit_picture))
       .with_state(Arc::clone(self));
 
     tokio::spawn(async move { axum::serve(listener, router).await });
@@ -187,7 +216,24 @@ async fn unit(
     children: directory.children(unit),
     heads: Vec::new(),
     members: Vec::new(),
-    picture: None,
+    picture: directory.picture_address(unit),
   })
   .into_response()
+}
+
+async fn unit_picture(
+  State(directory): State<Arc<Directory>>,
+  headers: HeaderMap,
+  Path(unit): Path<i64>,
+) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  let kept = directory.pictures.lock().expect("the pictures").get(&unit).cloned();
+
+  match kept {
+    Some(picture) => ([(header::CONTENT_TYPE, picture.kind)], picture.bytes).into_response(),
+    None => refused(StatusCode::NOT_FOUND, "not-found"),
+  }
 }

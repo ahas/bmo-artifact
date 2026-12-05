@@ -509,11 +509,12 @@ The units a document may be shared with are its owner's company's tree, read fro
 | Field | Holds |
 |---|---|
 | `company` | the company's number, the unit at the top of the tree |
-| `units` | every unit of the company, the company first and each unit after its parent, its siblings in the account service's order: each `id`, `name`, and `parent`, null for the company |
+| `units` | every unit of the company, the company first and each unit after its parent, its siblings in the account service's order: each `id`, `name`, `parent`, null for the company, and `picture?`, the path of its picture under the document carrying `v`, absent where it keeps none |
 
 | Route | Takes | Answers |
 |---|---|---|
 | `GET /documents/{documentId}/company-units` | | 200, the units of the owner's company |
+| `GET /documents/{documentId}/company-units/{unit}/picture` | query `v?` | 200, the unit's picture |
 | `GET /documents/{documentId}/units` | query `after?`, `limit?` | 200, a page of unit shares, in the order they were shared |
 | `POST /documents/{documentId}/units` | `units` | 200, a page of the unit shares of those units, made now or already standing |
 | `DELETE /documents/{documentId}/units/{unit}` | | 204 |
@@ -526,6 +527,11 @@ The units a document may be shared with are its owner's company's tree, read fro
 - **`GET /documents/{documentId}/company-units`** reads the owner's company, then the company and each unit under it through `GET /units/{unit}`, one read a unit, and keeps none of it: a unit made
   or moved counts from the next ask. A document with no owner, or whose owner the account service knows in no
   company, is refused 409 `conflict`, and the account service failing, or none named, 502 `upstream-failed`.
+- **`GET /documents/{documentId}/company-units/{unit}/picture`** checks the unit as a share does, then answers the
+  unit's picture read through `GET /units/{unit}/picture`, typed by its own bytes: a unit keeping none is
+  `not-found`, and bytes that are no PNG, JPEG, GIF or WebP 502 `upstream-failed`. `v`, the moment the account
+  service's address of the picture carries and the tree hands on, changes as the picture does, so a picture asked
+  with it is kept by the browser for good, and one asked without it is asked again each time.
 - **`GET /documents/{documentId}/units`** pages by `after`, the `id` of the last unit share read, and `limit`, 30
   where none is given and 200 at most.
 - **`POST /documents/{documentId}/units`** shares the document with every unit in `units`, 1 to 200 numbers,
@@ -968,7 +974,7 @@ flowchart TD
 | Unit | Through | For |
 |---|---|---|
 | bmo-explorer | its published client crate, `bmo_explorer::client` | an import's page and figures; a reference's preview and picture |
-| the account service, bmo-web's server | its published client crate, `bmo_web_client` | the unit a reader stands in and the units above it; whether an account reader is the platform administrator; the company a member, a unit and a document's owner stand in; the units of an owner's company; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login |
+| the account service, bmo-web's server | its published client crate, `bmo_web_client` | the unit a reader stands in and the units above it; whether an account reader is the platform administrator; the company a member, a unit and a document's owner stand in; the units of an owner's company and their pictures; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login |
 | an optional page-token service | its page token road, `POST /page-tokens` | the Graph token it lends for a person, for the SharePoint place |
 | Microsoft Graph | HTTPS, with that token | a SharePoint place's files written, read, asked after and let go of |
 | bmo-node | its published client crate, `bmo_node_client` | a synced place's one read of the node's host; one command each to open a folder, to state a file and to let one go; a file's bytes written to the node and read back |
@@ -979,14 +985,15 @@ flowchart TD
 - **An import** reads the page's markup with `fetch_page` and each of its pictures with `fetch_raster`.
 - **A reference's preview** is `link_preview`, and its picture `fetch_raster`.
 - **The account service is reached at the settings' `accounts.address` with `accounts.token`,** its server's
-  token (bmo-web's `docs/boundary.md`, 「Wire conventions」), through three reads and nothing else:
+  token (bmo-web's `docs/boundary.md`, 「Wire conventions」), through four reads and nothing else:
   - `GET /users/{user}/unit`, the user's unit, its company and the path from the company down to it: which units a
     reader stands in or under, for a unit share (「Readers」), and the company of a member and of a document's
     owner, for a member or unit share made;
   - `GET /units/{unit}`, a unit with its company, its name, the path from the company down to it and the units
     directly under it: the company of a unit, for a unit share made and for a document a unit owns; the units a
     unit reader stands in or under, for a unit share (「Readers」); and the tree of an owner's company, walked down
-    from the company for the units a document may be shared with (「Unit shares」);
+    from the company for the units a document may be shared with, each with its picture's address (「Unit shares」);
+  - `GET /units/{unit}/picture`, a unit's picture, its bytes and their type, for the unit dialog (「Unit shares」);
   - `GET /users/{user}`, a user's view: whether an account reader is the platform administrator, its
     `administrator` flag (「Readers」), and an owner's login, as a SharePoint document's folder is laid out.
   - A 404 is a user or a unit that does not stand; any other failure is refused 502 `upstream-failed`. Nothing it

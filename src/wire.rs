@@ -214,6 +214,10 @@ pub struct CompanyUnit {
   pub name: String,
   /// The unit it stands directly under; null for the company.
   pub parent: Option<i64>,
+  /// The address of the unit's own picture on this service, carrying `v`, the moment the account service says it
+  /// was set, so the address changes as the picture does; absent where the unit keeps none.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub picture: Option<String>,
 }
 
 /// The units of a document owner's company, which the document may be shared with.
@@ -225,6 +229,16 @@ pub struct CompanyUnits {
   /// Every unit of the company: the company first, each unit after its parent, siblings in the account service's
   /// order.
   pub units: Vec<CompanyUnit>,
+}
+
+/// How a unit's picture is asked for.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct UnitPictureQuery {
+  /// The moment the picture was set, as its address in the tree carries it; a picture asked with it is kept by
+  /// whoever loaded it for good, since the address changes as the picture does.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub v: Option<String>,
 }
 
 /// The organisation units to share a document with, each to read it.

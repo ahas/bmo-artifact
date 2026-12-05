@@ -188,6 +188,13 @@
               "integer",
               "null"
             ]
+          },
+          "picture": {
+            "description": "The address of the unit's own picture on this service, carrying `v`, the moment the account service says it\nwas set, so the address changes as the picture does; absent where the unit keeps none.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2409,13 +2416,13 @@
                 }
               }
             },
-            "description": "The organisation units of the company a document's owner stands in, which it may be shared with: the company first and each unit after its parent."
+            "description": "The organisation units of the company a document's owner stands in, which it may be shared with: the company first and each unit after its parent, each with its picture's address where it keeps one."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The organisation units of the company a document's owner stands in, which it may be shared with: the company first and each unit after its parent.",
+        "summary": "The organisation units of the company a document's owner stands in, which it may be shared with: the company first and each unit after its parent, each with its picture's address where it keeps one.",
         "tags": [
           "units"
         ],
@@ -2424,6 +2431,74 @@
           "bad-request",
           "not-found",
           "conflict",
+          "upstream-failed",
+          "forbidden"
+        ],
+        "x-console": "screen"
+      }
+    },
+    "/documents/{documentId}/company-units/{unit}/picture": {
+      "get": {
+        "operationId": "listDocumentsCompanyUnitsPictureByDocumentIdUnit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "unit",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The moment the picture was set, as its address in the tree carries it; a picture asked with it is kept by\nwhoever loaded it for good, since the address changes as the picture does.",
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "description": "The moment the picture was set, as its address in the tree carries it; a picture asked with it is kept by\nwhoever loaded it for good, since the address changes as the picture does.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The picture of an organisation unit of the company a document's owner stands in, as the account service keeps it."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The picture of an organisation unit of the company a document's owner stands in, as the account service keeps it.",
+        "tags": [
+          "units"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "not-found",
+          "conflict",
+          "other-company",
           "upstream-failed",
           "forbidden"
         ],

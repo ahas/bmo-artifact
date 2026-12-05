@@ -2,6 +2,7 @@ import { failureText } from "bmo-ui/app/domain/errors";
 
 import { artifactAddress } from "./artifact";
 
+import type { AvatarProps } from "@nuxt/ui";
 import type { Translate } from "bmo-ui/shared/wording";
 import type { ArtifactCompanyUnit, ArtifactCompanyUnits, ArtifactUnitSharePage } from "../../shared/types";
 
@@ -9,15 +10,28 @@ import type { ArtifactCompanyUnit, ArtifactCompanyUnits, ArtifactUnitSharePage }
 // tree of the owner's company, which the artifact service reads from the account service each time it is asked, and
 // kept by the service under each unit's number alone.
 
-/** One unit as the unit dialog offers and lists it: its name, and the names of the units above it from the company
- * down. */
+/** One unit as the unit dialog offers and lists it: its name, the names of the units above it from the company
+ * down, and the service's path of its picture where it keeps one. */
 export interface UnitChoice {
   id: number;
   name: string;
   above: string[];
+  picture?: string;
 }
 
-/** Each unit of a company's tree with the units above it, in the tree's order. */
+/** The mark a unit leads with where it keeps no picture, or where its picture does not load. */
+export const UNIT_ICON = "i-material-symbols-account-tree-outline";
+
+/** What a unit leads with in the dialog: its picture, drawn small, or its mark. */
+export type UnitLead = { avatar: AvatarProps } | { icon: string };
+
+/** A unit's lead: its picture at the address `at` makes of its path, falling back to the mark where it does not
+ * load, or the mark alone where it keeps none. */
+export function unitLead(choice: Pick<UnitChoice, "name" | "picture">, at: (path: string) => string = artifactAddress): UnitLead {
+  return choice.picture === undefined ? { icon: UNIT_ICON } : { avatar: { src: at(choice.picture), alt: choice.name, icon: UNIT_ICON } };
+}
+
+/** Each unit of a company's tree with the units above it and its picture's path, in the tree's order. */
 export function unitChoices(tree: ArtifactCompanyUnit[]): UnitChoice[] {
   const units = new Map(tree.map((unit) => [unit.id, unit]));
 
@@ -31,7 +45,7 @@ export function unitChoices(tree: ArtifactCompanyUnit[]): UnitChoice[] {
       parent = parent.parent === null ? undefined : units.get(parent.parent);
     }
 
-    return { id: unit.id, name: unit.name, above };
+    return { id: unit.id, name: unit.name, above, ...(unit.picture ? { picture: unit.picture } : {}) };
   });
 }
 

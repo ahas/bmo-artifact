@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { unitChoices, unitFailure, unitRoad } from "../../app/domain/units";
+import { UNIT_ICON, unitChoices, unitFailure, unitLead, unitRoad } from "../../app/domain/units";
 
 import type { ArtifactCompanyUnits, ArtifactUnitSharePage } from "../../shared/types";
 
@@ -61,6 +61,17 @@ describe("a company's units", () => {
 
   test("a parent the tree does not hold ends the units above", () => {
     expect(unitChoices([{ id: 5, name: "Stray", parent: 9 }])).toEqual([{ id: 5, name: "Stray", above: [] }]);
+  });
+
+  test("lead with their picture, falling back to the unit mark, and with the mark alone where they keep none", () => {
+    const [team, part] = unitChoices([
+      { id: 2, name: "Team", parent: null, picture: "/documents/3/company-units/2/picture?v=1700" },
+      { id: 3, name: "Part", parent: 2 }
+    ]);
+    const at = (path: string) => `/relay/artifact${path}`;
+
+    expect(unitLead(team!, at)).toEqual({ avatar: { src: "/relay/artifact/documents/3/company-units/2/picture?v=1700", alt: "Team", icon: UNIT_ICON } });
+    expect(unitLead(part!, at)).toEqual({ icon: UNIT_ICON });
   });
 });
 

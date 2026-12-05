@@ -170,8 +170,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The organisation units of the company a document's owner stands in, which it may be shared with: the company first and each unit after its parent. */
+        /** The organisation units of the company a document's owner stands in, which it may be shared with: the company first and each unit after its parent, each with its picture's address where it keeps one. */
         get: operations["listDocumentsCompanyUnitsByDocumentId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{documentId}/company-units/{unit}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The picture of an organisation unit of the company a document's owner stands in, as the account service keeps it. */
+        get: operations["listDocumentsCompanyUnitsPictureByDocumentIdUnit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -939,6 +956,11 @@ export interface components {
              * @description The unit it stands directly under; null for the company.
              */
             parent: number | null;
+            /**
+             * @description The address of the unit's own picture on this service, carrying `v`, the moment the account service says it
+             *     was set, so the address changes as the picture does; absent where the unit keeps none.
+             */
+            picture?: string | null;
         };
         /** @description The units of a document owner's company, which the document may be shared with. */
         CompanyUnits: {
@@ -1892,13 +1914,43 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The organisation units of the company a document's owner stands in, which it may be shared with: the company first and each unit after its parent. */
+            /** @description The organisation units of the company a document's owner stands in, which it may be shared with: the company first and each unit after its parent, each with its picture's address where it keeps one. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["CompanyUnits"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDocumentsCompanyUnitsPictureByDocumentIdUnit: {
+        parameters: {
+            query?: {
+                /**
+                 * @description The moment the picture was set, as its address in the tree carries it; a picture asked with it is kept by
+                 *     whoever loaded it for good, since the address changes as the picture does.
+                 */
+                v?: string | null;
+            };
+            header?: never;
+            path: {
+                documentId: number;
+                unit: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture of an organisation unit of the company a document's owner stands in, as the account service keeps it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             default: components["responses"]["Error"];

@@ -387,7 +387,8 @@ settings; no other unit reads or writes the database, and no other unit writes a
   - a unit share taken away stops every reader who read only through it at once, while one who reads through
     another share, or owns the document, keeps reading.
 - **The owner picks the unit from its company's tree,** which the service reads from the account service for the
-  share screen each time it is asked and keeps none of (docs/api.md, 「Unit shares」).
+  share screen each time it is asked and keeps none of (docs/api.md, 「Unit shares」), each unit with its picture,
+  which the service serves from the account service under the document.
 - **A document with no owner is shared with no unit,** since it belongs to no company.
 - **A unit reads and does nothing else,** as a member does: its readers read the document under `read`.
 - **A unit share goes with its document,** as a member share does, and leaves no note.
@@ -792,8 +793,10 @@ its name stands among them too, so it can be saved.
   more than seven, each offered with the units above it and the company as the company, those already shared with
   left out, and the share action beside the field shares with it. Each unit shared with
   stands on a row by its name with the units above it under it, and an icon button takes it off, named in its
-  tooltip; a unit the tree no longer holds stands by its number. Each change stands as it is made, the control that made it spinning until
-  it does, and a refused read, share or removal says why inside the dialog.
+  tooltip; a unit the tree no longer holds stands by its number. Every unit, in the opened list, on the closed
+  control and on its row, leads with the unit's own picture where it keeps one, drawn small, and with the unit mark
+  where it keeps none or its picture does not load. Each change stands as it is made, the control that made it
+  spinning until it does, and a refused read, share or removal says why inside the dialog.
 - **Every reader's screens are the same screens over what they read** (「Owners」): the list holds the documents
   the reader owns and those shared with them, and for the administrator the documents with no owner too; a document
   read under a permission (docs/api.md, 「Documents」, `permission`), one read through a share, offers no sharing

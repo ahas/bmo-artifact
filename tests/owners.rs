@@ -3,7 +3,7 @@
 //! under it, a share kept inside the owner's company, a move and a withdrawal counted from the next call, a
 //! document with no owner kept the administrator's, another account's document read by the administrator through a
 //! share alone, the administrator's standing asked of the account service and never taken from `Owner-Role`, the
-//! owner's company's tree, and the units asked of a stand-in account service.
+//! owner's company's tree with each unit's picture, and the units asked of a stand-in account service.
 
 use crate::support;
 
@@ -476,6 +476,55 @@ async fn the_owner_picks_units_from_its_companys_tree() {
     administers(&service, Method::GET, &format!("/documents/{earlier}/company-units"), None).await;
 
   assert_eq!(status, StatusCode::CONFLICT, "{refused}");
+}
+
+// A small PNG picture's bytes.
+fn png() -> Vec<u8> {
+  let mut bytes = Vec::new();
+
+  image::RgbImage::from_pixel(4, 4, image::Rgb([20, 120, 200]))
+    .write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png)
+    .expect("a png");
+  bytes
+}
+
+#[tokio::test]
+async fn a_unit_of_the_tree_carries_its_picture_served_through_the_document() {
+  let (directory, accounts) = organisation().await;
+  let picture = png();
+
+  directory.picture(TEAM, &picture, "image/png", "1700");
+  directory.picture(ELSEWHERE, &picture, "image/png", "1800");
+
+  let service = Service::with_accounts(&accounts).await;
+  let id = id_of(&filed(&service, "To share", Some(OWNER)).await);
+  let (status, offered) =
+    as_reader(&service, "member", OWNER, Method::GET, &format!("/documents/{id}/company-units"), None)
+      .await;
+  let address = format!("/documents/{id}/company-units/{TEAM}/picture?v=1700");
+
+  assert_eq!(status, StatusCode::OK, "{offered}");
+  assert_eq!(
+    offered["units"][1],
+    json!({ "id": TEAM, "name": "Team", "parent": COMPANY, "picture": address })
+  );
+  // A unit keeping no picture carries none.
+  assert_eq!(offered["units"][0].get("picture"), None);
+
+  let headers = [("owner-role", "member"), ("owner-key", OWNER)];
+  let served = service.call_by(Some(CONSOLE_TOKEN), Method::GET, &address, None, &headers).await;
+
+  assert_eq!(served.status, StatusCode::OK);
+  assert_eq!(served.bytes, picture);
+  assert_eq!(served.header("content-type"), "image/png");
+  assert!(served.header("cache-control").contains("immutable"));
+
+  // A unit keeping none is not found, a unit of another company is refused, and nobody else reaches either.
+  let at = |unit: i64| format!("/documents/{id}/company-units/{unit}/picture");
+
+  assert_eq!(reads(&service, OWNER, &at(COMPANY)).await.0, StatusCode::NOT_FOUND);
+  assert_eq!(reads(&service, OWNER, &at(ELSEWHERE)).await.0, StatusCode::UNPROCESSABLE_ENTITY);
+  assert_eq!(reads(&service, ASIDE, &at(TEAM)).await.0, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
