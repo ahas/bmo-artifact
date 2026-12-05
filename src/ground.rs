@@ -54,6 +54,24 @@ pub struct Boundary {
   pub token: String,
 }
 
+/// The turn a call runs in: the supervisor it runs as, where it runs in one, and whether the job runner holds
+/// the run, which is the deployment's own hand whoever its seat belongs to.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Turn {
+  pub agent: Option<String>,
+  pub held: bool,
+}
+
+impl Turn {
+  /// The turn the process's environment names.
+  pub fn of_environment() -> Self {
+    Self {
+      agent: variable(AGENT_VARIABLE),
+      held: variable(JOB_VARIABLE).is_some(),
+    }
+  }
+}
+
 /// Whom one call reaches on this machine.
 pub struct Ground(bmo_app_transport::Ground);
 
@@ -69,20 +87,16 @@ impl Ground {
     Self(bmo_app_transport::Ground::Own(folders))
   }
 
-  /// The standing of a call its `client` makes, read from the turn's environment and the ground's answerers
+  /// The standing of a call its `client` makes, read from the turn the client carries and the ground's answerers
   /// before any file is opened. Where the hand acts for an account, the receiver is asked once: for the turn's
   /// supervisor where the program stands in a turn, and for the deployment's own hand where it stands in none,
   /// which is how the administrator's account is known. Where no receiver is named anywhere, the service answers
   /// the account's standing itself. A hand that needs no asking reaches no answerer at all, so `boundary` is
   /// where a receiver would be found and its absence decides only for such a hand.
   pub async fn of(client: &ArtifactClient) -> Result<Self, String> {
-    Self::asking(
-      client,
-      client.receiver(),
-      variable(AGENT_VARIABLE).as_deref(),
-      variable(JOB_VARIABLE).is_some(),
-    )
-    .await
+    let turn = client.turn();
+
+    Self::asking(client, client.receiver(), turn.agent.as_deref(), turn.held).await
   }
 
   /// The same standing, with the turn given from outside the environment: `agent` names the supervisor the call's

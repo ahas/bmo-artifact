@@ -19,13 +19,15 @@ pub struct Ran {
 pub fn cli(env: &[(&str, String)], args: &[&str], stdin: Option<&str>) -> Ran {
   let mut command = Command::new(env!("CARGO_BIN_EXE_bmo-artifact"));
 
-  // The service's settings, the agent a harness's turn runs as, which the artifact verb files under where no filer
-  // is named, and the account or the unit a supervisor's program works for, which it acts for.
+  // The service's settings, the job runner's marker, the agent a harness's turn runs as, which the artifact verb
+  // files under where no filer is named, and the account or the unit a supervisor's program works for, which it
+  // acts for.
   // The receiver that answers a call's ground is named by the test that needs one, never inherited from the
   // machine the suite runs on: a run that names none reaches no unit and opens no file of anybody else's.
   for (name, _) in std::env::vars().filter(|(name, _)| {
     name.starts_with("BMO_ARTIFACT_")
       || name == "BMO_TURN_AGENT"
+      || name == "BMO_TASK_LOCKED"
       || name == "BMO_OWNER_ACCOUNT"
       || name == "BMO_OWNER_UNIT"
       || name == "RECEIVER_ADDRESS"
