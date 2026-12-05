@@ -1,8 +1,9 @@
 //! The platform administrator's deletion of an account or a unit for good (`docs/api.md`, 「Removing an account or
 //! a unit」): the count changes nothing and names what the removal then takes; the account's documents go, its
 //! share of another's document goes while that document stays, its reads go; a unit's documents go and it is taken
-//! off what was shared with it; a second removal takes nothing; and the console call of an account the account service
-//! does not answer is the administrator is refused, whatever role it claims, as are a unit and a call naming no owner.
+//! off what was shared with it; a second removal takes nothing; a console call naming `Owner-Role: administrator`
+//! is the administrator's, the console vouching for the caller it verified whatever account the `Owner-Key` names;
+//! a call naming no owner, a unit reader and a member's key without the role are refused.
 
 use crate::support;
 
@@ -166,7 +167,14 @@ async fn a_units_documents_go_and_it_is_taken_off_what_was_shared_with_it() {
 #[tokio::test]
 async fn a_removal_is_the_administrators_alone_and_names_an_id() {
   let service = Service::with_administrators(&[ADMINISTRATOR]).await;
+  // A member's key without the administrator's role is refused under the console's token.
   let refused = service
+    .call_by(Some(CONSOLE_TOKEN), Method::DELETE, "/accounts/7", None, &[("owner-key", "7")])
+    .await;
+  assert_eq!(refused.status, StatusCode::FORBIDDEN);
+  // The console vouches for the caller it verified: its token with Owner-Role: administrator reaches the
+  // removal whatever account the Owner-Key names.
+  let vouched = service
     .call_by(
       Some(CONSOLE_TOKEN),
       Method::DELETE,
@@ -175,7 +183,7 @@ async fn a_removal_is_the_administrators_alone_and_names_an_id() {
       &[("owner-role", "administrator"), ("owner-key", "7")],
     )
     .await;
-  assert_eq!(refused.status, StatusCode::FORBIDDEN);
+  assert_eq!(vouched.status, StatusCode::OK);
   for (method, path) in [(Method::GET, "/accounts/7/removal"), (Method::DELETE, "/org-units/13")] {
     let nobody = service.call_naming_no_owner(method.clone(), path, None).await;
     let unit = service.call_with(method, path, None, &[("owner-unit", "13")]).await;

@@ -9,21 +9,30 @@ use schemars::generate::SchemaGenerator;
 use super::documents::let_go;
 use super::readers::{Reader, no_owner};
 use super::reads::ReadBy;
-use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer};
+use crate::plumbing::http::{Call, ConsoleReach, Credential, Refused, Route, Standing, answer};
 use crate::plumbing::openapi::{Operation, id_parameter, json_answer, query};
 use crate::store::removal;
 use crate::wire::{AccountHeld, RemovalCounts, Removed, UnitHeld, UnitRemovalQuery};
 
 const CODES: &[&str] = &["unauthorized", "bad-request", "forbidden", "upstream-failed"];
 
-// A call on either token naming an account the account service answers is the administrator; any other reader is
-// refused, a call naming no owner as such. The call is read before the answer is awaited, so no reference to it is
-// held across it.
+// A call on either token naming an account the account service answers is the administrator; a console call
+// naming `Owner-Role: administrator` is the administrator's too, the console vouching for the caller it verified
+// whatever account the `Owner-Key` names; any other reader is refused, a call naming no owner as such. The call
+// is read before the answer is awaited, so no reference to it is held across it.
 fn administrator(call: &Call) -> impl Future<Output = Result<(), Refused>> + Send + '_ {
   let reader = Reader::of(call);
   let standing = call.standing();
+  let console = call.request.extensions().get::<Credential>() == Some(&Credential::Console);
+  let role_admin = call
+    .header("owner-role")
+    .is_some_and(|role| role.trim().eq_ignore_ascii_case("administrator"));
 
   async move {
+    if console && role_admin {
+      return Ok(());
+    }
+
     match reader? {
       Reader::Account(reader) if reader.administrator(standing).await? => Ok(()),
       Reader::Keyless => Err(no_owner()),

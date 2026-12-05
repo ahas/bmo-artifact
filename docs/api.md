@@ -561,9 +561,10 @@ account, a unit reader among them, is refused 403 `forbidden`. A document's refe
 
 The platform administrator deleting an account or an organisation unit for good takes what the service keeps of it
 (docs/artifact.md, 「Owners」). These routes are the platform administrator's alone: a call on the service's token,
-or on the console's under the screens' guard, for the account `Owner-Key` names where the account service answers it
-is the platform administrator (「Readers」). A call for any other account, a unit reader and a call naming no owner
-are refused 403 `forbidden`, and one the account service fails 502 `upstream-failed`. An account
+a console call naming `Owner-Role: administrator` — the console vouches for the caller it verified whatever account
+the `Owner-Key` names — or a console call for the account `Owner-Key` names where the account service answers it is
+the platform administrator (「Readers」). A call for any other account without the role, a unit reader and a call
+naming no owner are refused 403 `forbidden`, and one the account service fails 502 `upstream-failed`. An account
 and a unit are their ids as the account service names them, positive whole numbers; any other is refused 400
 `bad-request`.
 
