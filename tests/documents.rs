@@ -814,8 +814,14 @@ async fn a_kept_file_is_replaced_under_its_number_and_name_and_removed_with_no_s
     )
     .await;
 
+  assert_eq!(kept_files(service.files.path()).len(), 2, "the sound and the picture stand on disk");
   assert_eq!(service.call(Method::DELETE, &picture_path, None).await.status, StatusCode::NO_CONTENT);
   assert_eq!(service.call(Method::GET, &picture_path, None).await.status, StatusCode::NOT_FOUND);
+
+  let left = kept_files(service.files.path());
+
+  assert_eq!(left.len(), 1, "the removed picture's bytes are let go of: {left:?}");
+  assert!(left[0].to_string_lossy().ends_with(".ogg"), "{left:?}");
   assert_eq!(service.call(Method::DELETE, &picture_path, None).await.status, StatusCode::NOT_FOUND);
 
   service.restart();
@@ -843,4 +849,24 @@ async fn a_kept_file_is_replaced_under_its_number_and_name_and_removed_with_no_s
       "attachment.deleted"
     ]
   );
+}
+
+// Every file standing in an `attachments` folder under `root`.
+fn kept_files(root: &std::path::Path) -> Vec<std::path::PathBuf> {
+  let mut found = Vec::new();
+  let mut waiting = vec![root.to_path_buf()];
+
+  while let Some(folder) = waiting.pop() {
+    for entry in std::fs::read_dir(&folder).into_iter().flatten().flatten() {
+      let path = entry.path();
+
+      if path.is_dir() {
+        waiting.push(path);
+      } else if folder.file_name().is_some_and(|name| name == "attachments") {
+        found.push(path);
+      }
+    }
+  }
+
+  found
 }
