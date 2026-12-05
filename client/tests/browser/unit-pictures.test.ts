@@ -126,6 +126,8 @@ async function openUnitDialog(page: Page): Promise<Locator> {
   const dialog = page.locator("[data-share-units]");
 
   await dialog.locator("[data-unit-list]").waitFor();
+  // The dialog stands still before anything on it is measured: its opening animation moves every box.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished)));
   return dialog;
 }
 
