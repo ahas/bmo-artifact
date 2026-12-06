@@ -38,7 +38,8 @@ but the tool host refuses it: pass the words as `body`.
 
 1. Write its words as markdown. A research document opens by saying, in plain words for a reader who never heard
    the name, what its subject is and what it serves, and where the research came from: the source that found it,
-   the ask, or the earlier document it follows, named and linked.
+   the ask, or the earlier document it follows, named and linked. Never open the body with the document's title
+   as a heading: the title stands above the body on every screen, so a body that repeats it shows it twice.
 2. Search first: `bmo use artifact/artifact_search --json '{"q": "<its topic>"}'`. Change a topic already filed
    in its document, never file it again: `artifact/artifact_rewrite` with `documentId`, `labels` and the new
    `body`. When a rewrite cannot carry the change, file one document merging both and change only that one from

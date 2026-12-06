@@ -59,7 +59,7 @@ import { useI18n } from "vue-i18n";
 
 import { DOCUMENT_PALETTE } from "../../../../shared/document-design";
 import { SHARE_ROBOTS, previewDescription, shareHeadTags } from "../../../../shared/share-head";
-import { contentsOf } from "../../../domain/document-view";
+import { bodyWithoutRepeatedTitle, contentsOf } from "../../../domain/document-view";
 import {
   linkEnded,
   readSharedAttachments,
@@ -202,7 +202,9 @@ async function load(): Promise<void> {
       readSharedReferences(token.value)
     ]);
 
-    if (mine === generation) held.value = { document, kind, markdown, attachments, references };
+    // The body is held as the screen draws it: a heading at its head saying the title again is left out, so
+    // the title stands once under the masthead (docs/artifact.md, "How a document is drawn").
+    if (mine === generation) held.value = { document, kind, markdown: bodyWithoutRepeatedTitle(markdown, document.title), attachments, references };
   } catch (error) {
     if (mine !== generation) return;
 

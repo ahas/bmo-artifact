@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { categoryFilter, categoryOf, contentsOf, fileAddresses, filesAround, headSounds, hostInitial, hostOf, instructionOf, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, textPreview } from "../../app/domain/document-view";
+import { bodyWithoutRepeatedTitle, categoryFilter, categoryOf, contentsOf, fileAddresses, filesAround, headSounds, hostInitial, hostOf, instructionOf, keptNames, kindOf, labelsBesideInstruction, lacksOf, languageOf, numberText, textPreview } from "../../app/domain/document-view";
 
 import type { ArtifactAttachment } from "../../shared/types";
 
@@ -57,6 +57,40 @@ describe("a document's contents", () => {
       { slug: "section-2", text: "Under", depth: 2 },
       { slug: "section-4", text: "Two", depth: 1 }
     ]);
+  });
+});
+
+// A body drawn under its masthead shows its title once: the heading at the body's head that says the title
+// again is left out of what the screen draws, never out of the body as filed (docs/artifact.md, "How a
+// document is drawn").
+describe("a body drawn under its title", () => {
+  test("leaves out the heading at its head that says the title again, and the rest of the body stands as it was", () => {
+    expect(bodyWithoutRepeatedTitle("# Morning report\n\nCollected figures.", "Morning report")).toBe("Collected figures.");
+    expect(bodyWithoutRepeatedTitle("\n\n# Morning report\n\nCollected figures.", "Morning report")).toBe("Collected figures.");
+    expect(bodyWithoutRepeatedTitle("# Morning report\r\n\r\nCollected figures.", "Morning report")).toBe("Collected figures.");
+    expect(bodyWithoutRepeatedTitle("# Morning report", "Morning report")).toBe("");
+  });
+
+  test("matches at any heading level, written as a setext title or through inline marks, and cuts only the opening one", () => {
+    expect(bodyWithoutRepeatedTitle("## Morning report\n\nText", " Morning report ")).toBe("Text");
+    expect(bodyWithoutRepeatedTitle("Morning report\n===\n\nText", "Morning report")).toBe("Text");
+    expect(bodyWithoutRepeatedTitle("# **Morning report**\n\nText", "Morning report")).toBe("Text");
+    expect(bodyWithoutRepeatedTitle("# Morning report\n\n# Morning report\n\nText", "Morning report")).toBe("# Morning report\n\nText");
+  });
+
+  test("stands a body that does not open with the title, or opens with anything but a heading, and one with no title to say, as it is", () => {
+    expect(bodyWithoutRepeatedTitle("# Other\n\nText", "Morning report")).toBe("# Other\n\nText");
+    expect(bodyWithoutRepeatedTitle("# Other\r\n\r\nText", "Morning report")).toBe("# Other\r\n\r\nText");
+    expect(bodyWithoutRepeatedTitle("Text\n\n# Morning report", "Morning report")).toBe("Text\n\n# Morning report");
+    expect(bodyWithoutRepeatedTitle("# Morning report\n\nText", "   ")).toBe("# Morning report\n\nText");
+    expect(bodyWithoutRepeatedTitle("", "Morning report")).toBe("");
+  });
+
+  test("leaves the contents to open at the heading after the one left out, its marks in the same order as the text's", () => {
+    const { entries, slugs } = contentsOf(bodyWithoutRepeatedTitle("# Morning report\n\n## Figures\n\ntext\n\n## Notes", "Morning report"), 2);
+
+    expect(entries.map((entry) => entry.text)).toEqual(["Figures", "Notes"]);
+    expect(slugs).toEqual(["section-1", "section-2"]);
   });
 });
 

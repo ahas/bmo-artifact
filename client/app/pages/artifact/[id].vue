@@ -110,7 +110,7 @@ import {
   shareRoad
 } from "../../domain/artifact";
 import { documentReading, scriptOf } from "../../domain/document-reading";
-import { contentsOf, instructionOf, kindOf, labelsBesideInstruction, numberText } from "../../domain/document-view";
+import { bodyWithoutRepeatedTitle, contentsOf, instructionOf, kindOf, labelsBesideInstruction, numberText } from "../../domain/document-view";
 import { usePageActions } from "../../domain/hosted-page";
 import { memberRoad, shareFailure, usePeopleDirectory } from "../../domain/members";
 import { useTranslationToggle, useWrittenActions } from "../../domain/written-document";
@@ -334,7 +334,10 @@ async function load(): Promise<void> {
     ]);
 
     if (mine === generation) {
-      held.value = { document, kind, markdown, attachments, references };
+      // The body is held as the screen draws it: a heading at its head saying the title again is left out, so
+      // the title stands once under the masthead (docs/artifact.md, "How a document is drawn"). The file as
+      // filed is never changed by it.
+      held.value = { document, kind, markdown: bodyWithoutRepeatedTitle(markdown, document.title), attachments, references };
       // The reader's read of it, kept once a day; a read that is not kept takes nothing from the reading.
       void keepRead(id).catch(() => undefined);
     }

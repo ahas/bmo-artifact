@@ -557,6 +557,9 @@ sheet and the console bundle reads to draw a document.
 - **The masthead:** the kind's label over the title in the accent, the title bold at the console's section
   title step, 24px at every width, across the reading width, breaking only between words unless a word has
   no break in it, and a rule in the ink closing it.
+- **The title stands once:** a markdown body opening with a heading saying its title again is drawn without
+  that heading, the body standing from the words under it and its contents opening at the next heading; the
+  body as filed is never changed by it.
 - **The headings follow the console's type scale,** one step under the title: a page's own top heading is the
   title at 24px, a section 20px, a part of one 18px, and anything deeper the body's 16px in bold, at every
   width; a markdown body's sections stand at 20px under its 24px masthead title.

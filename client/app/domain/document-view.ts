@@ -4,7 +4,8 @@ import type { Token } from "marked";
 import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../shared/types";
 
 // How the document screens read what the service answers: a document's kind in the catalogue, its
-// category, number and progress, its contents out of its headings, the files its body names and the ones that stand after it, and the
+// category, number and progress, its contents out of its headings, its body drawn under its title without the
+// title said again at the body's head, the files its body names and the ones that stand after it, and the
 // sounds heard at its head.
 
 /** The kind a document's word names in the catalogue; null while the catalogue is unread. */
@@ -112,6 +113,43 @@ export function contentsOf(markdown: string, depth: number): { entries: Contents
     .filter((entry) => entry.depth <= depth);
 
   return { entries, slugs };
+}
+
+// The plain words of a heading's inline tokens, every leaf's raw joined and strong and em and code
+// unwrapped to what they say, for the comparison `bodyWithoutRepeatedTitle` makes.
+function plainWords(tokens: readonly Token[]): string {
+  return tokens
+    .map((token) => {
+      const inner = (token as { tokens?: readonly Token[] }).tokens;
+
+      return inner === undefined ? token.raw : plainWords(inner);
+    })
+    .join("");
+}
+
+/**
+ * A markdown body as its screen draws it under the masthead (`docs/artifact.md`, "How a document is drawn"):
+ * where the body opens with a heading saying the document's title again, that heading is left out, so the
+ * title stands once. The body as filed is never changed by it; one that does not open with the title stands
+ * as it is.
+ */
+export function bodyWithoutRepeatedTitle(markdown: string, title: string): string {
+  const called = title.trim();
+
+  if (called === "") return markdown;
+
+  // marked reads a line ending as it is written, so the cut is made in the text with every ending a plain
+  // newline, the same reading `sectionsOf` takes (document-reading).
+  const source = markdown.replaceAll("\r\n", "\n").replaceAll("\r", "\n");
+  const opening = new Lexer().lex(source).find((token) => token.type !== "space");
+
+  if (opening?.type !== "heading") return markdown;
+
+  const said = (opening.tokens === undefined ? opening.text : plainWords(opening.tokens)).trim();
+
+  if (said !== called) return markdown;
+
+  return source.slice(source.indexOf(opening.raw) + opening.raw.length).replace(/^\n+/, "");
 }
 
 // Whether a text is a web address, or any address with a scheme, rather than a path.
