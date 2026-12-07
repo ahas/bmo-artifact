@@ -28,6 +28,12 @@ export function categoryFilter(word: string): string {
   return `${CATEGORY_LABEL}:${word}`;
 }
 
+/** The four categories the list's filter stands at once, in the order the screens name them, however
+ *  few documents carry them. `report` is what a filer marks; the other three are filled from a kept
+ *  file's nature where the filer gave none. The words are the store's own: the service fills the same
+ *  words from a file's extension (`docs/artifact.md`, "A document's category"). */
+export const STANDING_CATEGORIES: readonly string[] = ["report", "presentation", "spreadsheet", "document"];
+
 /** The label naming what a document still lacks, the parts its filer has not yet given it (`docs/artifact.md`, "A document that lacks a part"). */
 export const PENDING_LABEL = "pending";
 

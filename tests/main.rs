@@ -5,6 +5,7 @@ mod support;
 
 mod artifact_doc;
 mod baseline;
+mod category;
 mod console;
 mod dependencies;
 mod documents;

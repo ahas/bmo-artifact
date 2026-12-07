@@ -53,17 +53,20 @@
       "browse": "浏览",
       "completion": "完成报告",
       "design-review": "设计评审",
+      "document": "文档",
       "implementation": "实现报告",
       "investigation": "深度调查",
       "manual": "手册",
       "plan": "计划",
+      "presentation": "演示文稿",
       "report": "报告",
       "search": "搜索",
       "search:basic": "基础搜索",
       "search:exhaustive": "全面搜索",
       "search:thorough": "细致搜索",
       "security-audit": "安全审计",
-      "security-patch": "补丁报告"
+      "security-patch": "补丁报告",
+      "spreadsheet": "电子表格"
     },
     "pending": {
       "korean": "翻译",

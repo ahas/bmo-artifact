@@ -52,7 +52,7 @@ interface Fixture {
 const FIXTURES: Fixture[] = [
   { id: 20, kind: "record", title: "Weekly deploy summary", hasPicture: false, hours: 1 },
   { id: 19, kind: "record", title: "Mail outage notes", hasPicture: false, hours: 2 },
-  { id: 18, kind: "search", title: "Disk life compared", hasPicture: true, category: "investigation", hours: 3 },
+  { id: 18, kind: "search", title: "Disk life compared", hasPicture: true, category: "presentation", hours: 3 },
   { id: 17, kind: "page", title: "Patch advisory", hasPicture: false, category: "advisory", hours: 4 },
   { id: 16, kind: "learning", title: "Index basics", hasPicture: false, hours: 5 },
   { id: 15, kind: "search", title: "GPU prices surveyed", hasPicture: false, hours: 6 },
@@ -285,6 +285,8 @@ describe.skipIf(!ready)("the front page in a browser", () => {
 
       expect(await cards.count()).toBe(5);
       expect(await cards.first().getAttribute("data-card")).toBe("18");
+      // A standing category stands on the card in the pack's word (docs/artifact.md, "A document's category").
+      expect(await cards.first().locator("[data-category]").innerText()).toBe(WORDS.artifact.category.presentation!);
       expect(await cards.first().locator("[data-cover-picture]").count()).toBe(1);
       expect(await cards.nth(1).locator("[data-cover-icon]").count()).toBe(1);
 

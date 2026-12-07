@@ -204,7 +204,7 @@ import { useI18n } from "vue-i18n";
 import { DOCUMENTS_PAGE_SIZE, DOCUMENTS_PHRASE_LIMIT } from "../../../shared/config";
 import { pictureAddress, readDocuments, readLabelValues, readLiveShares, useKinds } from "../../domain/artifact";
 import { copyText } from "../../domain/copy";
-import { CATEGORY_LABEL, categoryFilter, categoryOf, numberText } from "../../domain/document-view";
+import { CATEGORY_LABEL, STANDING_CATEGORIES, categoryFilter, categoryOf, numberText } from "../../domain/document-view";
 import { useDocumentWords } from "../../domain/document-words";
 
 import type { ArtifactDocument, ArtifactLabelValue, ArtifactShare } from "../../../shared/types";
@@ -290,10 +290,21 @@ async function copyNumber(id: number): Promise<void> {
   }, 1500);
 }
 
-const kindChoices = computed(() => [
+// The list's first filter: every kind in the catalogue, then the four standing categories at once,
+// however few documents carry them. A kind's choice narrows the list by kind and a standing category's
+// by its label, the store every category keeps; one choice stands chosen at a time.
+const typeChoices = computed(() => [
   { label: t("artifact.label.all_kinds"), value: ALL },
-  ...kinds.value.map((kind) => ({ label: kindLabel(kind.name), value: kind.name }))
+  ...kinds.value.map((kind) => ({ label: kindLabel(kind.name), value: kind.name })),
+  ...STANDING_CATEGORIES.map((word) => ({ label: categoryLabel(word), value: categoryFilter(word) }))
 ]);
+
+// What the filter stands chosen: the kind where one narrows the list, else one of the standing categories
+// where the category label carries one, else all.
+const typeChoice = computed(() => {
+  if (kindChoice.value !== ALL) return kindChoice.value;
+  return STANDING_CATEGORIES.includes(categoryChoice.value) ? categoryFilter(categoryChoice.value) : ALL;
+});
 
 // Whether a filter narrows the list, which the filter popover's button stands pressed for.
 const narrowed = computed(() => kindChoice.value !== ALL || categoryChoice.value !== ALL);
@@ -309,7 +320,7 @@ useListPlace("artifact-documents", () => document.querySelector<HTMLElement>('[d
 // The two filters, each a select of its choices named by its name, standing in the bar where it has the room and
 // under their names in the filter popover where it gathers.
 const filters = computed(() => [
-  { key: "kind", name: t("artifact.aria.kind"), choices: kindChoices.value, chosen: kindChoice.value, hold: holdToKind },
+  { key: "kind", name: t("artifact.aria.kind"), choices: typeChoices.value, chosen: typeChoice.value, hold: holdToType },
   { key: "category", name: t("artifact.aria.category"), choices: categoryChoices.value, chosen: categoryChoice.value, hold: holdToCategory }
 ]);
 
@@ -422,8 +433,16 @@ function clearSearch(): void {
   hold();
 }
 
-function holdToKind(value: string): void {
-  kindChoice.value = value;
+// The filter's choice: a `category:<word>` value narrows by the category label and a kind name by kind.
+// The choice replaces the narrowing, as one select holds one choice.
+function holdToType(value: string): void {
+  if (value.startsWith(`${CATEGORY_LABEL}:`)) {
+    kindChoice.value = ALL;
+    categoryChoice.value = value.slice(CATEGORY_LABEL.length + 1);
+  } else {
+    kindChoice.value = value;
+    categoryChoice.value = ALL;
+  }
   hold();
 }
 

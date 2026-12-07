@@ -11,6 +11,7 @@ use super::documents::{document, locate};
 use super::files::{Asking, KeptFile, Opened, REVALIDATED, Reach, send};
 use super::readers::{kept, reached};
 use crate::Refusal;
+use crate::documents::category::fill_from_kept_file;
 use crate::documents::keeper::{Handed, Replacing, keep, remove, replace};
 use crate::events::EventKind;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer};
@@ -118,6 +119,10 @@ impl Route for Attach {
       },
     )
     .await?;
+
+    // The kept file's nature fills the document's category where its filer left it blank (docs/artifact.md,
+    // "A document's category"); a word the filer gave is never stood over.
+    fill_from_kept_file(db, id, &kept.name).await?;
 
     standing
       .events

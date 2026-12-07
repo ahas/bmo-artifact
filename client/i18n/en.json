@@ -53,17 +53,20 @@
       "browse": "Browsing",
       "completion": "Completion report",
       "design-review": "Design review",
+      "document": "Document",
       "implementation": "Implementation report",
       "investigation": "Investigation",
       "manual": "Manual",
       "plan": "Plan",
+      "presentation": "Presentation",
       "report": "Report",
       "search": "Search",
       "search:basic": "Basic search",
       "search:exhaustive": "Exhaustive search",
       "search:thorough": "Thorough search",
       "security-audit": "Security audit",
-      "security-patch": "Patch report"
+      "security-patch": "Patch report",
+      "spreadsheet": "Spreadsheet"
     },
     "pending": {
       "korean": "Translation",

@@ -53,17 +53,20 @@
       "browse": "브라우징",
       "completion": "완료 보고",
       "design-review": "설계 검토",
+      "document": "문서",
       "implementation": "구현 보고",
       "investigation": "심층 조사",
       "manual": "매뉴얼",
       "plan": "계획",
-      "report": "보고",
+      "presentation": "프레젠테이션",
+      "report": "보고서",
       "search": "검색",
       "search:basic": "기본 검색",
       "search:exhaustive": "전수 검색",
       "search:thorough": "꼼꼼한 검색",
       "security-audit": "보안 감사",
-      "security-patch": "패치 보고"
+      "security-patch": "패치 보고",
+      "spreadsheet": "스프레드시트"
     },
     "pending": {
       "korean": "번역",

@@ -291,6 +291,20 @@ pub async fn label_values<C: ConnectionTrait>(
   Ok((items, more))
 }
 
+/// The `category` label filled on a document where it carries none or a blank one, in one atomic
+/// statement: a word the filer gave, once given, is never stood over, and two fills at once leave one.
+pub async fn fill_category<C: ConnectionTrait>(db: &C, id: i64, category: &str) -> Result<(), Refusal> {
+  run(
+    db,
+    r#"UPDATE "searches" SET "labels" = "labels" || jsonb_build_object('category', $2::text)
+        WHERE "id" = $1 AND BTRIM(COALESCE("labels" ->> 'category', '')) = ''"#,
+    vec![id.into(), category.into()],
+  )
+  .await?;
+
+  Ok(())
+}
+
 /// A document's row as it is filed.
 pub struct NewRow<'a> {
   pub kind: &'a str,

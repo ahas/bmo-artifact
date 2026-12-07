@@ -324,7 +324,8 @@ A document the reader read last:
 
 - **A file is kept as docs/artifact.md 「Attachments」 says:** its kind read from its bytes and its name, a
   picture kept upright as AVIF, a name the document already keeps refused `bad-request`. One file is at
-  most 64 MiB, refused `too-large` past it.
+  most 64 MiB, refused `too-large` past it. A kept file's nature fills the document's category where its
+  filer left it blank, and a word the filer gave is never stood over (docs/artifact.md, 「A document's category」).
 - **`PUT` replaces a kept file under its own number and name,** read and kept as a new file is; `role` absent keeps
   the role it had, and `createdAt` becomes the moment the new bytes were kept. **`DELETE` removes it** with its
   bytes. Both are refused 403 `forbidden` on a document the reader reads alone, and answer `not-found` for an

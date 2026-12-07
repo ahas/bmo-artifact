@@ -845,12 +845,17 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
   308 to the same address under `/artifact` (bmo-ui's `docs/console-bundles.md`, 「A screen that moved」).
 - **A document's category** is its label `category`: the filer's own word for the work that made it, such as
   the shape of the research that wrote it or the sort of report it is. The filer chooses the word and sets it
-  when it files; the service keeps it as any label and reads nothing into it.
+  when it files. Four categories stand fixed — `report`, `presentation`, `spreadsheet` and `document`: a report
+  is what a filer marks, and the other three are filled from a kept file's nature where the filer left the label
+  blank, the presentation's, the spreadsheet's and the word processor's office forms each by its extension in
+  lower case. A word the filer gave is never stood over, and a file of no nature fills nothing.
   - The list stands the category as a badge in the language pack's word for it (`artifact.category.<word>`),
     and as written where the pack has none, so a filer's new word stands at once.
-  - The category filter offers every word the documents carry, from `GET /label-values` (`docs/api.md`,
-    「Labels」), most carried first, and narrows the list with `GET /documents`'s `label` as
-    `category:<word>`, so a narrowed page is a full one.
+  - The kind filter stands every kind in the catalogue and the four fixed categories at once, whatever documents
+    carry: a kind's choice narrows the list with `GET /documents`'s `kind` and a fixed category's with its
+    `label` as `category:<word>`, so a narrowed page is a full one. The category filter offers every word the
+    documents carry, from `GET /label-values` (`docs/api.md`, 「Labels」), most carried first, and narrows with
+    the same `label`.
   - A document without the label stands with no category badge, and is listed only while no category narrows
     the list.
 - **A document that lacks a part** is one carrying the label `pending`: what its filer has not yet given it,

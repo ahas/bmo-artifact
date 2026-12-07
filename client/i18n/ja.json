@@ -53,17 +53,20 @@
       "browse": "ブラウジング",
       "completion": "完了報告",
       "design-review": "設計レビュー",
+      "document": "ドキュメント",
       "implementation": "実装報告",
       "investigation": "詳細調査",
       "manual": "マニュアル",
       "plan": "計画",
+      "presentation": "プレゼンテーション",
       "report": "報告",
       "search": "検索",
       "search:basic": "基本検索",
       "search:exhaustive": "網羅検索",
       "search:thorough": "入念な検索",
       "security-audit": "セキュリティ監査",
-      "security-patch": "パッチ報告"
+      "security-patch": "パッチ報告",
+      "spreadsheet": "スプレッドシート"
     },
     "pending": {
       "korean": "翻訳",
