@@ -465,7 +465,30 @@
     finding-changed var(--finding-lit) var(--bmo-ease-exit);
 }
 
+/* A block that went folds its height to nothing where it stood, its words only clipped, and the blocks after it
+   close up. */
+@keyframes finding-leaving {
+  from {
+    overflow: clip;
+  }
+  to {
+    overflow: clip;
+    height: 0;
+    margin-block: 0;
+  }
+}
+
+.markdown.markdown--finding > [data-text-leaving] {
+  interpolate-size: allow-keywords;
+  pointer-events: none;
+  animation: finding-leaving var(--bmo-motion-unfold) var(--bmo-ease-exit) forwards;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .markdown.markdown--finding > [data-text-leaving] {
+    animation: none;
+  }
+
   .markdown.markdown--finding > [data-text-arrived],
   .markdown.markdown--finding > [data-text-changed] {
     animation: finding-changed var(--finding-lit) step-end;

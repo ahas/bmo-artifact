@@ -137,7 +137,8 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
       const edited = toldWhen("document.changed");
       const drawn = toldWhen("document.changed");
       const attached = toldWhen("attachment.created");
-      const standing: Standing = { body: BEFORE, attachments: [], told: [edited.change, drawn.change, attached.change] };
+      const cut = toldWhen("document.changed");
+      const standing: Standing = { body: BEFORE, attachments: [], told: [edited.change, drawn.change, attached.change, cut.change] };
 
       context.setDefaultTimeout(STEP_MS);
       context.setDefaultNavigationTimeout(STEP_MS);
@@ -166,6 +167,12 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
         edited.tell();
 
         await paragraph("Fourth words, new.").waitFor();
+
+        // The words replaced fold away where they stood while their replacement comes in, and then go.
+        const replaced = text.locator("[data-text-leaving]");
+
+        expect(await replaced.allInnerTexts()).toEqual(["Second words."]);
+        await replaced.waitFor({ state: "detached" });
 
         expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed === true)).toBe(true);
         expect(await text.locator("p").allInnerTexts()).toEqual(["First words.", "Second words, changed.", "Third words.", "Fourth words, new."]);
@@ -226,6 +233,34 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
           "Third words.",
           "Fourth words, new."
         ]);
+
+        // A paragraph taken out folds its height away where it stood, on the console's shared length, and then goes.
+        // The picture drawn again once its file was kept has folded away before.
+        const leaving = text.locator("[data-text-leaving]");
+
+        await leaving.waitFor({ state: "detached" });
+
+        standing.body = DRAWN.replace("Third words.\n\n", "");
+        cut.tell();
+
+        await leaving.waitFor({ state: "attached" });
+
+        const folding = await leaving.evaluate((element) => {
+          const style = getComputedStyle(element);
+
+          return { text: element.textContent, names: style.animationName, lengths: style.animationDuration };
+        });
+
+        expect(folding).toEqual({ text: "Third words.", names: "finding-leaving", lengths: "0.32s" });
+
+        await leaving.waitFor({ state: "detached" });
+
+        expect(await text.locator("p", { hasText: "words" }).allInnerTexts()).toEqual([
+          "First words.",
+          "Second words, changed.",
+          "Fourth words, new."
+        ]);
+        expect(await paragraph("First words.").getAttribute("data-kept")).toBe("");
       } finally {
         await context.close();
       }

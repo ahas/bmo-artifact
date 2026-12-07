@@ -741,7 +741,7 @@ its name stands among them too, so it can be saved.
 - **A document open follows its changes.** The document's screen reads its event stream (docs/api.md,
   「Events」) and, on a change, reads the document again in place, with no reload. A markdown text changes block by block: a paragraph, picture or heading that did not change keeps its
   element and what was drawn into it, a block put in place of one that went lights up in the console's colour
-  and fades, and a block put in beside the others comes in where it stands; with reduced motion they are marked
+  and fades, a block put in beside the others unfolds where it stands, and a block taken out folds away; with reduced motion they are marked
   without moving. A page is drawn again in its frame. A stream that ends is opened again once the document still
   reads, after a wait that doubles from three seconds to a minute while it keeps failing before it opens, and
   the screen stops following once the document no longer reads.
