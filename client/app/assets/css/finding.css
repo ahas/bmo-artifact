@@ -443,8 +443,12 @@
    only clipped, so the blocks after it close up rather than jump. */
 @keyframes finding-arrived {
   from {
+    overflow: clip;
     height: 0;
     margin-block: 0;
+  }
+  to {
+    overflow: clip;
   }
 }
 
@@ -455,7 +459,6 @@
 
 .markdown.markdown--finding > [data-text-arrived] {
   border-radius: var(--ui-radius);
-  overflow: clip;
   interpolate-size: allow-keywords;
   animation:
     finding-arrived var(--bmo-motion-unfold) var(--bmo-ease-enter),

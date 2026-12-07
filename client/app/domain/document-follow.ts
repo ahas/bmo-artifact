@@ -19,8 +19,26 @@ export const FOLLOWED_KINDS = [
   "attachment.deleted"
 ] as const;
 
-// How long a stream that ended waits before it is opened afresh.
+// How long a stream that ended waits before it is opened afresh, and the ceiling that wait doubles to while the
+// stream keeps failing before it ever opens.
 const REOPEN_MS = 3_000;
+const REOPEN_CAP_MS = 60_000;
+
+// How long the screen waits before it opens the stream afresh, after `failures` tries in a row that never opened.
+function reopenDelay(failures: number): number {
+  return Math.min(REOPEN_MS * 2 ** failures, REOPEN_CAP_MS);
+}
+
+/** What the follower waits with: the browser's timers, or a test's own. */
+export interface Clock {
+  later: (run: () => void, ms: number) => unknown;
+  cancel: (handle: unknown) => void;
+}
+
+const TIMERS: Clock = {
+  later: (run, ms) => setTimeout(run, ms),
+  cancel: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>)
+};
 
 /** What the screen hands its follower: what to do on a change, and how to read the document afresh. */
 export interface Follower {
@@ -31,10 +49,12 @@ export interface Follower {
 }
 
 /** The document `id` names followed until `stop` is called. */
-export function followDocument(id: number, follower: Follower): { stop: () => void } {
+export function followDocument(id: number, follower: Follower, clock: Clock = TIMERS): { stop: () => void } {
   let source: EventSource | null = null;
-  let reopening: ReturnType<typeof setTimeout> | null = null;
+  let reopening: unknown = null;
   let standing = true;
+  // The tries in a row whose stream never opened, which stretch the wait before the next.
+  let failures = 0;
 
   function read(message: MessageEvent<string>): void {
     follower.changed({ kind: message.type });
@@ -45,16 +65,21 @@ export function followDocument(id: number, follower: Follower): { stop: () => vo
 
     for (const kind of FOLLOWED_KINDS) source.addEventListener(kind, read);
 
+    source.onopen = () => {
+      failures = 0;
+    };
+
     source.onerror = () => {
       // The browser reconnects on its own while the stream stands open; once it gives up the screen opens it afresh.
       if (source?.readyState !== EventSource.CLOSED || !standing) return;
 
       source = null;
-      reopening = setTimeout(async () => {
+      reopening = clock.later(async () => {
         reopening = null;
 
         if (standing && (await follower.reread()) && standing) open();
-      }, REOPEN_MS);
+      }, reopenDelay(failures));
+      failures += 1;
     };
   }
 
@@ -64,7 +89,7 @@ export function followDocument(id: number, follower: Follower): { stop: () => vo
     stop(): void {
       standing = false;
 
-      if (reopening !== null) clearTimeout(reopening);
+      if (reopening !== null) clock.cancel(reopening);
 
       reopening = null;
       source?.close();

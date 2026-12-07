@@ -11,7 +11,7 @@ use axum::http::{Method, StatusCode};
 use bmo_artifact::store::unit_shares;
 use serde_json::{Value, json};
 use support::accounts::Directory;
-use support::service::{Answered, CALLER, Service};
+use support::service::{Answered, CALLER, CONSOLE_TOKEN, Service};
 
 /// The company the units stand in.
 const COMPANY: i64 = 1;
@@ -245,4 +245,17 @@ async fn a_documents_stream_opened_with_no_cursor_starts_at_what_comes_next() {
   edit(&service, id, json!([{ "op": "append", "text": " More." }]), &[]).await;
 
   assert_eq!(told(&mut stream).await.expect("the change is told")["kind"], "document.changed");
+}
+
+#[tokio::test]
+async fn the_console_follows_a_document_its_reader_reads() {
+  let service = service().await;
+  let id = filed(&service, "Words.").await;
+  let reader = [("owner-role", "member"), ("owner-key", CALLER)];
+  let (status, mut stream) = service
+    .opened_by(CONSOLE_TOKEN, &format!("/documents/{id}/events?after=0"), &reader)
+    .await;
+
+  assert_eq!(status, StatusCode::OK);
+  assert_eq!(told(&mut stream).await.expect("the filing is told")["kind"], "document.created");
 }

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { CLOSING_MS, browserReady, standScreen } from "./screen";
 
 import type { BrowserContext, Route } from "playwright-core";
-import type { ArtifactDocument, ArtifactKind } from "../../shared/types";
+import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../shared/types";
 import type { Screen } from "./screen";
 
 // What a reader with a document open sees when it is changed while it is read (docs/artifact.md, 「Where a person reads
@@ -42,37 +42,81 @@ const DOCUMENT: ArtifactDocument = {
 
 const BEFORE = "First words.\n\nSecond words.\n\nThird words.";
 const AFTER = "First words.\n\nSecond words, changed.\n\nThird words.\n\nFourth words, new.";
+// The words an edit puts in to draw a picture, which is attached after them.
+const DRAWN = `${AFTER}\n\n![A chart](chart.png)`;
 
-// The stand-in behind the relay: the document's routes, its body whichever `body()` answers, and its stream, which
-// answers once `told` settles with one change and a retry far past the test, so the browser does not reconnect.
-async function standBehind(context: BrowserContext, body: () => string, told: Promise<void>): Promise<void> {
+const PICTURE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGOQ64nCihiGlgQAVz9BAZb7DCoAAAAASUVORK5CYII=", "base64");
+
+const CHART: ArtifactAttachment = {
+  id: 5,
+  documentId: 42,
+  name: "chart.png",
+  kind: "image",
+  mediaType: "image/png",
+  byteCount: PICTURE.length,
+  role: null,
+  createdAt: 1_790_000_000_000
+};
+
+// What the stand-in holds: the body, the files kept, and the changes the stream tells of, each sent once the test
+// settles it.
+interface Standing {
+  body: string;
+  attachments: ArtifactAttachment[];
+  told: { kind: string; settled: Promise<void> }[];
+}
+
+// The stand-in behind the relay: the document's routes as `standing` holds them, and its stream, which answers each
+// time it is opened with the next change once the test settles it, and a short retry so the browser opens it again
+// for the next.
+async function standBehind(context: BrowserContext, standing: Standing): Promise<void> {
   const json = (route: Route, answer: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer) });
   const none = { items: [], more: false };
+  let next = 0;
 
   await context.route("**/relay/artifact/**", async (route) => {
     const path = new URL(route.request().url()).pathname.replace(/^\/relay\/artifact/, "");
+    const document = `/documents/${DOCUMENT.id}`;
 
     if (path === "/document-kinds") return json(route, { items: [KIND], more: false });
     if (path === "/label-values" || path === "/shares") return json(route, none);
-    if (path === `/documents/${DOCUMENT.id}`) return json(route, DOCUMENT);
-    if (path === `/documents/${DOCUMENT.id}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: body() });
-    if (path === `/documents/${DOCUMENT.id}/attachments` || path === `/documents/${DOCUMENT.id}/references`) return json(route, none);
-    if (path === `/documents/${DOCUMENT.id}/reads`) return route.fulfill({ status: 204, body: "" });
+    if (path === document) return json(route, DOCUMENT);
+    if (path === `${document}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: standing.body });
+    if (path === `${document}/attachments`) return json(route, { items: standing.attachments, more: false });
+    if (path === `${document}/attachments/${CHART.id}`) return route.fulfill({ status: 200, contentType: "image/png", body: PICTURE });
+    if (path === `${document}/references`) return json(route, none);
+    if (path === `${document}/reads`) return route.fulfill({ status: 204, body: "" });
 
-    if (path === `/documents/${DOCUMENT.id}/events`) {
-      await told;
+    if (path === `${document}/events`) {
+      const change = standing.told[next];
 
-      const change = JSON.stringify({ id: 7, kind: "document.changed", at: DOCUMENT.changedAt, data: DOCUMENT });
+      if (change === undefined) return route.fulfill({ status: 404, body: "" });
+
+      next += 1;
+      await change.settled;
+
+      const id = next;
+      const data = JSON.stringify({ id, kind: change.kind, at: DOCUMENT.changedAt, data: DOCUMENT });
 
       return route.fulfill({
         status: 200,
         contentType: "text/event-stream",
-        body: `retry: 600000\nid: 7\nevent: document.changed\ndata: ${change}\n\n`
+        body: `retry: 50\nid: ${id}\nevent: ${change.kind}\ndata: ${data}\n\n`
       });
     }
 
     return route.fulfill({ status: 404, body: "" });
   });
+}
+
+// A change the test tells of when it calls `tell`.
+function toldWhen(kind: string): { change: { kind: string; settled: Promise<void> }; tell: () => void } {
+  let tell = (): void => undefined;
+  const settled = new Promise<void>((settle) => {
+    tell = settle;
+  });
+
+  return { change: { kind, settled }, tell };
 }
 
 let screen: Screen;
@@ -90,17 +134,16 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
     "changes where it stands with no reload: the kept paragraph stays, the replaced one is marked changed, the new one arrived",
     async () => {
       const context = await screen.browser.newContext(PHONE);
-      let body = BEFORE;
-      let tell = (): void => undefined;
-      const told = new Promise<void>((settle) => {
-        tell = settle;
-      });
+      const edited = toldWhen("document.changed");
+      const drawn = toldWhen("document.changed");
+      const attached = toldWhen("attachment.created");
+      const standing: Standing = { body: BEFORE, attachments: [], told: [edited.change, drawn.change, attached.change] };
 
       context.setDefaultTimeout(STEP_MS);
       context.setDefaultNavigationTimeout(STEP_MS);
 
       try {
-        await standBehind(context, () => body, told);
+        await standBehind(context, standing);
 
         const page = await context.newPage();
         const following = page.waitForRequest((request) => request.url().endsWith(`/documents/${DOCUMENT.id}/events`));
@@ -119,8 +162,8 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
           document.querySelector(".markdown--finding p")?.setAttribute("data-kept", "");
         });
 
-        body = AFTER;
-        tell();
+        standing.body = AFTER;
+        edited.tell();
 
         await paragraph("Fourth words, new.").waitFor();
 
@@ -145,7 +188,44 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
 
         expect(arrived.names).toBe("finding-arrived, finding-changed");
         expect(arrived.lengths.split(", ")[0]).toBe("0.32s");
+        // The clip it unfolds under lasts the unfolding alone, so a wide block put in keeps its own scroll after.
+        const after = await paragraph("Fourth words, new.").evaluate(async (element) => {
+          await Promise.all(
+            element.getAnimations().filter((animation) => (animation as CSSAnimation).animationName === "finding-arrived").map((animation) => animation.finished)
+          );
+
+          return getComputedStyle(element).overflow;
+        });
+
+        expect(after).toBe("visible");
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+        // An edit draws a picture by its name, and the picture is attached after: it comes in where the words put
+        // it, drawn from the file once the file is kept, and the paragraphs around it keep their elements.
+        standing.body = DRAWN;
+        drawn.tell();
+        await page.waitForFunction(() => document.querySelector(".markdown--finding")?.lastElementChild?.hasAttribute("data-text-arrived") === true && document.querySelector(".markdown--finding")?.children.length === 5);
+
+        standing.attachments = [CHART];
+        attached.tell();
+
+        const picture = text.locator('img[alt="A chart"]');
+
+        await picture.waitFor();
+        await page.waitForFunction(() => {
+          const image = document.querySelector<HTMLImageElement>('.markdown--finding img[alt="A chart"]');
+
+          return image !== null && image.complete && image.naturalWidth > 0;
+        });
+
+        expect(await paragraph("First words.").getAttribute("data-kept")).toBe("");
+        expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed === true)).toBe(true);
+        expect(await text.locator("p", { hasText: "words" }).allInnerTexts()).toEqual([
+          "First words.",
+          "Second words, changed.",
+          "Third words.",
+          "Fourth words, new."
+        ]);
       } finally {
         await context.close();
       }

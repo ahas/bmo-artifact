@@ -433,12 +433,23 @@ impl Service {
     uri: &str,
     headers: &[(&str, &str)],
   ) -> (StatusCode, axum::body::BodyDataStream) {
-    let mut request = Request::builder().uri(uri).header("authorization", format!("Bearer {TOKEN}"));
+    self.opened_by(TOKEN, uri, headers).await
+  }
+
+  /// A stream opened at `uri` presenting `token`; one presenting the service's token and naming no owner acts for
+  /// `CALLER`.
+  pub async fn opened_by(
+    &self,
+    token: &str,
+    uri: &str,
+    headers: &[(&str, &str)],
+  ) -> (StatusCode, axum::body::BodyDataStream) {
+    let mut request = Request::builder().uri(uri).header("authorization", format!("Bearer {token}"));
     let names_owner = headers
       .iter()
       .any(|(name, _)| name.eq_ignore_ascii_case("owner-key") || name.eq_ignore_ascii_case("owner-unit"));
 
-    if !names_owner {
+    if token == TOKEN && !names_owner {
       request = request.header("owner-key", CALLER);
     }
 

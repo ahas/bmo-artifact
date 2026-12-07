@@ -743,7 +743,8 @@ its name stands among them too, so it can be saved.
   element and what was drawn into it, a block put in place of one that went lights up in the console's colour
   and fades, and a block put in beside the others comes in where it stands; with reduced motion they are marked
   without moving. A page is drawn again in its frame. A stream that ends is opened again once the document still
-  reads, and the screen stops following once it no longer does.
+  reads, after a wait that doubles from three seconds to a minute while it keeps failing before it opens, and
+  the screen stops following once the document no longer reads.
 - **The front page** shows what is new and what is read, the way a portal's front page does, laid out by the
   width the screen is given rather than the window's, so a console's side menu opened or folded lays it out
   again.
