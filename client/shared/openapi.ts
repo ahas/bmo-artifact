@@ -180,6 +180,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{documentId}/attachments/{attachmentId}/office/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change a kept office file in the office engine as one more window on it, so every window open on it shows each change land at a cursor named for whoever makes it, then save it under its own number. */
+        post: operations["editDocumentsAttachmentsOfficeByDocumentIdAttachmentId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{documentId}/company-units": {
         parameters: {
             query?: never;
@@ -996,7 +1013,7 @@ export interface paths {
         /** The office engine's WOPI GetFile: a kept file's bytes, under the token it was opened with. */
         get: operations["readWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId"];
         put?: never;
-        /** The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it. */
+        /** The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it, over the file as the engine read it alone. */
         post: operations["saveWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId"];
         delete?: never;
         options?: never;
@@ -1391,10 +1408,29 @@ export interface components {
         };
         /** @description Nothing: the route answered 204. */
         Nothing: Record<string, never>;
+        /** @description Changes made in a kept office file, saved under its own number. */
+        OfficeEdited: {
+            /** @description The file as it is kept after them. */
+            attachment: components["schemas"]["Attachment"];
+            /** @description Each change as it went, in the order asked. */
+            steps: components["schemas"]["OfficeStepDone"][];
+        };
+        /** @description Changes made in a kept office file as one more window on it, which every window open on it shows as they land. */
+        OfficeEdits: {
+            /** @description The name the open windows show beside the cursor the changes are made at. */
+            actorName: string;
+            /** @description The changes, made in order; at most 200. */
+            steps: components["schemas"]["OfficeStep"][];
+        };
         /** @description What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape. */
         OfficeFileInfo: {
             /** @description The file's name. */
             BaseFileName: string;
+            /**
+             * @description When it was last written, an ISO 8601 moment the engine hands back with each save, so a save made over
+             *     a file written since it was opened is refused.
+             */
+            LastModifiedTime: string;
             /** @description The origin of the page that frames the engine, which it talks to. */
             PostMessageOrigin: string;
             /**
@@ -1447,6 +1483,52 @@ export interface components {
             action: string;
             /** @description Whether the reader changes the file, which the engine saves under its own number; else it is shown alone. */
             editable: boolean;
+        };
+        /** @description One change made in an open office file. */
+        OfficeStep: {
+            /** @description The top left cell, such as `B2`. */
+            at: string;
+            /** @constant */
+            kind: "cells";
+            /** @description The values, a row at a time. */
+            rows: (string | null)[][];
+            /** @description The sheet's name; absent is the sheet the cursor stands on. */
+            sheet?: string | null;
+        } | {
+            /**
+             * @description Every occurrence, not the first alone.
+             * @default false
+             */
+            all: boolean;
+            /** @description The text to find, matching case. */
+            find: string;
+            /** @constant */
+            kind: "replace";
+            /** @description The text typed in its place, a line's end as the Enter key; empty deletes what is found. */
+            with: string;
+        } | {
+            /** @constant */
+            kind: "part";
+            /**
+             * Format: uint32
+             * @description The sheet's or slide's number from 1, in the order the file shows them.
+             */
+            number: number;
+        } | {
+            /** @description Its arguments, each by name as `{"type": ..., "value": ...}`. */
+            args?: unknown;
+            /** @description The command's name, `.uno:` and letters and digits. */
+            command: string;
+            /** @constant */
+            kind: "uno";
+        };
+        /** @description What one change made in an open office file did. */
+        OfficeStepDone: {
+            /**
+             * Format: uint32
+             * @description How many cells, occurrences or commands it changed; moving to a sheet or slide changes none.
+             */
+            changed: number;
         };
         /**
          * @description What a member a document is shared with may do with it (`docs/api.md`, "Member shares"): `read` is given,
@@ -2152,6 +2234,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfficeSession"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    editDocumentsAttachmentsOfficeByDocumentIdAttachmentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficeEdits"];
+            };
+        };
+        responses: {
+            /** @description Change a kept office file in the office engine as one more window on it, so every window open on it shows each change land at a cursor named for whoever makes it, then save it under its own number. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeEdited"];
                 };
             };
             default: components["responses"]["Error"];
@@ -3677,7 +3787,10 @@ export interface operations {
                 /** @description The token the file was opened with. */
                 access_token?: string;
             };
-            header?: never;
+            header?: {
+                /** @description The moment the file was last written as the engine was told it; a save without it or with another is answered 409 with COOLStatusCode 1010. */
+                "x-cool-wopi-timestamp"?: string;
+            };
             path: {
                 documentId: number;
                 attachmentId: number;
@@ -3686,8 +3799,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it. */
+            /** @description The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it, over the file as the engine read it alone. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it, over the file as the engine read it alone. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

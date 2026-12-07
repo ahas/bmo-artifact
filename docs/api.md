@@ -65,7 +65,7 @@ flowchart TD
 | 403 | `forbidden` | the console's token on a route its screens do not use, or without the role or owner key the screen needs; a reader on a route that changes a document or how it is shared, where it reads the document alone; a call naming no owner on a route that files or changes; any reader but the platform administrator on a route that reaches every document (「Readers」) |
 | 404 | `no-route` | no route answers this method and path |
 | 404 | `not-found` | nothing stands at the key the path names |
-| 409 | `conflict` | the member does not take the change: a body for a page, HTML for any other kind; a member or unit share of a document whose owner stands in no company, or a unit share of one with no owner |
+| 409 | `conflict` | the member does not take the change: a body for a page, HTML for any other kind; a member or unit share of a document whose owner stands in no company, or a unit share of one with no owner; a kept file replaced while a window has it open in the office engine (「Office files」) |
 | 410 | `gone` | a share link that has ended, and what it opened; an event stream resumed from before the window the service keeps |
 | 413 | `too-large` | the body or an attachment is over its ceiling |
 | 422 | `read-only` | a member share asked with a permission other than `read` (「Member shares」) |
@@ -329,7 +329,8 @@ A document the reader read last:
 - **`PUT` replaces a kept file under its own number and name,** read and kept as a new file is; `role` absent keeps
   the role it had, and `createdAt` becomes the moment the new bytes were kept. **`DELETE` removes it** with its
   bytes. Both are refused 403 `forbidden` on a document the reader reads alone, and answer `not-found` for an
-  attachment of another document.
+  attachment of another document. `PUT` is refused 409 `conflict` while a window has the file open in the office
+  engine (「Office files」).
 - **The bytes go out under a tag, `ETag`, that changes whenever the file is written,** with `Cache-Control:
   private, no-cache`: a cache keeps them and asks each time, answered 304 while they stand and the new bytes once
   they are replaced. A range asked under an `If-Range` that names another tag is answered with the whole file.
@@ -354,7 +355,8 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
 | `GET`, `POST /office/editor/{rest}` | the engine's own path and query | the engine's answer, relayed as it comes; a socket asked for is relayed frame by frame |
 | `GET /wopi/documents/{documentId}/attachments/{attachmentId}` | query `access_token` | 200, the file's WOPI CheckFileInfo |
 | `GET /wopi/documents/{documentId}/attachments/{attachmentId}/contents` | query `access_token` | 200, the bytes, under `X-WOPI-ItemVersion` |
-| `POST /wopi/documents/{documentId}/attachments/{attachmentId}/contents` | query `access_token`; the bytes | 200; the file replaced (「Attachments」) |
+| `POST /documents/{documentId}/attachments/{attachmentId}/office/edits` | `actorName`, the name shown beside the cursor the changes are made at; `steps`, 1 to 200 changes made in order | 200, `steps`, each change's `changed`, and `attachment`, the file as kept after them |
+| `POST /wopi/documents/{documentId}/attachments/{attachmentId}/contents` | query `access_token`; the bytes; `X-COOL-WOPI-Timestamp` | 200, `LastModifiedTime`; the file replaced (「Attachments」); 409 with `COOLStatusCode` 1010 over a file written since |
 
 - **A session** is answered for a file whose extension the engine names, to a reader the document reaches;
   `editable` is true for a reader who reaches it wholly and the engine edits the extension. A file the engine
@@ -363,6 +365,24 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
   service's token, so it outlives a restart. A WOPI call whose token does not open, has ended or names another
   file is 401 `unauthorized`; a save under a token that does not write, or by a reader who no longer reaches the
   document wholly, is 403 `forbidden`; a body past 64 MiB is `too-large`.
+- **A save is made over the file as the engine read it alone.** CheckFileInfo names `LastModifiedTime`, the second
+  the file was kept with a fraction drawn from its place's version, and a save hands it back as
+  `X-COOL-WOPI-Timestamp`. A save without it, as a window told to overwrite sends, or with a moment the file has
+  moved past, is answered 409 `{"COOLStatusCode": 1010}`, which the window shows as the file changed under it; a
+  save that lands answers the new moment.
+- **Changes are made as one more window on the file.** The edit route opens the file on the engine's socket under
+  a token of its own, named `actorName`, so each window open on it shows the changes land at that cursor as they
+  are made, each followed by the settings' `office.pace`. The steps are `cells`, a spreadsheet's cells filled from
+  `at`, a plain cell such as `B2`, on `sheet` or the current one; `replace`, text found from the file's start
+  matching case and typed over, the first occurrence or with `all` every one; `part`, the cursor moved to a sheet
+  or slide by its number; and `uno`, one of the engine's commands with its arguments. A step that is not the shape
+  is `bad-request` before the engine is asked, and one that does not fit the file the engine loaded, cells in a
+  text document or a sheet it lacks, is `bad-request` before anything is changed. The engine then saves the file
+  through the WOPI routes, and the route answers once that save has reached them, with the file as kept; a save
+  refused there is `upstream-failed`, and so is a step that fails, naming it and saying whether the ones before it
+  were saved. The reader must reach the document wholly and the engine edit the extension.
+- **A window open on a file** is a socket relayed to the engine for it, or an edit route at work on it; while one
+  stands, `PUT` on the attachment is refused 409 `conflict`, so no bytes land under the engine's copy.
 - **The editor relay** lets through only the engine's editor files, and the socket and files of a file whose WOPI
   address is this service's own: named in the path, or as the one `WOPISrc` of the query of the engine's first
   socket (`cool/ws`) and its clipboard (`cool/clipboard`); every other path is `not-found`. A call the engine
@@ -914,6 +934,7 @@ after. A page's files and every file that is no picture are attached as handed.
 | `artifact_attachments` | `GET /documents/{documentId}/attachments` | `documentId` and the route's query | a page of attachments |
 | `artifact_replace_attachment` | `PUT /documents/{documentId}/attachments/{attachmentId}` | `documentId`, `attachmentId` and the route's body | the attachment |
 | `artifact_remove_attachment` | `DELETE /documents/{documentId}/attachments/{attachmentId}` | `documentId`, `attachmentId` | an empty object |
+| `artifact_office_edit` | `POST /documents/{documentId}/attachments/{attachmentId}/office/edits` | `documentId`, `attachmentId` and the route's body | the changes done and the attachment |
 | `artifact_shares` | `GET /shares` | the route's query | a page of links |
 | `artifact_share` | `POST /shares` | the route's body | the link |
 | `artifact_unshare` | `DELETE /shares/{token}` | `token` | an empty object |
@@ -1034,7 +1055,7 @@ flowchart TD
 | the account service, bmo-web's server | its published client crate, `bmo_web_client` | the unit a reader stands in and the units above it; whether an account reader is the platform administrator; the company a member, a unit and a document's owner stand in; the units of an owner's company and their pictures; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login; the name an office file's reader goes by |
 | an optional page-token service | its page token road, `POST /page-tokens` | the Graph token it lends for a person, for the SharePoint place |
 | Microsoft Graph | HTTPS, with that token | a SharePoint place's files written, read, asked after and let go of |
-| the office engine, Collabora Online | HTTP and its socket at the settings' `office.engine`, as WOPI and the engine's discovery define them | the extensions it edits and shows and the page each opens at; its editor's pages and sockets, relayed to a browser |
+| the office engine, Collabora Online | HTTP and its socket at the settings' `office.engine`, as WOPI and the engine's discovery define them | the extensions it edits and shows and the page each opens at; its editor's pages and sockets, relayed to a browser; a file's socket of the service's own, for the changes the edit route makes |
 | bmo-node | its published client crate, `bmo_node_client` | a synced place's one read of the node's host; one command each to open a folder, to state a file and to let one go; a file's bytes written to the node and read back |
 
 - **The client is opened over the data root the settings name,** where bmo-explorer keeps its own folder
@@ -1143,6 +1164,7 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | `office` | `address` | the address a browser reaches the engine's pages at, the console's public address with the path the console relays this service's `/office/editor` under; the engine is started to answer under its path |
 | `office` | `callback` | the address the engine reaches the WOPI routes at; the server's own where none is named |
 | `office` | `image` | the engine's container image, pinned by its digest; the one the service was checked against where none is named |
+| `office` | `pace` | how long, in milliseconds, the edit route waits after each change it shows, so a window open on the file watches them land; 150 where none is named |
 | `wording` | `file` | the document wording file; the English default in `lang/` where none is named |
 | `receiver` | `address` | the receiver's base address, asked whose account a call acts as and which folders are that account's own (「The artifact verb」); none where none is named, and then the environment names the receiver, or its `env/receiver.env` under the data root does, and where none of these name one the service answers whether the account is the platform administrator (`GET /ground`, 「The ground」), and any other account is refused `ground-unknown` |
 | `receiver` | `token_file` | the file holding the token that reaches it, read as it stands |

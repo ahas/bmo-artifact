@@ -16,7 +16,7 @@ use crate::plumbing::http::BODY_LIMIT;
 use crate::wire::{
   Attachment, AttachmentInput, AttachmentPage, AttachmentReplacement, ContentQuery, Document,
   DocumentChange, DocumentEdits, DocumentInput, DocumentPage, DocumentsQuery, Import, ImportInput, Labels,
-  PageQuery, Publication, Share, ShareInput, SharePage, SharesQuery,
+  OfficeEdited, OfficeEdits, PageQuery, Publication, Share, ShareInput, SharePage, SharesQuery,
 };
 
 /// One document, by its number.
@@ -111,6 +111,16 @@ pub struct ReplaceAttachmentInput {
   pub attachment_id: i64,
   #[serde(flatten)]
   pub replacement: AttachmentReplacement,
+}
+
+/// Changes made in a kept office file as one more window on it.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeEditInput {
+  pub document_id: i64,
+  pub attachment_id: i64,
+  #[serde(flatten)]
+  pub edits: OfficeEdits,
 }
 
 /// One kept file of a document, by its number.
@@ -394,6 +404,22 @@ fn replace_attachment() -> ArtifactTool {
 }
 
 crate::tool!(replace_attachment);
+
+fn office_edit() -> ArtifactTool {
+  ArtifactTool::new(
+    "artifact_office_edit",
+    "Change a kept office file (xlsx, docx, pptx and their kin) in the office engine, so every window open on it \
+     shows each change land at a cursor named for you, then save it.",
+    "POST /documents/{documentId}/attachments/{attachmentId}/office/edits",
+    |client, input: OfficeEditInput| async move {
+      Ok::<OfficeEdited, ToolFailure>(
+        client.office_edit(input.document_id, input.attachment_id, &input.edits).await?,
+      )
+    },
+  )
+}
+
+crate::tool!(office_edit);
 
 fn remove_attachment() -> ArtifactTool {
   ArtifactTool::new(

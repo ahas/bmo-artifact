@@ -30,6 +30,7 @@ An answer with `isError: true` is a refusal; its text says why.
 |---|---|
 | `not-found` | The document keeps no such attachment. Check both numbers. |
 | `forbidden` | This session reads the document alone; only its owner changes it. Report it; do not retry. |
+| `conflict`: `attachment <id> is open in the office engine` | Someone has the file open. Make the change with `artifact/artifact_office_edit`, so their window shows it. |
 | `too-large` | The file is over 64 MiB. Make it smaller. |
 | `the session acts for no account and no unit` | Stop: this session cannot reach documents. Report it; do not retry. |
 | Text starting `ERROR:` | The tool's deployment is broken. Report the text; do not retry. |

@@ -70,15 +70,26 @@ pub struct Office {
   /// The engine's container image, pinned by its digest.
   #[serde(default = "Office::default_image")]
   pub image: String,
+  /// How long, in milliseconds, a change made in an open file waits after each thing it shows: a cell filled, a
+  /// word typed, a place found, so a person watching the file sees it made.
+  #[serde(default = "Office::default_pace")]
+  pub pace: u64,
 }
 
 /// The office engine's image the service was checked against.
 pub const OFFICE_IMAGE: &str =
   "collabora/code@sha256:a2f5d4e88addd46033d8440f7a13b82f7e6fe444bf8c6b5a3eadc789f0b5342b";
 
+/// How long a change made in an open file waits after each thing it shows, where the settings name nothing.
+pub const OFFICE_PACE: u64 = 150;
+
 impl Office {
   fn default_image() -> String {
     OFFICE_IMAGE.to_owned()
+  }
+
+  fn default_pace() -> u64 {
+    OFFICE_PACE
   }
 }
 
@@ -89,6 +100,7 @@ impl Default for Office {
       address: String::new(),
       callback: String::new(),
       image: Self::default_image(),
+      pace: Self::default_pace(),
     }
   }
 }

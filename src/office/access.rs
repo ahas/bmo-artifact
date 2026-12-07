@@ -1,5 +1,5 @@
-//! The token that opens one kept file to the engine for one reader: the document, the file, the account it acts
-//! for, whether it may change the file and the second it ends, sealed with the service's key
+//! The token that opens one kept file to the engine for one reader: the document, the file, the account or the unit
+//! it acts for, whether it may change the file and the second it ends, sealed with the service's key
 //! (`crate::signing`). The engine hands it back on every call it makes for the file.
 
 use serde::{Deserialize, Serialize};
@@ -16,9 +16,12 @@ pub struct Access {
   pub document: i64,
   #[serde(rename = "a")]
   pub attachment: i64,
-  /// The account key the reader read for.
+  /// The account key the reader read for; empty for a unit.
   #[serde(rename = "k")]
   pub key: String,
+  /// The unit the reader read for, where it is a unit and no account.
+  #[serde(rename = "o", default, skip_serializing_if = "Option::is_none")]
+  pub unit: Option<i64>,
   /// The name the engine shows for the reader, where one was given.
   #[serde(rename = "n", default, skip_serializing_if = "Option::is_none")]
   pub name: Option<String>,
@@ -28,6 +31,16 @@ pub struct Access {
   /// The second it ends, in epoch seconds.
   #[serde(rename = "u")]
   pub until: i64,
+}
+
+impl Access {
+  /// Who the engine is told reads the file: the account, else the unit, by a name of its own.
+  pub fn user_id(&self) -> String {
+    match self.unit {
+      Some(unit) if self.key.is_empty() => format!("unit-{unit}"),
+      _ => self.key.clone(),
+    }
+  }
 }
 
 /// The key office tokens are signed with.

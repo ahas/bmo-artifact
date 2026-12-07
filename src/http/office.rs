@@ -14,16 +14,23 @@ use super::readers::{AccountReader, Reach, Reader};
 use crate::Refusal;
 use crate::documents::keeper::{Replacing, replace};
 use crate::events::EventKind;
-use crate::office::Office;
 use crate::office::access::{ACCESS_SECONDS, Access};
-use crate::office::editor::{admitted, relay, relay_socket, rest_of};
+use crate::office::editor::{admitted, relay, relay_socket, rest_of, socket_file};
+use crate::office::live::LiveFile;
+use crate::office::steps::{Run, changed_any, checked, fitted, kind_of};
+use crate::office::{Office, modified_time};
 use crate::plumbing::http::{Admission, BODY_LIMIT, Call, ConsoleReach, Refused, Route, Standing, answer};
 use crate::plumbing::openapi::{
-  Operation, bytes_answer, id_parameter, json_answer, json_body, query, text_parameter,
+  Operation, bytes_answer, header, id_parameter, json_answer, json_body, query, text_parameter,
 };
 use crate::readings::now_seconds;
 use crate::store::attachments;
-use crate::wire::{OfficeAccessQuery, OfficeFileInfo, OfficeFormats, OfficeOpening, OfficeSession};
+use crate::wire::{
+  OfficeAccessQuery, OfficeEdited, OfficeEdits, OfficeFileInfo, OfficeFormats, OfficeOpening, OfficeSession,
+};
+
+/// The header the engine hands back, on a save, the moment it was told the file was last written.
+const TIMESTAMP_HEADER: &str = "x-cool-wopi-timestamp";
 
 /// The engine, refused where the settings name none.
 fn engine(standing: &Standing) -> Result<&Office, Refused> {
@@ -136,6 +143,7 @@ impl Route for OpenOffice {
       document: id,
       attachment,
       key: reader.key().to_owned(),
+      unit: None,
       name,
       write: editable,
       until,
@@ -179,7 +187,9 @@ async fn editor(call: Call) -> Result<Response, Refused> {
   let (rest, with_query) = rest_of(&call.request)
     .ok_or_else(|| Refused::from(Refusal::absent("the path names no editor page")))?;
 
-  if !admitted(office, &rest, call.request.uri().query()) {
+  let query = call.request.uri().query().map(str::to_owned);
+
+  if !admitted(office, &rest, query.as_deref()) {
     return Err(Refusal::absent(format!("the office engine's {rest} is not let through")).into());
   }
 
@@ -195,7 +205,10 @@ async fn editor(call: Call) -> Result<Response, Refused> {
       .await
       .map_err(|why| Refused::bad(why.body_text()))?;
 
-    return relay_socket(office, upgrade, &with_query, standing.stopped()).await;
+    let window = socket_file(office, &rest, query.as_deref())
+      .map(|(document, attachment)| office.open_window(document, attachment));
+
+    return relay_socket(office, upgrade, &with_query, window, standing.stopped()).await;
   }
 
   relay(office, call.request, &with_query).await
@@ -305,8 +318,9 @@ impl Route for ReadOfficeFile {
       &OfficeFileInfo {
         base_file_name: kept.attachment.name,
         size: stands.bytes,
+        last_modified_time: modified_time(kept.attachment.created_at, &stands.version),
         version: stands.version,
-        user_id: access.key,
+        user_id: access.user_id(),
         user_friendly_name: access.name,
         user_can_write: access.write,
         supports_update: access.write,
@@ -379,41 +393,13 @@ impl Route for SaveOfficeContents {
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let (id, attachment, access) = opened(&mut call).await?;
+    let office = call.standing().office.clone();
+    let saved = save(call, id, attachment, access).await;
 
-    if !access.write {
-      return Err(Refusal::forbidden(format!("this token shows attachment {attachment} alone")).into());
-    }
+    // A change made on the service's own socket waits for its save to reach here, kept or not.
+    office.note_save(id, attachment, saved.as_ref().is_ok_and(|answer| answer.status() == StatusCode::OK));
 
-    // The reader's reach is asked again as the file is saved, so a reach taken away since it was opened saves
-    // nothing.
-    Reader::Account(AccountReader { key: access.key }).keeps(call.standing(), id).await?;
-
-    let body = std::mem::take(call.request.body_mut());
-    let bytes = axum::body::to_bytes(body, BODY_LIMIT)
-      .await
-      .map_err(|_| Refused::from(Refusal::too_large(format!("the body is over {BODY_LIMIT} bytes"))))?;
-    let standing = call.standing();
-    let owner = document(standing, id).await?.document;
-    let db = standing.db().await?;
-    let replaced = replace(
-      db,
-      &standing.places,
-      id,
-      attachment,
-      Replacing {
-        bytes: bytes.to_vec(),
-        media_type: None,
-        role: None,
-      },
-    )
-    .await?;
-
-    standing
-      .events
-      .publish(db, EventKind::AttachmentReplaced, owner.scope.as_deref(), &replaced)
-      .await?;
-
-    Ok(answer(StatusCode::OK, &serde_json::json!({})))
+    saved
   }
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
@@ -421,13 +407,201 @@ impl Route for SaveOfficeContents {
       id: "saveWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId",
       tag: "office",
       summary: "The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token \
-        that changes it.",
-      parameters: wopi_parameters(generator),
+        that changes it, over the file as the engine read it alone.",
+      parameters: [
+        wopi_parameters(generator),
+        vec![header(
+          TIMESTAMP_HEADER,
+          "The moment the file was last written as the engine was told it; a save without it or with another is \
+           answered 409 with COOLStatusCode 1010.",
+        )],
+      ]
+      .concat(),
       body: None,
-      answers: vec![(200, None)],
+      answers: vec![(200, None), (409, None)],
       codes: &["unauthorized", "bad-request", "forbidden", "not-found", "too-large", "upstream-failed"],
     }
   }
 }
 
 crate::route!(SaveOfficeContents);
+
+/// A file the engine saves, kept where the token writes, the reader still keeps the document and the engine read the
+/// file as it stands.
+async fn save(mut call: Call, id: i64, attachment: i64, access: Access) -> Result<Response, Refused> {
+  if !access.write {
+    return Err(Refusal::forbidden(format!("this token shows attachment {attachment} alone")).into());
+  }
+
+  // The reader's reach is asked again as the file is saved, so a reach taken away since it was opened saves
+  // nothing.
+  saver(&access).keeps(call.standing(), id).await?;
+
+  // A save is made over the file as the engine read it alone: one written since, or one the engine saves with
+  // no moment at all, as it does when a window is told to overwrite, is answered as WOPI's conflict, which the
+  // window shows as the file changed under it.
+  let handed_back = call.header(TIMESTAMP_HEADER);
+
+  if handed_back.as_deref() != Some(last_written(call.standing(), id, attachment).await?.as_str()) {
+    return Ok(answer(StatusCode::CONFLICT, &serde_json::json!({ "COOLStatusCode": 1010 })));
+  }
+
+  let body = std::mem::take(call.request.body_mut());
+  let bytes = axum::body::to_bytes(body, BODY_LIMIT)
+    .await
+    .map_err(|_| Refused::from(Refusal::too_large(format!("the body is over {BODY_LIMIT} bytes"))))?;
+  let standing = call.standing();
+  let owner = document(standing, id).await?.document;
+  let db = standing.db().await?;
+  let replaced = replace(
+    db,
+    &standing.places,
+    id,
+    attachment,
+    Replacing {
+      bytes: bytes.to_vec(),
+      media_type: None,
+      role: None,
+    },
+  )
+  .await?;
+
+  standing
+    .events
+    .publish(db, EventKind::AttachmentReplaced, owner.scope.as_deref(), &replaced)
+    .await?;
+
+  Ok(answer(
+    StatusCode::OK,
+    &serde_json::json!({ "LastModifiedTime": last_written(standing, id, attachment).await? }),
+  ))
+}
+
+/// The reader a token was opened for: its account, else its unit.
+fn saver(access: &Access) -> Reader {
+  match access.unit {
+    Some(unit) if access.key.is_empty() => Reader::Unit(unit),
+    _ => Reader::Account(AccountReader {
+      key: access.key.clone(),
+    }),
+  }
+}
+
+/// The moment a kept file was last written, as the engine is told it.
+async fn last_written(standing: &Standing, id: i64, attachment: i64) -> Result<String, Refused> {
+  let (kept, at) = kept_file(standing, id, attachment).await?;
+  let version = at.exists().await?.map(|stands| stands.version).unwrap_or_default();
+
+  Ok(modified_time(kept.attachment.created_at, &version))
+}
+
+pub struct EditOffice;
+
+impl Route for EditOffice {
+  const METHOD: Method = Method::POST;
+  const PATH: &'static str = "/documents/{documentId}/attachments/{attachmentId}/office/edits";
+
+  async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
+    let id = call.path_id("documentId").await?;
+    let attachment = call.path_id("attachmentId").await?;
+    let edits: OfficeEdits = call.json().await?;
+    let reader = Reader::of(&call)?;
+    let standing = call.standing();
+
+    reader.keeps(standing, id).await?;
+    checked(&edits.actor_name, &edits.steps)?;
+
+    let office = engine(standing)?;
+    let (kept, _) = kept_file(standing, id, attachment).await?;
+
+    if !office
+      .discovery()
+      .await
+      .actions(&kept.attachment.name)
+      .is_some_and(|actions| actions.edit.is_some())
+    {
+      return Err(Refused::bad(format!("{} is no file the office engine changes", kept.attachment.name)));
+    }
+
+    let token = office.key.issue(&Access {
+      document: id,
+      attachment,
+      key: reader.key().to_owned(),
+      unit: match reader {
+        Reader::Unit(unit) => Some(unit),
+        Reader::Account(_) | Reader::Keyless => None,
+      },
+      name: Some(edits.actor_name.trim().to_owned()),
+      write: true,
+      until: now_seconds() + ACCESS_SECONDS,
+    });
+    // The file stands open while it is worked, so no other way of writing it lands under the engine meanwhile.
+    let _window = office.open_window(id, attachment);
+    let mut live = LiveFile::open(office, &office.source(id, attachment), &token).await?;
+    let fitting = kind_of(&live.status)
+      .ok_or_else(|| {
+        Refused::bad(format!("the office engine names {} no kind it changes", kept.attachment.name))
+      })
+      .and_then(|kind| fitted(&*kind, &live.status, &edits.steps).map(|sheets| (kind, sheets)));
+    let (kind, sheets) = match fitting {
+      Ok(fitting) => fitting,
+      Err(why) => {
+        live.close().await;
+
+        return Err(why);
+      }
+    };
+    let (done, failure) = Run {
+      live: &mut live,
+      kind: &*kind,
+      pace: office.pace(),
+    }
+    .steps(&edits.steps, &sheets)
+    .await;
+    // What was done is saved even where a later change failed, so the file holds what every window showed.
+    let saved = if changed_any(&done) {
+      live.save(office.next_save(id, attachment)).await
+    } else {
+      Ok(())
+    };
+
+    live.close().await;
+
+    if let Some(why) = failure {
+      let saving = if saved.is_ok() { "saved" } else { "not saved" };
+
+      return Err(Refused::new(
+        why.status,
+        why.code,
+        format!("step {} failed, the {} before it {saving}: {}", done.len() + 1, done.len(), why.error),
+      ));
+    }
+
+    saved?;
+
+    let (kept, _) = kept_file(standing, id, attachment).await?;
+
+    Ok(answer(
+      StatusCode::OK,
+      &OfficeEdited {
+        steps: done,
+        attachment: kept.attachment,
+      },
+    ))
+  }
+
+  fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
+    Operation {
+      id: "editDocumentsAttachmentsOfficeByDocumentIdAttachmentId",
+      tag: "office",
+      summary: "Change a kept office file in the office engine as one more window on it, so every window open on \
+        it shows each change land at a cursor named for whoever makes it, then save it under its own number.",
+      parameters: vec![id_parameter("documentId"), id_parameter("attachmentId")],
+      body: json_body::<OfficeEdits>(generator),
+      answers: vec![(200, json_answer::<OfficeEdited>(generator))],
+      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "not-ready", "upstream-failed"],
+    }
+  }
+}
+
+crate::route!(EditOffice);

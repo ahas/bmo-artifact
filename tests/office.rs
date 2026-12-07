@@ -10,17 +10,21 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
+use axum::extract::ws::{self, WebSocket, WebSocketUpgrade};
 use axum::http::{Method, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::office::access::{Access, AccessKey};
 use bmo_artifact::office::discovery::Discovery;
 use bmo_artifact::office::editor::admitted;
-use bmo_artifact::office::{Office, engine};
+use bmo_artifact::office::steps::{Cell, checked, typed};
+use bmo_artifact::office::{Office, engine, modified_time};
 use bmo_artifact::settings::Settings;
+use bmo_artifact::wire::OfficeStep;
 use serde_json::{Value, json};
 use support::accounts::Directory;
 use support::service::{CALLER, COMPANY, Service};
+use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
 // The path the engine's pages stand under, at the public address and at the engine alike.
 const ROOT: &str = "/bmo/api/artifact/office/editor";
@@ -75,6 +79,7 @@ fn a_token_opens_its_file_until_it_ends_and_nothing_once_forged() {
     document: 4,
     attachment: 9,
     key: "1".into(),
+    unit: None,
     name: Some("Tester".into()),
     write: true,
     until: 1_000,
@@ -311,14 +316,36 @@ async fn a_file_opened_in_the_engine_is_read_and_saved_over_wopi_under_its_token
   assert_eq!(contents.status(), reqwest::StatusCode::OK);
   assert_eq!(contents.bytes().await.expect("bytes").as_ref(), b"first bytes");
 
-  let saved = client
-    .post(format!("{wopi}/contents?access_token={token}"))
-    .body("changed bytes")
-    .send()
-    .await
-    .expect("an answer");
+  // A save hands back the moment the engine was told the file was last written; one without it, or with one the
+  // file has since moved past, is WOPI's conflict and saves nothing.
+  let stamp = info["LastModifiedTime"].as_str().expect("a moment").to_owned();
+
+  assert!(chrono::DateTime::parse_from_rfc3339(&stamp).is_ok(), "{stamp}");
+
+  let save = |stamp: Option<String>, bytes: &'static str| {
+    let mut asked = client.post(format!("{wopi}/contents?access_token={token}")).body(bytes);
+
+    if let Some(stamp) = stamp {
+      asked = asked.header("x-cool-wopi-timestamp", stamp);
+    }
+
+    asked.send()
+  };
+  let saved = save(Some(stamp.clone()), "changed bytes").await.expect("an answer");
 
   assert_eq!(saved.status(), reqwest::StatusCode::OK);
+
+  let written: Value = saved.json().await.expect("JSON");
+  let written = written["LastModifiedTime"].as_str().expect("the new moment").to_owned();
+
+  assert_ne!(written, stamp);
+
+  for stale in [Some(stamp), None] {
+    let refused = save(stale.clone(), "stale bytes").await.expect("an answer");
+
+    assert_eq!(refused.status(), reqwest::StatusCode::CONFLICT, "{stale:?}");
+    assert_eq!(refused.json::<Value>().await.expect("JSON"), json!({ "COOLStatusCode": 1010 }));
+  }
 
   let reread = client
     .get(format!("{wopi}/contents?access_token={token}"))
@@ -456,4 +483,421 @@ fn the_engines_verb_runs_none_and_ends_well_where_the_settings_name_no_engine() 
 
   assert!(dry.ok, "{} {}", dry.out, dry.err);
   assert!(dry.out.starts_with("docker run --rm --name bmo-artifact-office"), "{}", dry.out);
+}
+
+#[test]
+fn a_files_moment_is_its_second_kept_with_a_fraction_of_its_version() {
+  let moment = modified_time(1_700_000_000_123, "v1");
+
+  assert!(moment.starts_with("2023-11-14T22:13:20."), "{moment}");
+  assert!(chrono::DateTime::parse_from_rfc3339(&moment).is_ok(), "{moment}");
+  assert_ne!(moment, modified_time(1_700_000_000_123, "v2"));
+  assert_eq!(moment, modified_time(1_700_000_000_999, "v1"));
+}
+
+#[test]
+fn cells_are_named_as_a_sheet_names_them_and_text_is_typed_a_word_at_a_time() {
+  for (name, column, row) in [
+    ("A1", 1, 1),
+    ("B2", 2, 2),
+    ("Z9", 26, 9),
+    ("AA10", 27, 10),
+    ("XFD1048576", 16_384, 1_048_576),
+  ] {
+    let cell = Cell::named(name).unwrap_or_else(|| panic!("{name} is a cell"));
+
+    assert_eq!((cell.column, cell.row), (column, row), "{name}");
+    assert_eq!(cell.name(), name);
+  }
+
+  for name in ["", "A", "1", "a1", "A0", "A01", "Sheet1.A1", "$A$1", "XFE1", "A1048577", "AAAA1"] {
+    assert_eq!(Cell::named(name), None, "{name}");
+  }
+
+  assert_eq!(
+    Cell::named("Z1").and_then(|cell| cell.moved(1, 1)).map(Cell::name).as_deref(),
+    Some("AA2")
+  );
+  assert_eq!(
+    typed("two words\nnext"),
+    [
+      "textinput id=0 text=two%20",
+      "textinput id=0 text=words",
+      "key type=input char=13 key=1280",
+      "key type=up char=0 key=1280",
+      "textinput id=0 text=next",
+    ]
+  );
+}
+
+#[test]
+fn changes_that_fit_no_file_are_refused_before_the_engine_is_asked() {
+  let step = |step: Value| -> OfficeStep { serde_json::from_value(step).expect("a step") };
+  let fine = [step(json!({ "kind": "cells", "at": "B2", "rows": [["1"]] }))];
+
+  assert!(checked("tester", &fine).is_ok());
+
+  for name in ["", "  ", "two\nlines"] {
+    assert!(checked(name, &fine).is_err(), "{name:?}");
+  }
+
+  assert!(checked("tester", &[]).is_err());
+
+  for wrong in [
+    json!({ "kind": "cells", "at": "Sheet1.B2", "rows": [["1"]] }),
+    json!({ "kind": "cells", "at": "B2", "rows": [] }),
+    json!({ "kind": "cells", "at": "XFD1", "rows": [["1", "2"]] }),
+    json!({ "kind": "cells", "sheet": " ", "at": "B2", "rows": [["1"]] }),
+    json!({ "kind": "replace", "find": "", "with": "x" }),
+    json!({ "kind": "replace", "find": "a", "with": "aa", "all": true }),
+    json!({ "kind": "part", "number": 0 }),
+    json!({ "kind": "uno", "command": "Bold" }),
+    json!({ "kind": "uno", "command": ".uno:Bold Italic" }),
+  ] {
+    assert!(checked("tester", &[step(wrong.clone())]).is_err(), "{wrong}");
+  }
+}
+
+// What a stand-in engine plays: the status it answers a load with, and how many searches it finds before it finds
+// none; every line the service sends it, and the name it is told for whoever works the file, written down.
+#[derive(Clone)]
+struct Playing {
+  status: Value,
+  found: usize,
+  // Whether the engine saves over a moment that is not the file's, as over one written since it read it.
+  stale: bool,
+  service: Arc<Mutex<String>>,
+  heard: Arc<Mutex<Vec<String>>>,
+}
+
+// A stand-in engine answering its discovery and a file's socket the way the engine does, loading the file over
+// the service's WOPI routes and saving it back the same way; its address.
+async fn stand_in_live_engine(playing: Playing) -> String {
+  let app = Router::new()
+    .route(&format!("{ROOT}/hosting/discovery"), axum::routing::get(|| async { DISCOVERY }))
+    .route(
+      &format!("{ROOT}/cool/{{source}}/ws"),
+      axum::routing::get(move |upgrade: WebSocketUpgrade| {
+        let playing = playing.clone();
+
+        async move { upgrade.on_upgrade(move |socket| play(socket, playing)) }
+      }),
+    );
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port");
+  let address = format!("http://{}", listener.local_addr().expect("an address"));
+
+  tokio::spawn(async move { axum::serve(listener, app).await });
+  address
+}
+
+async fn play(mut socket: WebSocket, playing: Playing) {
+  let client = reqwest::Client::new();
+  let service = playing.service.lock().expect("the address").clone();
+  let mut file = String::new();
+  let mut stamp = String::new();
+  let mut searched = 0;
+
+  while let Some(Ok(ws::Message::Text(line))) = socket.recv().await {
+    let line = line.to_string();
+
+    playing.heard.lock().expect("the book").push(line.clone());
+
+    let answer = if let Some(rest) = line.strip_prefix("load url=") {
+      let source = rest.split(' ').next().unwrap_or_default();
+      let source = percent_encoding::percent_decode_str(source).decode_utf8().expect("UTF-8");
+
+      file = source.strip_prefix(CALLBACK).expect("the service's own file").to_owned();
+
+      let info: Value = client
+        .get(format!("{service}{file}"))
+        .send()
+        .await
+        .expect("an answer")
+        .json()
+        .await
+        .expect("JSON");
+
+      stamp = info["LastModifiedTime"].as_str().expect("a moment").to_owned();
+      playing
+        .heard
+        .lock()
+        .expect("the book")
+        .push(format!("told {}", info["UserFriendlyName"]));
+
+      Some(format!("status: {}", playing.status))
+    } else if line.starts_with("uno .uno:ExecuteSearch") {
+      searched += 1;
+
+      Some(if searched <= playing.found {
+        r#"searchresultselection: { "searchResultSelection": [] }"#.to_owned()
+      } else {
+        "searchnotfound: x".to_owned()
+      })
+    } else if line.starts_with("save ") {
+      let (path, query) = file.split_once('?').expect("a token");
+      // The engine says it saved, whatever the WOPI route answers the file it hands back.
+      client
+        .post(format!("{service}{path}/contents?{query}"))
+        .header("x-cool-wopi-timestamp", if playing.stale { "2000-01-01T00:00:00Z" } else { &stamp })
+        .body("saved by the engine")
+        .send()
+        .await
+        .expect("an answer");
+
+      Some(format!(
+        "unocommandresult: {}",
+        json!({ "commandName": ".uno:Save", "success": true, "wasModified": true })
+      ))
+    } else {
+      None
+    };
+
+    if let Some(answer) = answer
+      && socket.send(ws::Message::text(answer)).await.is_err()
+    {
+      break;
+    }
+  }
+}
+
+// The service beside a stand-in engine playing this status; what it heard, and the service.
+async fn live_service(status: Value, found: usize, stale: bool) -> (Arc<Mutex<Vec<String>>>, Service) {
+  let heard = Arc::new(Mutex::new(Vec::new()));
+  let address = Arc::new(Mutex::new(String::new()));
+  let engine = stand_in_live_engine(Playing {
+    status,
+    found,
+    stale,
+    service: Arc::clone(&address),
+    heard: Arc::clone(&heard),
+  })
+  .await;
+  let directory = Arc::new(Directory::default());
+
+  directory.unit(COMPANY, "Company", None);
+  directory.place(CALLER, COMPANY);
+
+  let service = Service::with_settings(
+    &directory.listening().await,
+    &[
+      ("BMO_ARTIFACT_OFFICE__ENGINE", engine),
+      ("BMO_ARTIFACT_OFFICE__ADDRESS", PUBLIC.to_owned()),
+      ("BMO_ARTIFACT_OFFICE__CALLBACK", CALLBACK.to_owned()),
+      ("BMO_ARTIFACT_OFFICE__PACE", "0".to_owned()),
+    ],
+  )
+  .await;
+
+  *address.lock().expect("the address") = service.listening().await;
+
+  (heard, service)
+}
+
+fn cell_lines(cell: &str, value: Option<&str>) -> Vec<String> {
+  let mut lines = vec![format!(
+    "uno .uno:GoToCell {}",
+    json!({ "ToPoint": { "type": "string", "value": cell } })
+  )];
+
+  match value {
+    Some(value) => lines.push(format!(
+      "uno .uno:EnterString {}",
+      json!({ "StringName": { "type": "string", "value": value } })
+    )),
+    None => {
+      lines.extend(["key type=input char=46 key=1286".to_owned(), "key type=up char=0 key=1286".to_owned()])
+    }
+  }
+
+  lines
+}
+
+#[tokio::test]
+async fn a_spreadsheet_is_changed_in_the_engine_as_one_more_window_and_saved_over_wopi() {
+  let status = json!({ "type": "spreadsheet", "partscount": 2, "parts": [{ "name": "Sheet1" }, { "name": "Totals" }] });
+  let (heard, service) = live_service(status, 2, false).await;
+  let (id, file) = kept(&service, "Scores.xlsx", b"first bytes").await;
+  let edited = service
+    .call(
+      Method::POST,
+      &format!("/documents/{id}/attachments/{file}/office/edits"),
+      Some(json!({
+        "actorName": "tester",
+        "steps": [
+          { "kind": "cells", "sheet": "Totals", "at": "B2", "rows": [["1", "=B2*2"], [null, ""]] },
+          { "kind": "replace", "find": "Kim", "with": "Kang", "all": true },
+          { "kind": "part", "number": 1 },
+          { "kind": "uno", "command": ".uno:Bold" },
+        ],
+      })),
+    )
+    .await;
+
+  assert_eq!(edited.status, StatusCode::OK, "{}", edited.json());
+  assert_eq!(
+    edited.json()["steps"],
+    json!([{ "changed": 3 }, { "changed": 2 }, { "changed": 0 }, { "changed": 1 }])
+  );
+  assert_eq!(edited.json()["attachment"]["byteCount"], 19);
+
+  let heard = heard.lock().expect("the book").clone();
+  let search = |line: &String| {
+    line.starts_with("uno .uno:ExecuteSearch")
+      && line.contains(r#""SearchItem.ReplaceString":{"type":"string","value":"Kang"}"#)
+      && line.contains(r#""SearchItem.Command":{"type":"long","value":2}"#)
+  };
+
+  assert_eq!(heard[0], "coolclient 0.1");
+  assert!(heard[1].starts_with("load url=") && heard[1].ends_with(" lang=en-US"), "{}", heard[1]);
+  assert_eq!(heard[2], r#"told "tester""#);
+  assert!(heard[12..15].iter().all(search), "{heard:#?}");
+
+  let mut expected = vec!["setclientpart part=1".to_owned()];
+
+  expected.extend(cell_lines("B2", Some("1")));
+  expected.extend(cell_lines("C2", Some("=B2*2")));
+  expected.extend(cell_lines("C3", None));
+  expected.push(cell_lines("A1", None)[0].clone());
+  assert_eq!(heard[3..12], expected[..], "{heard:#?}");
+  assert_eq!(
+    heard[15..],
+    [
+      "setclientpart part=0",
+      "uno .uno:Bold",
+      "save dontTerminateEdit=1 dontSaveIfUnmodified=1"
+    ],
+    "{heard:#?}"
+  );
+
+  let session = open(&service, id, file).await;
+  let token = session["accessToken"].as_str().expect("a token");
+  let address = service.listening().await;
+  let saved = reqwest::get(format!(
+    "{address}/wopi/documents/{id}/attachments/{file}/contents?access_token={token}"
+  ))
+  .await
+  .expect("an answer");
+
+  assert_eq!(saved.bytes().await.expect("bytes").as_ref(), b"saved by the engine");
+}
+
+#[tokio::test]
+async fn a_text_document_is_typed_over_where_the_text_is_found_and_has_no_cells() {
+  let (heard, service) = live_service(json!({ "type": "text", "partscount": 1 }), 1, false).await;
+  let (id, file) = kept(&service, "Plan.docx", b"first bytes").await;
+  let edits = format!("/documents/{id}/attachments/{file}/office/edits");
+  let refused = service
+    .call(
+      Method::POST,
+      &edits,
+      Some(json!({ "actorName": "tester", "steps": [{ "kind": "cells", "at": "A1", "rows": [["1"]] }] })),
+    )
+    .await;
+
+  assert_eq!(refused.status, StatusCode::BAD_REQUEST, "{}", refused.json());
+  assert!(!heard.lock().expect("the book").iter().any(|line| line.starts_with("save ")));
+  heard.lock().expect("the book").clear();
+
+  let edited = service
+    .call(
+      Method::POST,
+      &edits,
+      Some(json!({ "actorName": "tester", "steps": [{ "kind": "replace", "find": "old", "with": "new words\nnext" }] })),
+    )
+    .await;
+
+  assert_eq!(edited.status, StatusCode::OK, "{}", edited.json());
+  assert_eq!(edited.json()["steps"], json!([{ "changed": 1 }]));
+
+  let heard = heard.lock().expect("the book").clone();
+
+  assert_eq!(heard[3], "uno .uno:GoToStartOfDoc", "{heard:#?}");
+  assert!(heard[4].contains(r#""SearchItem.Command":{"type":"long","value":0}"#), "{}", heard[4]);
+  assert_eq!(
+    heard[5..],
+    [
+      "textinput id=0 text=new%20",
+      "textinput id=0 text=words",
+      "key type=input char=13 key=1280",
+      "key type=up char=0 key=1280",
+      "textinput id=0 text=next",
+      "save dontTerminateEdit=1 dontSaveIfUnmodified=1",
+    ],
+    "{heard:#?}"
+  );
+}
+
+#[tokio::test]
+async fn an_edit_whose_save_the_wopi_route_refuses_fails_and_keeps_the_file_as_it_was() {
+  let (_, service) = live_service(json!({ "type": "text", "partscount": 1 }), 1, true).await;
+  let (id, file) = kept(&service, "Plan.docx", b"first bytes").await;
+  let refused = service
+    .call(
+      Method::POST,
+      &format!("/documents/{id}/attachments/{file}/office/edits"),
+      Some(
+        json!({ "actorName": "tester", "steps": [{ "kind": "replace", "find": "old", "with": "new" }] }),
+      ),
+    )
+    .await;
+
+  assert_eq!(refused.status, StatusCode::BAD_GATEWAY, "{}", refused.json());
+  assert_eq!(refused.json()["code"], "upstream-failed");
+  assert!(
+    refused.json()["error"].as_str().is_some_and(|error| error.contains("refused")),
+    "{}",
+    refused.json()
+  );
+
+  let kept = service.call(Method::GET, &format!("/documents/{id}/attachments/{file}"), None).await;
+
+  assert_eq!(kept.bytes, b"first bytes");
+}
+
+async fn replace(service: &Service, id: i64, file: i64) -> support::service::Answered {
+  service
+    .call(
+      Method::PUT,
+      &format!("/documents/{id}/attachments/{file}"),
+      Some(json!({ "mediaType": "application/octet-stream", "content": STANDARD.encode(b"other bytes") })),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_file_open_in_a_window_is_not_replaced_under_it() {
+  let (_, service) = live_service(json!({ "type": "text" }), 0, false).await;
+  let (id, file) = kept(&service, "Plan.docx", b"first bytes").await;
+  let own = urlencoding(&format!("{CALLBACK}/wopi/documents/{id}/attachments/{file}?access_token=x"));
+  let address = service.listening().await.replacen("http://", "ws://", 1);
+  let mut request = format!("{address}/office/editor/cool/{own}/ws")
+    .into_client_request()
+    .expect("a request");
+
+  request
+    .headers_mut()
+    .insert("authorization", "Bearer service-token".parse().expect("a header"));
+  request.headers_mut().insert("owner-key", CALLER.parse().expect("a header"));
+
+  let (mut window, _) = tokio_tungstenite::connect_async(request).await.expect("a window");
+  let refused = replace(&service, id, file).await;
+
+  assert_eq!(refused.status, StatusCode::CONFLICT, "{}", refused.json());
+  assert_eq!(refused.json()["code"], "conflict");
+
+  window.close(None).await.expect("closed");
+
+  // The window counts as closed once the relay has seen it go, which takes no time of the clock's.
+  let mut replaced = replace(&service, id, file).await;
+
+  for _ in 0..1_000 {
+    if replaced.status != StatusCode::CONFLICT {
+      break;
+    }
+
+    tokio::task::yield_now().await;
+    replaced = replace(&service, id, file).await;
+  }
+
+  assert_eq!(replaced.status, StatusCode::OK, "{}", replaced.json());
 }

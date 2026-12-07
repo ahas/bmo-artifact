@@ -598,6 +598,9 @@ pub struct OfficeFileInfo {
   pub size: u64,
   /// Its version as its place keeps it, which changes whenever its bytes do.
   pub version: String,
+  /// When it was last written, an ISO 8601 moment the engine hands back with each save, so a save made over
+  /// a file written since it was opened is refused.
+  pub last_modified_time: String,
   /// The account the reader read for.
   pub user_id: String,
   /// The name the engine shows for the reader.
@@ -613,6 +616,75 @@ pub struct OfficeFileInfo {
   pub user_can_not_write_relative: bool,
   /// The origin of the page that frames the engine, which it talks to.
   pub post_message_origin: String,
+}
+
+/// Changes made in a kept office file as one more window on it, which every window open on it shows as they land.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeEdits {
+  /// The name the open windows show beside the cursor the changes are made at.
+  pub actor_name: String,
+  /// The changes, made in order; at most 200.
+  pub steps: Vec<OfficeStep>,
+}
+
+/// One change made in an open office file.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum OfficeStep {
+  /// Cells of a spreadsheet filled from one cell rightward and downward, row by row: a value as it is typed in a
+  /// cell, a formula starting with `=`, an empty one clearing the cell, a null leaving it as it is.
+  Cells {
+    /// The sheet's name; absent is the sheet the cursor stands on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sheet: Option<String>,
+    /// The top left cell, such as `B2`.
+    at: String,
+    /// The values, a row at a time.
+    rows: Vec<Vec<Option<String>>>,
+  },
+  /// Text found from the start of the file, matching case, and typed over where it is found: its first
+  /// occurrence, or every one with `all`.
+  Replace {
+    /// The text to find, matching case.
+    find: String,
+    /// The text typed in its place, a line's end as the Enter key; empty deletes what is found.
+    with: String,
+    /// Every occurrence, not the first alone.
+    #[serde(default)]
+    all: bool,
+  },
+  /// The cursor moved to a sheet or slide, by its number from 1.
+  Part {
+    /// The sheet's or slide's number from 1, in the order the file shows them.
+    number: u32,
+  },
+  /// One of the engine's own commands, such as `.uno:Bold`, with its arguments in the engine's shape.
+  Uno {
+    /// The command's name, `.uno:` and letters and digits.
+    command: String,
+    /// Its arguments, each by name as `{"type": ..., "value": ...}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    args: Option<Value>,
+  },
+}
+
+/// What one change made in an open office file did.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeStepDone {
+  /// How many cells, occurrences or commands it changed; moving to a sheet or slide changes none.
+  pub changed: u32,
+}
+
+/// Changes made in a kept office file, saved under its own number.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeEdited {
+  /// Each change as it went, in the order asked.
+  pub steps: Vec<OfficeStepDone>,
+  /// The file as it is kept after them.
+  pub attachment: Attachment,
 }
 
 /// A file put in place of a kept one, which keeps its number and its name.

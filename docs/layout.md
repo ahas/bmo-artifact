@@ -38,7 +38,7 @@ src/
   console.rs               the declaration and bundle folder the console face is built from, and how a deployment reaches it
   signing.rs               the key a token the service hands out and reads back itself is signed with
   readings.rs              a reading's token
-  office/                  the office engine: its discovery, a file's access token, its editor relayed and the line it runs by
+  office/                  the office engine: its discovery, a file's access token, its editor relayed, a file worked on its socket with the changes asked of it, and the line it runs by
   player.rs                bmo-ui's audio player script and its words, read from the player folder
   plumbing/                routes, commands, refusals, the bearer check and each route's OpenAPI operation
   store/                   the statements on the document tables, by resource, and the clock their columns keep
@@ -57,7 +57,7 @@ src/
   http/                    one module a resource, each route registered beside its answer
     files.rs               a kept file sent as kept or as a hosted page, under its isolation
     readers.rs             who a call reads for, and which documents that reader reaches and keeps
-    office.rs              the office formats and session, the engine's relayed pages and the WOPI routes it calls back
+    office.rs              the office formats and session, the engine's relayed pages, the live edit route and the WOPI routes it calls back
     hosted_page.rs         the sandboxed HTML page, its prelude and its bridges
   mcp/                     the MCP server and its tools, each registered beside its call, and the call a tool host hands the placed tool
   helpers/                 the answer ceiling, a line's marks filled in, and a picture read and kept as AVIF

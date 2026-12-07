@@ -13,7 +13,7 @@ use futures_util::{SinkExt, StreamExt};
 use percent_encoding::percent_decode_str;
 use tokio_tungstenite::tungstenite;
 
-use super::Office;
+use super::{Office, Window};
 use crate::Refusal;
 use crate::plumbing::http::Refused;
 
@@ -54,29 +54,44 @@ pub fn admitted(office: &Office, rest: &str, query: Option<&str>) -> bool {
     return false;
   }
 
-  match segments.as_slice() {
-    ["browser", tail @ ..] => {
-      !tail.is_empty() && !tail.iter().any(|segment| segment.eq_ignore_ascii_case("admin"))
-    }
-    ["cool", source, _, ..] => {
-      let source = percent_decode_str(source).decode_utf8_lossy();
-      let source = source.split('?').next().unwrap_or_default();
+  if let ["browser", tail @ ..] = segments.as_slice() {
+    return !tail.is_empty() && !tail.iter().any(|segment| segment.eq_ignore_ascii_case("admin"));
+  }
 
-      office.owns_source(source)
-    }
-    // The first socket and the clipboard alone name the file in the query; no other engine endpoint passes this way.
-    ["cool", "ws" | "clipboard"] => query.is_some_and(|query| {
-      let mut sources = url::form_urlencoded::parse(query.as_bytes())
+  named_source(&segments, query).is_some_and(|source| office.owns_source(&source))
+}
+
+/// The kept file a browser's socket works over, where the path is the socket of one of this service's files.
+pub fn socket_file(office: &Office, rest: &str, query: Option<&str>) -> Option<(i64, i64)> {
+  let segments: Vec<&str> = rest.split('/').collect();
+
+  match segments.as_slice() {
+    ["cool", _, "ws"] | ["cool", "ws"] => office.file_of(&named_source(&segments, query)?),
+    _ => None,
+  }
+}
+
+// The WOPI address an engine path names: in the path for a document's own files and sockets, or as the query's one
+// `WOPISrc` for the first socket and the clipboard; no other engine endpoint names one.
+fn named_source(segments: &[&str], query: Option<&str>) -> Option<String> {
+  match segments {
+    ["cool", "ws" | "clipboard"] => {
+      let mut sources = url::form_urlencoded::parse(query?.as_bytes())
         .filter(|(name, _)| name == "WOPISrc")
-        .map(|(_, source)| source);
+        .map(|(_, source)| source.into_owned());
 
       // Exactly one source, so the engine and this check never read different ones.
       match (sources.next(), sources.next()) {
-        (Some(source), None) => office.owns_source(&source),
-        _ => false,
+        (Some(source), None) => Some(source),
+        _ => None,
       }
-    }),
-    _ => false,
+    }
+    ["cool", source, _, ..] => {
+      let source = percent_decode_str(source).decode_utf8_lossy();
+
+      Some(source.split('?').next().unwrap_or_default().to_owned())
+    }
+    _ => None,
   }
 }
 
@@ -134,22 +149,21 @@ pub async fn relay(office: &Office, request: Request, with_query: &str) -> Resul
 }
 
 /// A browser's socket handed on to the engine's at the same path, every frame either way, until either side
-/// closes or `stopped` ends.
+/// closes or `stopped` ends; the window it is on a kept file stands open as long.
 pub async fn relay_socket(
   office: &Office,
   upgrade: WebSocketUpgrade,
   with_query: &str,
+  window: Option<Window>,
   stopped: impl Future<Output = ()> + Send + 'static,
 ) -> Result<Response, Refused> {
-  let address = office.engine_address(with_query);
-  let address = match address.split_once("://") {
-    Some(("https", rest)) => format!("wss://{rest}"),
-    Some((_, rest)) => format!("ws://{rest}"),
-    None => address,
-  };
-  let (engine, _) = tokio_tungstenite::connect_async(address).await.map_err(unreached)?;
+  let (engine, _) = tokio_tungstenite::connect_async(office.socket_address(with_query))
+    .await
+    .map_err(unreached)?;
 
   Ok(upgrade.on_upgrade(move |browser| async move {
+    let _window = window;
+
     tokio::select! {
       () = pump(browser, engine) => {}
       () = stopped => {}
@@ -157,7 +171,8 @@ pub async fn relay_socket(
   }))
 }
 
-type EngineSocket =
+/// The engine's socket as this service holds it.
+pub type EngineSocket =
   tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 // Every frame handed on both ways; the first side to close closes the other.

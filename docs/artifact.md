@@ -701,6 +701,13 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
   over only through the service, as the console relays the service, and only the editor's own files and a file
   of this service pass; the engine's administration does not. The engine fetches and saves the bytes on the
   service's own address, under the token alone.
+- **An agent changes it the way a second person would:** its changes go through the engine as one more window on
+  the file, at a cursor named for it, paced so each lands in sight, so a reader with the file open watches the
+  cells, the words and the slides change as they are made, and the engine saves them as it saves a person's.
+  While a window has the file open, its bytes are not replaced from outside the engine.
+- **A save never lands over a newer file:** the engine hands back the moment it was told the file was last
+  written, and a save from a window that read an older file, or one told to overwrite, is refused as WOPI's
+  conflict, which the window shows as the file changed under it.
 - **The engine runs in its container** on this machine, its image pinned, started by the service's
   `office-engine` verb from a unit of its own beside the service's.
 

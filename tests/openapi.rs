@@ -103,6 +103,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     "GET /project-source/read",
     "GET /office/formats",
     "POST /documents/{documentId}/attachments/{attachmentId}/office",
+    "POST /documents/{documentId}/attachments/{attachmentId}/office/edits",
     "GET /office/editor/{rest}",
     "POST /office/editor/{rest}",
     "GET /wopi/documents/{documentId}/attachments/{attachmentId}",
@@ -134,6 +135,10 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
   assert_eq!(reach("/publications", "post"), "closed");
   assert_eq!(reach("/documents/{documentId}/attachments/{attachmentId}", "put"), "closed");
   assert_eq!(reach("/documents/{documentId}/attachments/{attachmentId}", "delete"), "closed");
+  assert_eq!(
+    reach("/documents/{documentId}/attachments/{attachmentId}/office/edits", "post"),
+    "closed"
+  );
   assert_eq!(reach("/storage-places", "get"), "screen");
   assert_eq!(reach("/storage/{link}", "put"), "screen");
   assert_eq!(document["info"]["version"], env!("CARGO_PKG_VERSION"));
@@ -159,6 +164,7 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
       "artifact_edit",
       "artifact_file",
       "artifact_import",
+      "artifact_office_edit",
       "artifact_publish",
       "artifact_remove_attachment",
       "artifact_replace_attachment",

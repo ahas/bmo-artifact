@@ -22,6 +22,7 @@ documents of the account your session acts for; nobody else reads them until the
 | `artifact/artifact_attach` | Attach a file | `documentId`, `name`, `mediaType`, `content` (base64) |
 | `artifact/artifact_attachments` | List a document's attachments, paged | `documentId` |
 | `artifact/artifact_replace_attachment` | Replace a kept file under its number and name | `documentId`, `attachmentId`, `content` (base64) |
+| `artifact/artifact_office_edit` | Change an office file (xlsx, docx, pptx) live, where an open window shows it | `documentId`, `attachmentId`, `actorName`, `steps` |
 | `artifact/artifact_remove_attachment` | Remove a kept file | `documentId`, `attachmentId` |
 | `artifact/artifact_search` | Find documents by a phrase, newest first | `q` |
 | `artifact/artifact_documents` | List documents by `kind`, `scope`, `label`, `q`, paged | none |
@@ -65,6 +66,20 @@ but the tool host refuses it: pass the words as `body`.
 - A refusal saying the words stand nowhere or more than once means the document is not what you remember: read it
   with `artifact/artifact_content`, then give words it holds now, with more of the words around them.
 - `artifact/artifact_rewrite` is for the title and the labels, and for a body changed through and through.
+
+## Changing an office file
+
+- Change a kept xlsx, docx, pptx or other office file with `artifact/artifact_office_edit`, never by building the
+  file anew and replacing it. The change is made in the office engine at a cursor named `actorName`, so a person
+  with the file open watches each cell, word and slide change as it is made, and the file is saved under its
+  number when the steps are done.
+- Steps: `{"kind": "cells", "sheet": "<sheet>", "at": "B2", "rows": [["<B2>", "<C2>"]]}` fills cells, with a
+  value starting `=` as a formula, `""` clearing a cell and `null` leaving it; `{"kind": "replace", "find":
+  "<text>", "with": "<new text>", "all": true}` types over text found from the start, matching case;
+  `{"kind": "part", "number": 2}` moves to a sheet or slide; `{"kind": "uno", "command": ".uno:Bold"}` runs one
+  of the engine's commands where the cursor is.
+- `artifact/artifact_replace_attachment` is refused with `conflict` while the file is open in someone's window.
+  Make the change with `artifact/artifact_office_edit` instead.
 
 
 `artifact_publish` takes no labels. To give the document a `category` or `pending` label, call
@@ -203,6 +218,7 @@ sentence when the tool itself refused.
 | `not-found` | Check the number or token with `artifact/artifact_search` or `artifact/artifact_shares`. |
 | `forbidden`, `reads document <id> alone` | It is shared with you to read; only its owner changes or shares it. File your own document. |
 | `conflict`, `it takes HTML, not a body` or `a body, not HTML` | A `page` takes `html`, every other kind `body`: pass the other one. |
+| `conflict`, `attachment <id> is open in the office engine` | Make the change with `artifact/artifact_office_edit`. |
 | `too-large` | Make the file smaller than 64 MiB, or the call smaller than 96 MiB. |
 | `forbidden`, `the call names no owner` | The program names no account and no unit to act for, so it may only read what a share link opens. Report it; do not retry. |
 | `the session acts for no account and no unit` | This session cannot reach documents. Report it; do not retry. |

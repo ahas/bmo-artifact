@@ -8,11 +8,16 @@ pub mod access;
 pub mod discovery;
 pub mod editor;
 pub mod engine;
+pub mod live;
+pub mod steps;
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tokio::sync::Mutex;
+use chrono::{DateTime, SecondsFormat};
+use sha2::{Digest, Sha256};
+use tokio::sync::{Mutex, watch};
 use url::Url;
 
 use crate::settings::Settings;
@@ -38,6 +43,65 @@ pub struct Office {
   pub key: AccessKey,
   client: reqwest::Client,
   discovery: Mutex<Option<(Instant, Arc<Discovery>)>>,
+  /// How long a change made in an open file waits after each thing it shows.
+  pace: Duration,
+  /// The windows open on each kept file, by document and attachment: the browsers' sockets relayed to the engine and
+  /// the edit route's own.
+  windows: Arc<std::sync::Mutex<HashMap<(i64, i64), usize>>>,
+  /// The engine's saves of each kept file, as they reach its WOPI route.
+  saves: watch::Sender<HashMap<(i64, i64), Saves>>,
+}
+
+/// How the engine's saves of one kept file went.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Saves {
+  /// How many reached the WOPI route.
+  pub count: u64,
+  /// Whether the last one was kept.
+  pub kept: bool,
+}
+
+/// The next save of one kept file to reach the WOPI route, watched for from the moment it was made.
+pub struct NextSave {
+  file: (i64, i64),
+  before: u64,
+  saves: watch::Receiver<HashMap<(i64, i64), Saves>>,
+}
+
+impl NextSave {
+  /// Whether the next save was kept, once it reaches the route; none where the engine is gone.
+  pub async fn kept(mut self) -> Option<bool> {
+    let file = self.file;
+    let before = self.before;
+    let saves = self
+      .saves
+      .wait_for(|saves| saves.get(&file).is_some_and(|saves| saves.count > before))
+      .await
+      .ok()?;
+
+    saves.get(&file).map(|saves| saves.kept)
+  }
+}
+
+/// One window open on a kept file, counted while it stands.
+#[derive(Debug)]
+pub struct Window {
+  file: (i64, i64),
+  windows: Arc<std::sync::Mutex<HashMap<(i64, i64), usize>>>,
+}
+
+impl Drop for Window {
+  fn drop(&mut self) {
+    let mut windows = self.windows.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+
+    if let Some(count) = windows.get_mut(&self.file) {
+      *count = count.saturating_sub(1);
+
+      if *count == 0 {
+        windows.remove(&self.file);
+      }
+    }
+  }
 }
 
 impl std::fmt::Debug for Office {
@@ -85,6 +149,75 @@ impl Office {
         .build()
         .unwrap_or_default(),
       discovery: Mutex::new(None),
+      pace: Duration::from_millis(office.pace),
+      windows: Arc::default(),
+      saves: watch::Sender::new(HashMap::new()),
+    }
+  }
+
+  /// How long a change made in an open file waits after each thing it shows.
+  pub fn pace(&self) -> Duration {
+    self.pace
+  }
+
+  /// A window on a kept file, counted until it is dropped.
+  pub fn open_window(&self, document: i64, attachment: i64) -> Window {
+    let file = (document, attachment);
+
+    *self
+      .windows
+      .lock()
+      .unwrap_or_else(std::sync::PoisonError::into_inner)
+      .entry(file)
+      .or_default() += 1;
+
+    Window {
+      file,
+      windows: Arc::clone(&self.windows),
+    }
+  }
+
+  /// Whether a window stands open on a kept file.
+  pub fn window_open(&self, document: i64, attachment: i64) -> bool {
+    self
+      .windows
+      .lock()
+      .unwrap_or_else(std::sync::PoisonError::into_inner)
+      .get(&(document, attachment))
+      .is_some_and(|count| *count > 0)
+  }
+
+  /// A save of a kept file reaching the WOPI route, kept or refused.
+  pub fn note_save(&self, document: i64, attachment: i64, kept: bool) {
+    self.saves.send_modify(|saves| {
+      let saves = saves.entry((document, attachment)).or_default();
+
+      saves.count += 1;
+      saves.kept = kept;
+    });
+  }
+
+  /// The next save of a kept file to reach the WOPI route from now on.
+  pub fn next_save(&self, document: i64, attachment: i64) -> NextSave {
+    let file = (document, attachment);
+    let saves = self.saves.subscribe();
+    let before = saves.borrow().get(&file).map_or(0, |saves| saves.count);
+
+    NextSave {
+      file,
+      before,
+      saves,
+    }
+  }
+
+  /// The engine's socket address of a path under its pages' root, with its query.
+  pub fn socket_address(&self, rest: &str) -> String {
+    let address = self.engine_address(rest);
+
+    match address.split_once("://") {
+      Some(("https", rest)) => format!("wss://{rest}"),
+      Some((_, rest)) => format!("ws://{rest}"),
+      None => address,
     }
   }
 
@@ -113,6 +246,15 @@ impl Office {
     source
       .strip_prefix(&self.callback)
       .is_some_and(|rest| rest.starts_with("/wopi/documents/"))
+  }
+
+  /// The kept file one of this service's WOPI addresses names, by document and attachment.
+  pub fn file_of(&self, source: &str) -> Option<(i64, i64)> {
+    let rest = source.strip_prefix(&self.callback)?.strip_prefix("/wopi/documents/")?;
+    let (document, rest) = rest.split_once("/attachments/")?;
+    let attachment = rest.split(['/', '?']).next()?;
+
+    Some((document.parse().ok()?, attachment.parse().ok()?))
   }
 
   /// The client the engine is asked with.
@@ -162,6 +304,18 @@ impl Office {
 
     Discovery::read(&text)
   }
+}
+
+/// The moment a kept file was last written, as the engine is told it and hands it back when it saves: the second
+/// it was kept, its fraction drawn from the version its place keeps, so a file written anew within one second, or
+/// at its place without this service, reads as changed all the same.
+pub fn modified_time(kept_ms: i64, version: &str) -> String {
+  let digest = Sha256::digest(version.as_bytes());
+  let fraction = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000_000;
+
+  DateTime::from_timestamp(kept_ms.div_euclid(1000), fraction)
+    .unwrap_or_default()
+    .to_rfc3339_opts(SecondsFormat::Nanos, true)
 }
 
 /// The path of one kept file's WOPI route.

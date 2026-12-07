@@ -1,0 +1,146 @@
+{
+  "$defs": {
+    "OfficeStep": {
+      "description": "One change made in an open office file.",
+      "oneOf": [
+        {
+          "description": "Cells of a spreadsheet filled from one cell rightward and downward, row by row: a value as it is typed in a\ncell, a formula starting with `=`, an empty one clearing the cell, a null leaving it as it is.",
+          "properties": {
+            "at": {
+              "description": "The top left cell, such as `B2`.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "cells",
+              "type": "string"
+            },
+            "rows": {
+              "description": "The values, a row at a time.",
+              "items": {
+                "items": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            "sheet": {
+              "description": "The sheet's name; absent is the sheet the cursor stands on.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "at",
+            "rows"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Text found from the start of the file, matching case, and typed over where it is found: its first\noccurrence, or every one with `all`.",
+          "properties": {
+            "all": {
+              "default": false,
+              "description": "Every occurrence, not the first alone.",
+              "type": "boolean"
+            },
+            "find": {
+              "description": "The text to find, matching case.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "replace",
+              "type": "string"
+            },
+            "with": {
+              "description": "The text typed in its place, a line's end as the Enter key; empty deletes what is found.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "find",
+            "with"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The cursor moved to a sheet or slide, by its number from 1.",
+          "properties": {
+            "kind": {
+              "const": "part",
+              "type": "string"
+            },
+            "number": {
+              "description": "The sheet's or slide's number from 1, in the order the file shows them.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "number"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One of the engine's own commands, such as `.uno:Bold`, with its arguments in the engine's shape.",
+          "properties": {
+            "args": {
+              "description": "Its arguments, each by name as `{\"type\": ..., \"value\": ...}`."
+            },
+            "command": {
+              "description": "The command's name, `.uno:` and letters and digits.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "uno",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "command"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "description": "Changes made in a kept office file as one more window on it.",
+  "properties": {
+    "actorName": {
+      "description": "The name the open windows show beside the cursor the changes are made at.",
+      "type": "string"
+    },
+    "attachmentId": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "documentId": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "steps": {
+      "description": "The changes, made in order; at most 200.",
+      "items": {
+        "$ref": "#/$defs/OfficeStep"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "documentId",
+    "attachmentId",
+    "actorName",
+    "steps"
+  ],
+  "type": "object"
+}

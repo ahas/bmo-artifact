@@ -15,9 +15,9 @@ use crate::wire::{
   DocumentChange, DocumentEdits, DocumentInput, DocumentKindPage, DocumentPage, DocumentReadsPage,
   DocumentReadsQuery, DocumentsQuery, DryRunQuery, EventPage, EventsQuery, GroundStanding, Health, Import,
   ImportInput, LabelValuePage, LabelValuesQuery, MemberShare, MemberShareChange, MemberShareInput,
-  MemberSharePage, OWNER_UNIT_HEADER, PageQuery, Publication, RecentReadsPage, Reference, ReferencePage,
-  ScopeHolding, Share, ShareInput, SharePage, SharesQuery, StorageEntry, StorageInput, StoragePlaces,
-  UnitShareInput, UnitSharePage, WireError,
+  MemberSharePage, OWNER_UNIT_HEADER, OfficeEdited, OfficeEdits, PageQuery, Publication, RecentReadsPage,
+  Reference, ReferencePage, ScopeHolding, Share, ShareInput, SharePage, SharesQuery, StorageEntry,
+  StorageInput, StoragePlaces, UnitShareInput, UnitSharePage, WireError,
 };
 
 // Everything but the unreserved characters is written percent-encoded in a path segment.
@@ -341,6 +341,25 @@ impl ArtifactClient {
   ) -> Result<Attachment, ClientFailure> {
     Self::json(self.request(Method::POST, &format!("/documents/{document_id}/attachments")).json(input))
       .await
+  }
+
+  /// `POST /documents/{documentId}/attachments/{attachmentId}/office/edits`: a kept office file changed in the office
+  /// engine as one more window on it, then saved.
+  pub async fn office_edit(
+    &self,
+    document_id: i64,
+    attachment_id: i64,
+    edits: &OfficeEdits,
+  ) -> Result<OfficeEdited, ClientFailure> {
+    Self::json(
+      self
+        .request(
+          Method::POST,
+          &format!("/documents/{document_id}/attachments/{attachment_id}/office/edits"),
+        )
+        .json(edits),
+    )
+    .await
   }
 
   /// `PUT /documents/{documentId}/attachments/{attachmentId}`: a kept file replaced under its number and name.

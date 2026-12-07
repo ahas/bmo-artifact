@@ -101,6 +101,16 @@ capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
+name = "artifact_office_edit"
+title = "Change an office file live"
+description = "Change a kept office file (xlsx, docx, pptx and their kin) in the office engine, so every window open on it shows each change land at a cursor named for you, then save it."
+input = "artifact_office_edit.json"
+output = "artifact_office_edit.output.json"
+manual = "artifact_office_edit.md"
+capabilities = ["documents.file"]
+
+[[entry]]
+namespace = "artifact"
 name = "artifact_publish"
 title = "Publish a document"
 description = "File a document and answer with its permanent share link."

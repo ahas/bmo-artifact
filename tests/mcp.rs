@@ -96,7 +96,7 @@ impl Drop for Server {
 }
 
 #[test]
-fn it_lists_exactly_its_eleven_tools_at_the_repository_version() {
+fn it_lists_exactly_its_tools_at_the_repository_version() {
   let (mut server, initialized) = Server::started("http://[::1]:9");
 
   assert_eq!(initialized["result"]["serverInfo"]["name"], "bmo-artifact");
@@ -123,6 +123,7 @@ fn it_lists_exactly_its_eleven_tools_at_the_repository_version() {
       "artifact_edit",
       "artifact_file",
       "artifact_import",
+      "artifact_office_edit",
       "artifact_publish",
       "artifact_remove_attachment",
       "artifact_replace_attachment",

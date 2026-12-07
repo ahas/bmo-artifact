@@ -201,6 +201,19 @@ impl Route for ReplaceAttachment {
     let attachment = call.path_id("attachmentId").await?;
     let input: AttachmentReplacement = call.json().await?;
     let standing = call.standing();
+
+    // Bytes put under a window open on the file would be lost to its next save, or lose what it shows; the file
+    // is changed in the window instead.
+    if standing.office.window_open(id, attachment) {
+      return Err(
+        Refusal::conflict(format!(
+          "attachment {attachment} is open in the office engine; change it there through \
+           POST /documents/{id}/attachments/{attachment}/office/edits, so the open windows show the change"
+        ))
+        .into(),
+      );
+    }
+
     let owner = document(standing, id).await?.document;
     let db = standing.db().await?;
     let replaced = replace(
@@ -232,7 +245,15 @@ impl Route for ReplaceAttachment {
       parameters: vec![id_parameter("documentId"), id_parameter("attachmentId")],
       body: json_body::<AttachmentReplacement>(generator),
       answers: vec![(200, json_answer::<Attachment>(generator))],
-      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "too-large", "upstream-failed"],
+      codes: &[
+        "unauthorized",
+        "bad-request",
+        "forbidden",
+        "not-found",
+        "conflict",
+        "too-large",
+        "upstream-failed",
+      ],
     }
   }
 }
