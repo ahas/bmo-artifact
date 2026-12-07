@@ -64,7 +64,8 @@ pub fn admitted(office: &Office, rest: &str, query: Option<&str>) -> bool {
 
       office.owns_source(source)
     }
-    ["cool", _] => query.is_some_and(|query| {
+    // The first socket and the clipboard alone name the file in the query; no other engine endpoint passes this way.
+    ["cool", "ws" | "clipboard"] => query.is_some_and(|query| {
       let mut sources = url::form_urlencoded::parse(query.as_bytes())
         .filter(|(name, _)| name == "WOPISrc")
         .map(|(_, source)| source);

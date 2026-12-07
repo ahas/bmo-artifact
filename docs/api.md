@@ -362,10 +362,10 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
   service's token, so it outlives a restart. A WOPI call whose token does not open, has ended or names another
   file is 401 `unauthorized`; a save under a token that does not write, or by a reader who no longer reaches the
   document wholly, is 403 `forbidden`; a body past 64 MiB is `too-large`.
-- **The editor relay** lets through only the engine's editor files and the sockets, clipboard and files of a file
-  whose WOPI address, named in the path or as the query's one `WOPISrc`, is this service's own; every other path
-  is `not-found`. A call the engine does not answer is
-  502 `upstream-failed`.
+- **The editor relay** lets through only the engine's editor files, and the socket and files of a file whose WOPI
+  address is this service's own: named in the path, or as the one `WOPISrc` of the query of the engine's first
+  socket (`cool/ws`) and its clipboard (`cool/clipboard`); every other path is `not-found`. A call the engine
+  does not answer is 502 `upstream-failed`.
 
 ## References
 

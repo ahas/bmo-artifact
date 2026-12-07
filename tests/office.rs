@@ -111,7 +111,8 @@ fn only_the_editor_and_this_services_own_files_are_let_through() {
   assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={foreign}"))));
   assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={own}&WOPISrc={foreign}"))));
   assert!(!admitted(&office, "cool/ws", None));
-  assert!(!admitted(&office, "cool/adminws", Some("compat=")));
+  assert!(!admitted(&office, "cool/adminws", Some(&format!("WOPISrc={own}"))));
+  assert!(!admitted(&office, "cool/convert-to", Some(&format!("WOPISrc={own}"))));
 }
 
 fn urlencoding(text: &str) -> String {
