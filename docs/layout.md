@@ -43,7 +43,8 @@ src/
   kinds/                   the catalogue, and the five kinds: search, record, learning, import, page
   places/                  the place interface, the catalogue, and the three kinds: local, sharepoint, sync
   documents/
-    filing.rs              a document filed and rewritten: its row, body, references and file
+    filing.rs              a document filed, rewritten and edited: its row, body, references and file
+    editing.rs             the edits that change part of a document's words in place
     keeper.rs              a file kept beside a document, read for what it is
     page_reading.rs        an HTML page read for its title, description and words; a markdown body's description
     import.rs              a page imported whole through the page reader
@@ -85,7 +86,7 @@ client/                    the console bundle (see "The console bundle")
   app/
     pages/artifact/        the front page and the list, one document, and one shared document
     components/            the front page's parts, and the document body, its text, attachments, references, pictures and page frame
-    domain/                the service's calls through the relay, what a screen reads off a document, the text's reading
+    domain/                the service's calls through the relay, what a screen reads off a document, the text's reading, a document followed and its text changed in place
     assets/css/            the masthead's and the text's stylesheets
   shared/                  the generated API types, the head a share link previews by, and the design files read
   tests/

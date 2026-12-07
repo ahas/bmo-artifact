@@ -70,6 +70,16 @@ capabilities = ["documents.file"]
 
 [[entry]]
 namespace = "artifact"
+name = "artifact_edit"
+title = "Change part of a document"
+description = "Change part of a document in place: replace words, or put new words in beside them or at the end."
+input = "artifact_edit.json"
+output = "artifact_edit.output.json"
+manual = "artifact_edit.md"
+capabilities = ["documents.file"]
+
+[[entry]]
+namespace = "artifact"
 name = "artifact_file"
 title = "File a document"
 description = "File a document: a markdown record or learning book, or an HTML page."

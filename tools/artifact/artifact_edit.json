@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "DocumentEdit": {
+      "description": "One change made in place to a document's words: words that stand exactly once in them are replaced, or new\nwords are put in beside them or at the end.",
+      "oneOf": [
+        {
+          "description": "`find`, standing exactly once, replaced by `with`; an empty `with` takes the words away.",
+          "properties": {
+            "find": {
+              "type": "string"
+            },
+            "op": {
+              "const": "replace",
+              "type": "string"
+            },
+            "with": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "find",
+            "with"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`text` put in just before `anchor`, which stands exactly once.",
+          "properties": {
+            "anchor": {
+              "type": "string"
+            },
+            "op": {
+              "const": "insertBefore",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "anchor",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`text` put in just after `anchor`, which stands exactly once.",
+          "properties": {
+            "anchor": {
+              "type": "string"
+            },
+            "op": {
+              "const": "insertAfter",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "anchor",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`text` put in at the end.",
+          "properties": {
+            "op": {
+              "const": "append",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "text"
+          ],
+          "type": "object"
+        }
+      ]
+    }
+  },
+  "description": "A document's words changed in place under its number.",
+  "properties": {
+    "documentId": {
+      "format": "int64",
+      "type": "integer"
+    },
+    "edits": {
+      "items": {
+        "$ref": "#/$defs/DocumentEdit"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "documentId",
+    "edits"
+  ],
+  "type": "object"
+}

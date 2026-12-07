@@ -378,6 +378,106 @@
         ],
         "type": "object"
       },
+      "DocumentEdit": {
+        "description": "One change made in place to a document's words: words that stand exactly once in them are replaced, or new\nwords are put in beside them or at the end.",
+        "oneOf": [
+          {
+            "description": "`find`, standing exactly once, replaced by `with`; an empty `with` takes the words away.",
+            "properties": {
+              "find": {
+                "type": "string"
+              },
+              "op": {
+                "const": "replace",
+                "type": "string"
+              },
+              "with": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "find",
+              "with"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "`text` put in just before `anchor`, which stands exactly once.",
+            "properties": {
+              "anchor": {
+                "type": "string"
+              },
+              "op": {
+                "const": "insertBefore",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "anchor",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "`text` put in just after `anchor`, which stands exactly once.",
+            "properties": {
+              "anchor": {
+                "type": "string"
+              },
+              "op": {
+                "const": "insertAfter",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "anchor",
+              "text"
+            ],
+            "type": "object"
+          },
+          {
+            "description": "`text` put in at the end.",
+            "properties": {
+              "op": {
+                "const": "append",
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "op",
+              "text"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "DocumentEdits": {
+        "description": "Changes made in place to a document's words, in their order, each on the words the one before it left; they\nare made all together or not at all.",
+        "properties": {
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentEdit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "edits"
+        ],
+        "type": "object"
+      },
       "DocumentInput": {
         "description": "A document to file.",
         "properties": {
@@ -2597,6 +2697,127 @@
           "unauthorized",
           "bad-request",
           "not-found",
+          "upstream-failed",
+          "forbidden"
+        ],
+        "x-console": "screen"
+      }
+    },
+    "/documents/{documentId}/edits": {
+      "post": {
+        "operationId": "editDocumentsByDocumentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentEdits"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            },
+            "description": "Change a document's words in place: replace words, or put new ones in beside them or at the end."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Change a document's words in place: replace words, or put new ones in beside them or at the end.",
+        "tags": [
+          "documents"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "forbidden",
+          "not-found",
+          "conflict",
+          "upstream-failed"
+        ],
+        "x-console": "closed"
+      }
+    },
+    "/documents/{documentId}/events": {
+      "get": {
+        "operationId": "listDocumentsEventsByDocumentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The event to resume after, by its number.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "description": "The event to resume after, by its number.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The event to resume after.",
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "One document's changes as server-sent events, for whoever reads it."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "One document's changes as server-sent events, for whoever reads it.",
+        "tags": [
+          "events"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "not-found",
+          "gone",
           "upstream-failed",
           "forbidden"
         ],
@@ -5355,6 +5576,34 @@
         "$ref": "#/components/schemas/DocumentPage"
       },
       "route": "GET /documents"
+    },
+    {
+      "description": "Change part of a document in place: replace words, or put new words in beside them or at the end.",
+      "input": {
+        "description": "A document's words changed in place under its number.",
+        "properties": {
+          "documentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "edits": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentEdit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "documentId",
+          "edits"
+        ],
+        "type": "object"
+      },
+      "name": "artifact_edit",
+      "output": {
+        "$ref": "#/components/schemas/Document"
+      },
+      "route": "POST /documents/{documentId}/edits"
     },
     {
       "description": "File a document: a markdown record or learning book, or an HTML page.",

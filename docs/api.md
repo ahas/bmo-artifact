@@ -208,6 +208,7 @@ blank `key` is refused `bad-request`. The values are the callers' own strings, m
 | `POST /documents` | `kind`, `title`, `body?`, `html?`, `scope?`, `actorName`, `labels`, `description?` | 201, the document |
 | `GET /documents/{documentId}` | | 200, the document |
 | `PATCH /documents/{documentId}` | `title?`, `body?`, `html?`, `labels` | 200, the document |
+| `POST /documents/{documentId}/edits` | `edits` | 200, the document |
 | `DELETE /documents/{documentId}` | | 204 |
 | `GET /documents/{documentId}/content` | query `scheme?`, `download?` | 200, the file |
 | `GET /documents/{documentId}/picture` | query `width?` | 200, the cover picture as JPEG |
@@ -236,6 +237,14 @@ blank `key` is refused `bad-request`. The values are the callers' own strings, m
   `labels` replaces the labels whole; a `title`, `body` or `html` given replaces that one, and its
   references are read again from a new body. A body for a page or HTML for any other kind is refused
   409 `conflict`.
+- **`POST /documents/{documentId}/edits` changes part of its file in place,** title, labels, attachments and
+  share links kept. Each edit is `replace` (`find`, `with`), `insertBefore` or `insertAfter` (`anchor`, `text`)
+  or `append` (`text`), made in order on the words the one before left; the words `find` or `anchor` names
+  must stand exactly once in the file, its markdown or its page's HTML. The edits are made all together or not
+  at all, under a hold on the document's row, and the description and references are read again as a rewrite
+  reads them. Refused 409 `conflict`, naming the edit by its place, for words that stand nowhere or more than
+  once and for a document keeping no text file, and `bad-request` for no edits, empty words to find or a body
+  left empty. Only a reader who reaches the document wholly edits it. It is a `document.changed`.
 - **`DELETE /documents/{documentId}` lets go of the document** as letting go of its scope lets go of each it
   holds (「Scopes」): its row, its labels, its files, attachments and references, its member and unit shares, and its
   share link, which leaves its note behind. A reading issued for it opens nothing after. An import that filed it keeps its own
@@ -698,6 +707,12 @@ value is written.
 - **Only the platform administrator's account** reads the events, which carry every document filed or changed
   (「Readers」): every other reader, a unit reader and a call naming no owner among them, is refused 403
   `forbidden`.
+- **`GET /documents/{documentId}/events`** is one document's stream, open to every reader of that document and
+  404 `not-found` to anyone else: the events of its own kinds that name it, `document.*` by `id` and
+  `attachment.*` by `documentId`, in the same frames. A `document.created` or `document.changed` carries the
+  document as the reader reads it at that moment. Opened with no cursor it starts at what comes next; it
+  resumes as `GET /events` does, and ends after `document.deleted`, or once the reader no longer reads the
+  document. The console's document screen follows it.
 - **`GET /events`** is the stream, as server-sent events, each `event` its kind, `id` its number and `data`
   `{"id", "kind", "at", "data"}`; asked with `Accept: application/json` it answers a page of the same
   events, oldest first.
@@ -856,6 +871,7 @@ after. A page's files and every file that is no picture are attached as handed.
 | `artifact_publish` | `POST /publications` | `title`, `description?`, `body` or `path`, `kind?`, `scope?`, `actorName` | the document and its permanent link |
 | `artifact_document` | `GET /documents/{documentId}` | `documentId` | the document |
 | `artifact_rewrite` | `PATCH /documents/{documentId}` | `documentId` and the route's body | the document |
+| `artifact_edit` | `POST /documents/{documentId}/edits` | `documentId` and the route's body | the document |
 | `artifact_content` | `GET /documents/{documentId}/content` | `documentId` | `content`, the file in base64, and `mediaType` |
 | `artifact_attach` | `POST /documents/{documentId}/attachments` | `documentId` and the route's body | the attachment |
 | `artifact_attachments` | `GET /documents/{documentId}/attachments` | `documentId` and the route's query | a page of attachments |
@@ -945,8 +961,8 @@ flowchart TD
 
 - **The declaration.** The bundle `artifact`, its menu title the key `artifact.title.screen`, its icon, its
   screens under `/artifact`, the former screen path `/archive`, the service `artifact`, the role `member`,
-  and the API prefix left at its default. No screen needs the owner key, reads the event stream or opens a
-  socket, and no event is raised as a notice.
+  and the API prefix left at its default. The document screen reads that document's event stream
+  (「Events」); no screen needs the owner key or opens a socket, and no event is raised as a notice.
 - **The app.** The service name `artifact` is the key of the Artifact app the screens are, which a person's
   settings switch on and off on the account service's delegation chain. The service ships no tool, so its
   deployment publishes the app from `deploy/app.toml`, the `[app]` table alone, offered and on by default, with
@@ -964,7 +980,7 @@ flowchart TD
   is refused 401 `unauthorized` on every route, and the face's routes are `no-route` to the service's token,
   so a console leaves the service out.
 - **The routes the screens use** are the reads of documents, their content, pictures, attachments,
-  references, kinds and label values, the keeping of a read and the documents most read, the reading, making and ending of share links, the reading, granting,
+  references, kinds and label values, one document's event stream, the keeping of a read and the documents most read, the reading, making and ending of share links, the reading, granting,
   changing and taking back of member shares, and the reading of the owner's company's units and the reading, granting
   and taking back of unit shares; the share reads and the share head are reached as well. Past the
   face's guard, each route reads for the reader 「Readers」 states. The face's guard holds the console's calls to them; the service's token

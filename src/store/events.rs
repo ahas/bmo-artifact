@@ -84,6 +84,40 @@ pub async fn after<C: ConnectionTrait>(
     ],
   )
   .await?;
+
+  paged(&rows, limit)
+}
+
+/// The events after `after` about one document, oldest first, at most `limit`; and whether more stand past them.
+/// `fields` names, for each kind that is about one document, the field of its data that holds the document's
+/// number.
+pub async fn of_document<C: ConnectionTrait>(
+  db: &C,
+  after: i64,
+  document: i64,
+  fields: &[(&str, &str)],
+  limit: i64,
+) -> Result<(Vec<Event>, bool), Refusal> {
+  let fields: Value = fields
+    .iter()
+    .map(|(kind, field)| serde_json::json!({ "kind": kind, "field": field }))
+    .collect();
+  let rows = all(
+    db,
+    r#"SELECT e."id", e."kind", e."at", e."data"::text AS "data" FROM "events" e
+        WHERE e."id" > $1
+          AND EXISTS (SELECT 1 FROM jsonb_to_recordset($2::text::jsonb) AS f("kind" text, "field" text)
+                       WHERE f."kind" = e."kind" AND e."data" ->> f."field" = $3::bigint::text)
+        ORDER BY e."id" LIMIT $4"#,
+    vec![after.into(), fields.to_string().into(), document.into(), (limit + 1).into()],
+  )
+  .await?;
+
+  paged(&rows, limit)
+}
+
+// Rows of events read as a page of at most `limit`, and whether more stood past it.
+fn paged(rows: &[sea_orm::QueryResult], limit: i64) -> Result<(Vec<Event>, bool), Refusal> {
   let mut events = rows
     .iter()
     .map(|row| {

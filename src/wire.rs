@@ -84,6 +84,15 @@ pub struct EventsQuery {
   pub scope: Option<String>,
 }
 
+/// What `GET /documents/{documentId}/events` is resumed by.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentEventsQuery {
+  /// The event to resume after, by its number.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub after: Option<i64>,
+}
+
 /// One document.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -375,6 +384,29 @@ pub struct DocumentChange {
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub html: Option<String>,
   pub labels: Labels,
+}
+
+/// One change made in place to a document's words: words that stand exactly once in them are replaced, or new
+/// words are put in beside them or at the end.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum DocumentEdit {
+  /// `find`, standing exactly once, replaced by `with`; an empty `with` takes the words away.
+  Replace { find: String, with: String },
+  /// `text` put in just before `anchor`, which stands exactly once.
+  InsertBefore { anchor: String, text: String },
+  /// `text` put in just after `anchor`, which stands exactly once.
+  InsertAfter { anchor: String, text: String },
+  /// `text` put in at the end.
+  Append { text: String },
+}
+
+/// Changes made in place to a document's words, in their order, each on the words the one before it left; they
+/// are made all together or not at all.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentEdits {
+  pub edits: Vec<DocumentEdit>,
 }
 
 /// How a file is sent.

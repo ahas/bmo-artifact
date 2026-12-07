@@ -55,6 +55,29 @@ impl EventKind {
       Self::ImportChanged => "import.changed",
     }
   }
+
+  /// The field of its data that holds the number of the document it is about; none for a kind about no one
+  /// document.
+  pub fn document_field(self) -> Option<&'static str> {
+    match self {
+      Self::DocumentCreated | Self::DocumentChanged | Self::DocumentDeleted => Some("id"),
+      Self::AttachmentCreated | Self::AttachmentReplaced | Self::AttachmentDeleted => Some("documentId"),
+      Self::ShareCreated | Self::ShareDeleted | Self::ImportCreated | Self::ImportChanged => None,
+    }
+  }
+
+  /// Each kind about one document, with the field of its data that holds the document's number.
+  pub fn document_fields() -> Vec<(&'static str, &'static str)> {
+    Self::ALL
+      .iter()
+      .filter_map(|kind| kind.document_field().map(|field| (kind.name(), field)))
+      .collect()
+  }
+
+  /// The kind its stream name names.
+  pub fn named(name: &str) -> Option<Self> {
+    Self::ALL.into_iter().find(|kind| kind.name() == name)
+  }
 }
 
 /// Where events are published: the store keeps each, and the newest number wakes every reader.

@@ -15,8 +15,8 @@ use crate::kinds::{Kind, kind};
 use crate::plumbing::http::BODY_LIMIT;
 use crate::wire::{
   Attachment, AttachmentInput, AttachmentPage, AttachmentReplacement, ContentQuery, Document,
-  DocumentChange, DocumentInput, DocumentPage, DocumentsQuery, Import, ImportInput, Labels, PageQuery,
-  Publication, Share, ShareInput, SharePage, SharesQuery,
+  DocumentChange, DocumentEdits, DocumentInput, DocumentPage, DocumentsQuery, Import, ImportInput, Labels,
+  PageQuery, Publication, Share, ShareInput, SharePage, SharesQuery,
 };
 
 /// One document, by its number.
@@ -65,6 +65,15 @@ pub struct RewriteInput {
   pub document_id: i64,
   #[serde(flatten)]
   pub change: DocumentChange,
+}
+
+/// A document's words changed in place under its number.
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EditInput {
+  pub document_id: i64,
+  #[serde(flatten)]
+  pub edits: DocumentEdits,
 }
 
 /// A document's file, in base64.
@@ -264,6 +273,19 @@ fn rewrite() -> ArtifactTool {
 }
 
 crate::tool!(rewrite);
+
+fn edit() -> ArtifactTool {
+  ArtifactTool::new(
+    "artifact_edit",
+    "Change part of a document in place: replace words, or put new words in beside them or at the end.",
+    "POST /documents/{documentId}/edits",
+    |client, input: EditInput| async move {
+      Ok::<Document, ToolFailure>(client.edit(input.document_id, &input.edits).await?)
+    },
+  )
+}
+
+crate::tool!(edit);
 
 fn content() -> ArtifactTool {
   ArtifactTool::new(

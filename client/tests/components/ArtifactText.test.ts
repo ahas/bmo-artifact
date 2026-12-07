@@ -15,8 +15,8 @@ const config = await read("../../nuxt.config.ts");
 
 describe("a finding's text", () => {
   test("stands as the markdown it was answered as until there is HTML to stand instead", () => {
-    expect(template).toContain('<div v-if="html === null" v-bind="$attrs" class="break-words whitespace-pre-wrap">{{ props.markdown }}</div>');
-    expect(template).toMatch(/<div\s+v-else\s+ref="shown"\s+v-bind="\$attrs"\s+class="markdown markdown--finding"[^>]*\sv-html="html"\s*\/>/);
+    expect(template).toContain('<div v-if="drawn === null" v-bind="$attrs" class="break-words whitespace-pre-wrap">{{ props.markdown }}</div>');
+    expect(template).toMatch(/<div\s+v-else\s+ref="shown"\s+v-bind="\$attrs"\s+class="markdown markdown--finding"[^>]*\sv-html="drawn"\s*\/>/);
   });
 
   // A fenced block's copy button is drawn with the text, so the press on it is taken where the text
@@ -30,19 +30,30 @@ describe("a finding's text", () => {
 
   test("says when its formatted form is on the page, with the element that holds it", () => {
     expect(script).toContain("defineEmits<{ rendered: [element: HTMLElement] }>()");
-    expect(script).toContain('emit("rendered", shown.value)');
+    expect(script).toContain('emit("rendered", root)');
   });
 
   test("draws the diagrams in its text once it is on the page, and again when the theme switches", () => {
     expect(script).toContain('import { drawDiagrams } from "bmo-ui/app/domain/diagram";');
-    expect(script).toContain("void drawDiagrams(shown.value, dark.value);");
+    expect(script).toContain("void drawDiagrams(root, dark.value);");
     expect(script).toContain("void drawDiagrams(shown.value, inDark);");
   });
 
   test("colours its code blocks when it is mounted with its HTML already drawn, and lets them go as the text is replaced or leaves", () => {
-    expect(script).toContain("colourCode(shown.value, dark.value);");
+    expect(script).toContain("colourCode(root, dark.value);");
     expect(script).toContain('{ flush: "post", immediate: true }');
-    expect(script.match(/forgetCode\(shown\.value\)/g)).toHaveLength(2);
+    expect(script).toContain("forgetCode(root);");
+    expect(script).toContain("for (const block of changed.removed) forgetCode(block);");
+    expect(script).toContain("forgetCode(shown.value);");
+  });
+
+  // A text already on the page that changes is changed block by block, so the blocks that did not change keep what
+  // was drawn into them, and only a text that cannot be is drawn whole (docs/artifact.md, "Where a person reads it").
+  test("changes in place once it is on the page, keeping the blocks still standing, and draws whole otherwise", () => {
+    expect(script).toContain('import { changeInPlace, rememberBlocks } from "../domain/text-changes";');
+    expect(script).toContain("changeInPlace(root, value)");
+    expect(script).toContain("keepBlocks(changed.added);");
+    expect(script).toContain("rememberBlocks(shown.value);");
   });
 
   test("fills the places the reading left with the bundle's own fold, gallery and map", () => {

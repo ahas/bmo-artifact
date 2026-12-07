@@ -214,6 +214,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{documentId}/edits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change a document's words in place: replace words, or put new ones in beside them or at the end. */
+        post: operations["editDocumentsByDocumentId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/documents/{documentId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One document's changes as server-sent events, for whoever reads it. */
+        get: operations["listDocumentsEventsByDocumentId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{documentId}/members": {
         parameters: {
             query?: never;
@@ -1045,6 +1079,37 @@ export interface components {
                 [key: string]: string;
             };
             title?: string | null;
+        };
+        /**
+         * @description One change made in place to a document's words: words that stand exactly once in them are replaced, or new
+         *     words are put in beside them or at the end.
+         */
+        DocumentEdit: {
+            find: string;
+            /** @constant */
+            op: "replace";
+            with: string;
+        } | {
+            anchor: string;
+            /** @constant */
+            op: "insertBefore";
+            text: string;
+        } | {
+            anchor: string;
+            /** @constant */
+            op: "insertAfter";
+            text: string;
+        } | {
+            /** @constant */
+            op: "append";
+            text: string;
+        };
+        /**
+         * @description Changes made in place to a document's words, in their order, each on the words the one before it left; they
+         *     are made all together or not at all.
+         */
+        DocumentEdits: {
+            edits: components["schemas"]["DocumentEdit"][];
         };
         /** @description A document to file. */
         DocumentInput: {
@@ -1993,6 +2058,62 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    editDocumentsByDocumentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentEdits"];
+            };
+        };
+        responses: {
+            /** @description Change a document's words in place: replace words, or put new ones in beside them or at the end. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDocumentsEventsByDocumentId: {
+        parameters: {
+            query?: {
+                /** @description The event to resume after, by its number. */
+                after?: number | null;
+            };
+            header?: {
+                /** @description The event to resume after. */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                documentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One document's changes as server-sent events, for whoever reads it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             default: components["responses"]["Error"];

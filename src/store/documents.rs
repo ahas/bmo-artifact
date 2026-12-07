@@ -128,6 +128,14 @@ pub async fn read<C: ConnectionTrait>(db: &C, id: i64) -> Result<Option<Row>, Re
   .transpose()
 }
 
+/// One document's row held for the rest of the transaction `db` stands in, so a second change waits for the first
+/// to be written before it reads what it changes.
+pub async fn hold<C: ConnectionTrait>(db: &C, id: i64) -> Result<(), Refusal> {
+  run(db, r#"SELECT 1 FROM "searches" WHERE "id" = $1 FOR UPDATE"#, vec![id.into()])
+    .await
+    .map(drop)
+}
+
 /// One page of documents, newest first, filtered in the reading itself; and whether more stand past it.
 /// A row that left no document is never listed. It holds the documents the `reader` reads alone, each with the
 /// permission it is read under where it reads it alone.

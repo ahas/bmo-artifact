@@ -238,6 +238,10 @@ settings; no other unit reads or writes the database, and no other unit writes a
   order it makes them, titled by the words the link is written as.
 - **A rewrite** keeps the document's number, its attachments and its share links. Its labels are replaced
   whole; a title, body or HTML given replaces its own, and a new body's references replace the old ones.
+- **An edit** changes part of a document's file in place, as replacing words or putting new words before them,
+  after them or at the end, each on words that stand exactly once in the file, all together or not at all; its
+  title, labels, attachments and links stay, and its description and references are read again. It is how an
+  agent changes a document already filed, so a reader who has it open sees only the changed part change.
 
 ## Attachments
 
@@ -734,6 +738,12 @@ its name stands among them too, so it can be saved.
     other document; a page fills the window. With no row of the screen's over it, a markdown document's masthead
     holds on a row under its title the one action a holder of the link has, opening its referred pages where they
     do not stand beside it.
+- **A document open follows its changes.** The document's screen reads its event stream (docs/api.md,
+  「Events」) and, on a change, reads the document again in place, with no reload. A markdown text changes block by block: a paragraph, picture or heading that did not change keeps its
+  element and what was drawn into it, a block put in place of one that went lights up in the console's colour
+  and fades, and a block put in beside the others comes in where it stands; with reduced motion they are marked
+  without moving. A page is drawn again in its frame. A stream that ends is opened again once the document still
+  reads, and the screen stops following once it no longer does.
 - **The front page** shows what is new and what is read, the way a portal's front page does, laid out by the
   width the screen is given rather than the window's, so a console's side menu opened or folded lays it out
   again.

@@ -6,6 +6,7 @@
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
 
+use super::editing;
 use super::page_reading::{
   PICTURE_STEM, collapsed, cut_description, markdown_description, page_description, read_html,
 };
@@ -15,7 +16,7 @@ use crate::places::{Located, Places};
 use crate::store::documents::{self, NewRow};
 use crate::store::reach::Owner;
 use crate::store::references;
-use crate::wire::{DocumentChange, DocumentInput};
+use crate::wire::{DocumentChange, DocumentEdit, DocumentInput};
 
 /// The file a markdown document reads from, under its folder.
 pub const MARKDOWN_FILE: &str = "document.md";
@@ -287,6 +288,45 @@ pub async fn rewrite(
     documents::set_file(&tx, id, &at.path()).await?;
   }
 
+  tx.commit().await?;
+
+  Ok(())
+}
+
+/// A document's words changed in place under its number: the changes made on its file as it stands, in their
+/// order, its row held so no other change comes between the reading and the writing; its title, labels,
+/// attachments and links stay, and its description and references are read again as a rewrite reads them. A
+/// change whose words stand nowhere or more than once refuses them all, and nothing is written.
+pub async fn edit(
+  db: &DatabaseConnection,
+  places: &Places,
+  id: i64,
+  edits: &[DocumentEdit],
+) -> Result<(), Refusal> {
+  let tx = db.begin().await?;
+
+  documents::hold(&tx, id).await?;
+
+  let row = documents::read(&tx, id)
+    .await?
+    .ok_or_else(|| Refusal::absent(format!("there is no document {id}")))?;
+  let kind = kinds::kind(Some(&row.document.kind));
+  let path = row.file.as_deref().ok_or_else(|| {
+    Refusal::conflict(format!("document {id} keeps no file to change in place: rewrite it whole"))
+  })?;
+  let at = places.locate(row.storage.as_ref(), row.document.owner.as_deref(), path)?;
+  let text = String::from_utf8(at.whole().await?)
+    .map_err(|_| Refusal::conflict(format!("document {id} is not text: rewrite it whole")))?;
+  let edited = editing::applied(&text, edits)?;
+  let written = if kind.hosted() {
+    page(Some(&row.document.title), &edited)?
+  } else {
+    markdown(&row.document.title, &edited)?
+  };
+
+  documents::rewrite(&tx, id, None, &row.document.labels, Some(written.description.as_deref())).await?;
+  write_body(&tx, id, &written).await?;
+  write_file(&at, &written).await?;
   tx.commit().await?;
 
   Ok(())

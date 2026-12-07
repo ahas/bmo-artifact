@@ -30,7 +30,7 @@ pub fn declaration(calls: &[String]) -> Value {
     "serviceName": "artifact",
     "role": "member",
     "ownerKey": false,
-    "events": false,
+    "events": true,
     "websocket": false,
     "pushKinds": [],
     "shareReads": SHARE_READS,

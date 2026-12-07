@@ -25,7 +25,7 @@ describe("a page's sounds", () => {
     expect(framing).toContain('page()({ scheme: schemeOf(dark.value ? "dark" : "light"), language: locale.value })');
     expect(frame).toContain("useFramedPage(() => props.page)");
     expect(screen).toContain("const page: PageServed = (asked) => contentAddress(documentId.value, asked);");
-    expect(templateOf(screen)).toContain('<ArtifactPageFrame v-else-if="hosted" :title="held.document.title" :labels="held.document.labels" :page="page" />');
+    expect(templateOf(screen)).toContain('<ArtifactPageFrame v-else-if="hosted" :key="held.document.changedAt" :title="held.document.title" :labels="held.document.labels" :page="page" />');
     expect(templateOf(shared)).toContain(':page="(asked) => sharedContentAddress(token, asked)"');
   });
 });

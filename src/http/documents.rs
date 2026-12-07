@@ -1,5 +1,5 @@
 //! The documents (`docs/api.md`, "Documents"): the list with its filters, a document filed, read,
-//! rewritten and let go of, its file and its cover picture.
+//! rewritten, edited in place and let go of, its file and its cover picture.
 
 use axum::body::Body;
 use axum::http::{HeaderValue, Method, StatusCode, header};
@@ -24,7 +24,8 @@ use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer
 use crate::plumbing::openapi::{Operation, bytes_answer, id_parameter, json_answer, json_body, query};
 use crate::store::{attachments, documents, page_limit};
 use crate::wire::{
-  ContentQuery, Document, DocumentChange, DocumentInput, DocumentPage, DocumentsQuery, PictureQuery,
+  ContentQuery, Document, DocumentChange, DocumentEdits, DocumentInput, DocumentPage, DocumentsQuery,
+  PictureQuery,
 };
 
 /// What a document that does not stand answers.
@@ -174,6 +175,45 @@ impl Route for ChangeDocument {
 }
 
 crate::route!(ChangeDocument);
+
+pub struct EditDocument;
+
+impl Route for EditDocument {
+  const METHOD: Method = Method::POST;
+  const PATH: &'static str = "/documents/{documentId}/edits";
+
+  async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
+    let id = kept(&mut call).await?;
+    let asked: DocumentEdits = call.json().await?;
+    let standing = call.standing();
+    let db = standing.db().await?;
+
+    filing::edit(db, &standing.places, id, &asked.edits).await?;
+
+    let changed = document(standing, id).await?.document;
+
+    standing
+      .events
+      .publish(db, EventKind::DocumentChanged, changed.scope.as_deref(), &changed)
+      .await?;
+
+    Ok(answer(StatusCode::OK, &changed))
+  }
+
+  fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
+    Operation {
+      id: "editDocumentsByDocumentId",
+      tag: "documents",
+      summary: "Change a document's words in place: replace words, or put new ones in beside them or at the end.",
+      parameters: vec![id_parameter("documentId")],
+      body: json_body::<DocumentEdits>(generator),
+      answers: vec![(200, json_answer::<Document>(generator))],
+      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "conflict", "upstream-failed"],
+    }
+  }
+}
+
+crate::route!(EditDocument);
 
 /// One document let go of with its files, attachments, references and share link, each link a
 /// `share.deleted` and the document a `document.deleted` under the scope it was held in.

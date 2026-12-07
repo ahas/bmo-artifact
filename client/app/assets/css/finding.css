@@ -420,3 +420,51 @@
 .dark .markdown.markdown--finding .search-fall {
   color: var(--color-blue-300);
 }
+
+/* A block changed while the text is read lights up once in the console's primary colour and fades back, and a
+   block that came beside the others unfolds where it lands, so the reader sees what moved without looking for it
+   (docs/artifact.md, "Where a person reads it"). A reader who asks for less motion sees the light alone, held a
+   moment, with nothing moving. */
+/* How long a block changed or put in stays lit before its light fades: a highlight held to be read, no movement. */
+.markdown.markdown--finding {
+  --finding-lit: 1.6s;
+}
+
+@keyframes finding-changed {
+  from {
+    background-color: color-mix(in oklab, var(--ui-primary) 22%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+/* A block put in among the others unfolds its height from nothing where it lands, its words laid out whole and
+   only clipped, so the blocks after it close up rather than jump. */
+@keyframes finding-arrived {
+  from {
+    height: 0;
+    margin-block: 0;
+  }
+}
+
+.markdown.markdown--finding > [data-text-changed] {
+  border-radius: var(--ui-radius);
+  animation: finding-changed var(--finding-lit) var(--bmo-ease-exit);
+}
+
+.markdown.markdown--finding > [data-text-arrived] {
+  border-radius: var(--ui-radius);
+  overflow: clip;
+  interpolate-size: allow-keywords;
+  animation:
+    finding-arrived var(--bmo-motion-unfold) var(--bmo-ease-enter),
+    finding-changed var(--finding-lit) var(--bmo-ease-exit);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .markdown.markdown--finding > [data-text-arrived],
+  .markdown.markdown--finding > [data-text-changed] {
+    animation: finding-changed var(--finding-lit) step-end;
+  }
+}

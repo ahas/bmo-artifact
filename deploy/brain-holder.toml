@@ -5,5 +5,5 @@ held_by = "artifact"
 [[memory]]
 key = "artifact.when"
 type = "tip"
-recall_condition = "a document or report for a person"
-text = "File it with artifact_publish and hand over the share link, never the file."
+recall_condition = "a document or report for a person, or a change to one already filed"
+text = "File it with artifact_publish and hand over the share link, never the file; change one already filed with artifact_edit, replacing or inserting only the changed part, never filing it again or rewriting it whole."

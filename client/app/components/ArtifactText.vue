@@ -3,7 +3,7 @@
        the server draws and what the browser draws on its first pass, so the two agree and the place
        is never empty. The HTML replaces it once the reading has arrived, and only ever after
        cleaning. -->
-  <div v-if="html === null" v-bind="$attrs" class="break-words whitespace-pre-wrap">{{ props.markdown }}</div>
+  <div v-if="drawn === null" v-bind="$attrs" class="break-words whitespace-pre-wrap">{{ props.markdown }}</div>
   <div
     v-else
     ref="shown"
@@ -12,7 +12,7 @@
     @click="onPress"
     @pointerover="onPointerOver"
     @pointerout="onPointerOut"
-    v-html="html"
+    v-html="drawn"
   />
 
   <!-- The blocks markdown has no form for, each drawn with its component into the place the reading
@@ -61,6 +61,7 @@ import { backMarkAt, citeId, entryId, markAt, sourceOf } from "../domain/footnot
 import { FINDING_BLOCK_PLACES, findingBlock } from "../domain/finding-blocks";
 import { findingReading, loadFindingReading } from "../domain/finding-load";
 import { drawKeptPictures } from "../domain/drawn-pictures";
+import { changeInPlace, rememberBlocks } from "../domain/text-changes";
 
 import type { FindingBlock } from "../domain/finding-blocks";
 import type { ImageSource } from "../domain/finding-markdown";
@@ -104,6 +105,20 @@ const html = computed<string | null>(() =>
   reading.value === null ? null : reading.value.renderFinding(t, props.markdown, { images: props.images, files: props.files, slugs: props.slugs })
 );
 
+// The HTML on the page. A text already on the page that changes is changed in place, block by block, so what did
+// not change stays as it was drawn and the reader sees only the changed blocks change (domain/text-changes); a
+// text drawn for the first time, or one that cannot be changed in place, is drawn whole.
+const drawn = shallowRef<string | null>(null);
+
+// What is drawn into the text once it stands on the page: its blocks, its diagrams, its code's colours and its
+// pictures' copies. Each of these passes over what it has already drawn.
+function drawInto(root: HTMLElement): void {
+  emit("rendered", root);
+  void drawDiagrams(root, dark.value);
+  colourCode(root, dark.value);
+  drawKeptPictures(root);
+}
+
 watch(
   html,
   async (value) => {
@@ -111,14 +126,41 @@ watch(
       return;
     }
 
+    // Let the text's state stand before it is read: the first call comes while the component is still being set up.
+    await nextTick();
+
+    if (value !== html.value) {
+      return;
+    }
+
+    const root = shown.value;
+    const changed = root === null || drawn.value === null ? null : changeInPlace(root, value);
+
+    if (root !== null && changed !== null) {
+      for (const block of changed.removed) forgetCode(block);
+
+      keepBlocks(changed.added);
+
+      if (sourceMark.value !== null && !sourceMark.value.isConnected) closeSource();
+
+      drawInto(root);
+      return;
+    }
+
+    blocks.value = [];
+    closeSource();
+
+    if (root !== null) {
+      forgetCode(root);
+    }
+
+    drawn.value = value;
     await nextTick();
 
     if (shown.value !== null) {
+      rememberBlocks(shown.value);
       fillBlocks(shown.value);
-      emit("rendered", shown.value);
-      void drawDiagrams(shown.value, dark.value);
-      colourCode(shown.value, dark.value);
-      drawKeptPictures(shown.value);
+      drawInto(shown.value);
     }
   },
   // A text mounted once the reading is already in the browser has its HTML from the start, so the
@@ -129,11 +171,13 @@ watch(
 // The blocks — a fold, a gallery, a map — stand in the text as places the reading left, each filled
 // with its component once the text is on the page: what the reading wrote into a place is read off it
 // and cleared, and the component is teleported in. The places live in the text's own HTML, which the
-// next rendering replaces whole, so the blocks are let go before that happens.
+// next rendering replaces whole, so the blocks are let go before that happens. A text changed in place keeps the
+// blocks still standing in it and fills those of the blocks that came.
 const blocks = shallowRef<{ key: number; place: HTMLElement; block: FindingBlock }[]>([]);
+let blockKey = 0;
 
-function fillBlocks(root: HTMLElement): void {
-  blocks.value = [...root.querySelectorAll<HTMLElement>(FINDING_BLOCK_PLACES)].flatMap((place, key) => {
+function filled(places: HTMLElement[]): { key: number; place: HTMLElement; block: FindingBlock }[] {
+  return places.flatMap((place) => {
     const block = findingBlock(place);
 
     if (block === null) {
@@ -142,8 +186,21 @@ function fillBlocks(root: HTMLElement): void {
 
     place.replaceChildren();
 
-    return [{ key, place, block }];
+    return [{ key: blockKey++, place, block }];
   });
+}
+
+function fillBlocks(root: HTMLElement): void {
+  blocks.value = filled([...root.querySelectorAll<HTMLElement>(FINDING_BLOCK_PLACES)]);
+}
+
+function keepBlocks(added: HTMLElement[]): void {
+  const places = added.flatMap((block) => [
+    ...(block.matches(FINDING_BLOCK_PLACES) ? [block] : []),
+    ...block.querySelectorAll<HTMLElement>(FINDING_BLOCK_PLACES)
+  ]);
+
+  blocks.value = [...blocks.value.filter((standing) => standing.place.isConnected), ...filled(places)];
 }
 
 // A footnote mark brings its source forward in a popover over it, above where there is room. A pointer
@@ -308,21 +365,6 @@ watch(shown, (element, before) => {
     element?.addEventListener(name, keepForMark, true);
   }
 });
-
-// The code blocks of the text being replaced, or leaving with this component, are let go of too, and so
-// is the source of a mark the new text no longer holds.
-watch(
-  html,
-  () => {
-    blocks.value = [];
-    closeSource();
-
-    if (shown.value !== null) {
-      forgetCode(shown.value);
-    }
-  },
-  { flush: "pre" }
-);
 
 onBeforeUnmount(() => {
   stopHoverTimer();

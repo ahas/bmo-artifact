@@ -2,6 +2,7 @@
 //! (`docs/api.md`), and the way a kept file goes out on the wire.
 
 pub mod attachments;
+pub mod document_events;
 pub mod document_kinds;
 pub mod documents;
 pub mod drawn_copies;

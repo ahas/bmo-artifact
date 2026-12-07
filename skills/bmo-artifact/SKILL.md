@@ -1,6 +1,6 @@
 ---
 name: bmo-artifact
-description: How the artifact tools file a document for a person and hand it over by its link, how its pictures go in its body, how labels are set and a filed topic is rewritten, the plain-writing habits a document avoids, and each tool's required arguments and refusals.
+description: How the artifact tools file a document for a person and hand it over by its link, how its pictures go in its body, how labels are set and a filed document is changed in place, the plain-writing habits a document avoids, and each tool's required arguments and refusals.
 ---
 
 # bmo-artifact
@@ -17,7 +17,8 @@ documents of the account your session acts for; nobody else reads them until the
 |---|---|---|
 | `artifact/artifact_publish` | File a document and answer with its permanent link | `title`, `actorName`, and `body` |
 | `artifact/artifact_file` | File a document, with labels, and no link | `body`: an object holding `kind`, `title`, `actorName` |
-| `artifact/artifact_rewrite` | Rewrite a document under its number | `documentId`, `labels` |
+| `artifact/artifact_edit` | Change part of a document in place: replace words, put new ones in | `documentId`, `edits` |
+| `artifact/artifact_rewrite` | Rewrite a document whole under its number, or change its title or labels | `documentId`, `labels` |
 | `artifact/artifact_attach` | Attach a file | `documentId`, `name`, `mediaType`, `content` (base64) |
 | `artifact/artifact_attachments` | List a document's attachments, paged | `documentId` |
 | `artifact/artifact_replace_attachment` | Replace a kept file under its number and name | `documentId`, `attachmentId`, `content` (base64) |
@@ -41,15 +42,30 @@ but the tool host refuses it: pass the words as `body`.
    the ask, or the earlier document it follows, named and linked. Never open the body with the document's title
    as a heading: the title stands above the body on every screen, so a body that repeats it shows it twice.
 2. Search first: `bmo use artifact/artifact_search --json '{"q": "<its topic>"}'`. Change a topic already filed
-   in its document, never file it again: `artifact/artifact_rewrite` with `documentId`, `labels` and the new
-   `body`. When a rewrite cannot carry the change, file one document merging both and change only that one from
-   then on.
+   in its document, never file it again (「Changing a filed document」). When it cannot carry the change, file one
+   document merging both and change only that one from then on.
 3. File it and get its link in one call:
    `bmo use artifact/artifact_publish --json '{"title": "<title>", "description": "<a line or two>", "body": "<markdown>", "actorName": "<your name>"}'`.
 4. Attach every picture the body draws with `artifact/artifact_attach`, under the name the body uses. A changed
    file goes in place of the kept one with `artifact/artifact_replace_attachment`, which keeps its number and name.
 5. Hand over `share.url` exactly as answered, adding nothing, and never the file itself. The link has no end,
-   opens without a console login, survives restarts, and after a rewrite shows the newest body.
+   opens without a console login, survives restarts, and after a change shows the newest body.
+
+## Changing a filed document
+
+- Change only what changes, with `artifact/artifact_edit`: never send the whole body again for a sentence, a
+  paragraph or a picture. A reader who has the document open sees each changed part change where it stands, and a
+  body sent whole turns every part over.
+- Each change names words that stand exactly once in the document as it is now, matched exactly:
+  `{"op": "replace", "find": "<old words>", "with": "<new words>"}`, `{"op": "insertAfter", "anchor": "<words>",
+  "text": "<new words>"}`, `insertBefore` the same way, and `{"op": "append", "text": "<new words>"}`. Give several
+  in one call; they are made in order, all or none.
+- A new paragraph, heading or picture is its own block: anchor on the last words of the block before it and start
+  `text` with `"\n\n"`. A new picture is drawn first, then attached under the name it draws.
+- A refusal saying the words stand nowhere or more than once means the document is not what you remember: read it
+  with `artifact/artifact_content`, then give words it holds now, with more of the words around them.
+- `artifact/artifact_rewrite` is for the title and the labels, and for a body changed through and through.
+
 
 `artifact_publish` takes no labels. To give the document a `category` or `pending` label, call
 `artifact/artifact_rewrite` on the answered `document.id` with those labels, or file it with
@@ -64,7 +80,7 @@ but the tool host refuses it: pass the words as `body`.
   source link, who made it and its licence beside it. A link never replaces the picture.
 - A document whose pictures are only attached, or only linked, is not finished. `artifact_attach` refuses a
   picture the body does not draw; a picture left as a link it cannot see, so check that yourself.
-- File or rewrite the body naming its pictures first, then attach them. An attachment the body does not draw is
+- File or change the body naming its pictures first, then attach them. An attachment the body does not draw is
   for a file a reader saves or plays; it shows only as a small thumbnail after the body.
 - `role: "head"` shows a file at the document's head, such as a narration's sound in its listen band. Name a
   narration's sounds by language last (`narration-ko.ogg`, `narration-en.ogg`); one marked `head` brings the others
@@ -180,12 +196,13 @@ sentence when the tool itself refused.
 |---|---|
 | `path` names a file on the machine the caller stands on | Pass the file's text as `body`. |
 | `bad-request`, `the arguments are not the shape this tool takes` | Fix the argument the text names; check the tool's manual. |
-| `bad-request`, `the body draws no picture named <name>` | Rewrite the body to draw `![caption](<name>)`, then attach again. |
+| `bad-request`, `the body draws no picture named <name>` | Put `![caption](<name>)` in the body with `artifact/artifact_edit`, then attach again. |
+| `conflict`, `edit <n>: … stands nowhere` or `… more than once` | Read the document with `artifact/artifact_content` and give words it holds now, with more around them. |
 | `bad-request`, `already keeps a file named <name>` | Attach under a new name and draw that name in the body. |
 | `bad-request`, another sentence | Fix what the sentence names (a kind, a title, an empty body, `actorName`, a past `expiresAt`). |
 | `not-found` | Check the number or token with `artifact/artifact_search` or `artifact/artifact_shares`. |
 | `forbidden`, `reads document <id> alone` | It is shared with you to read; only its owner changes or shares it. File your own document. |
-| `conflict` | A `page` takes `html`, every other kind `body`: pass the other one. |
+| `conflict`, `it takes HTML, not a body` or `a body, not HTML` | A `page` takes `html`, every other kind `body`: pass the other one. |
 | `too-large` | Make the file smaller than 64 MiB, or the call smaller than 96 MiB. |
 | `forbidden`, `the call names no owner` | The program names no account and no unit to act for, so it may only read what a share link opens. Report it; do not retry. |
 | `the session acts for no account and no unit` | This session cannot reach documents. Report it; do not retry. |

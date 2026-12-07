@@ -120,6 +120,7 @@ fn it_lists_exactly_its_eleven_tools_at_the_repository_version() {
       "artifact_content",
       "artifact_document",
       "artifact_documents",
+      "artifact_edit",
       "artifact_file",
       "artifact_import",
       "artifact_publish",

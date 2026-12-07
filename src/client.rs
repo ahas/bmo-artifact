@@ -12,12 +12,12 @@ use crate::ground::{Boundary, Turn};
 use crate::settings::Settings;
 use crate::wire::{
   Attachment, AttachmentInput, AttachmentPage, AttachmentReplacement, ContentQuery, Document,
-  DocumentChange, DocumentInput, DocumentKindPage, DocumentPage, DocumentReadsPage, DocumentReadsQuery,
-  DocumentsQuery, DryRunQuery, EventPage, EventsQuery, GroundStanding, Health, Import, ImportInput,
-  LabelValuePage, LabelValuesQuery, MemberShare, MemberShareChange, MemberShareInput, MemberSharePage,
-  OWNER_UNIT_HEADER, PageQuery, Publication, RecentReadsPage, Reference, ReferencePage, ScopeHolding,
-  Share, ShareInput, SharePage, SharesQuery, StorageEntry, StorageInput, StoragePlaces, UnitShareInput,
-  UnitSharePage, WireError,
+  DocumentChange, DocumentEdits, DocumentInput, DocumentKindPage, DocumentPage, DocumentReadsPage,
+  DocumentReadsQuery, DocumentsQuery, DryRunQuery, EventPage, EventsQuery, GroundStanding, Health, Import,
+  ImportInput, LabelValuePage, LabelValuesQuery, MemberShare, MemberShareChange, MemberShareInput,
+  MemberSharePage, OWNER_UNIT_HEADER, PageQuery, Publication, RecentReadsPage, Reference, ReferencePage,
+  ScopeHolding, Share, ShareInput, SharePage, SharesQuery, StorageEntry, StorageInput, StoragePlaces,
+  UnitShareInput, UnitSharePage, WireError,
 };
 
 // Everything but the unreserved characters is written percent-encoded in a path segment.
@@ -300,6 +300,11 @@ impl ArtifactClient {
     change: &DocumentChange,
   ) -> Result<Document, ClientFailure> {
     Self::json(self.request(Method::PATCH, &format!("/documents/{document_id}")).json(change)).await
+  }
+
+  /// `POST /documents/{documentId}/edits`.
+  pub async fn edit(&self, document_id: i64, edits: &DocumentEdits) -> Result<Document, ClientFailure> {
+    Self::json(self.request(Method::POST, &format!("/documents/{document_id}/edits")).json(edits)).await
   }
 
   /// `DELETE /documents/{documentId}`.

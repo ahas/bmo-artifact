@@ -426,6 +426,36 @@ impl Service {
     }
   }
 
+  /// A stream opened at `uri` with the token, acting for `CALLER` unless the headers name an owner: its status and
+  /// its body as it comes.
+  pub async fn opened(
+    &self,
+    uri: &str,
+    headers: &[(&str, &str)],
+  ) -> (StatusCode, axum::body::BodyDataStream) {
+    let mut request = Request::builder().uri(uri).header("authorization", format!("Bearer {TOKEN}"));
+    let names_owner = headers
+      .iter()
+      .any(|(name, _)| name.eq_ignore_ascii_case("owner-key") || name.eq_ignore_ascii_case("owner-unit"));
+
+    if !names_owner {
+      request = request.header("owner-key", CALLER);
+    }
+
+    for (name, value) in headers {
+      request = request.header(*name, *value);
+    }
+
+    let response = self
+      .router
+      .clone()
+      .oneshot(request.body(Body::empty()).expect("a request"))
+      .await
+      .expect("an answer");
+
+    (response.status(), response.into_body().into_data_stream())
+  }
+
   /// The first frame a stream sends, its comments passed over.
   pub async fn first_frame(&self, uri: &str, headers: &[(&str, &str)]) -> (StatusCode, String) {
     use futures_util::StreamExt;

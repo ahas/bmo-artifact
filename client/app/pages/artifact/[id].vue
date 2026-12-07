@@ -38,14 +38,14 @@
     <template #body>
       <div v-if="failed !== ''" role="alert" class="flex flex-wrap items-center gap-2 p-4">
         <p class="text-sm text-error">{{ failed }}</p>
-        <UButton class="ms-auto" size="sm" color="neutral" variant="subtle" icon="i-material-symbols-refresh" :label="$t('artifact.action.refresh')" @click="load" />
+        <UButton class="ms-auto" size="sm" color="neutral" variant="subtle" icon="i-material-symbols-refresh" :label="$t('artifact.action.refresh')" @click="load()" />
       </div>
 
       <ContentSkeleton v-else-if="held === null" class="p-4" :label="$t('artifact.status.document_loading')">
         <SkeletonText :lines="8" size="base" lastWidth="w-2/5" />
       </ContentSkeleton>
 
-      <ArtifactPageFrame v-else-if="hosted" :title="held.document.title" :labels="held.document.labels" :page="page" />
+      <ArtifactPageFrame v-else-if="hosted" :key="held.document.changedAt" :title="held.document.title" :labels="held.document.labels" :page="page" />
 
       <div v-else-if="narrow" class="flex min-h-0 flex-1 flex-col">
         <div class="artifact-paper min-h-0 flex-1 overflow-y-auto">
@@ -109,6 +109,7 @@ import {
   referenceImageAddress,
   shareRoad
 } from "../../domain/artifact";
+import { followDocument } from "../../domain/document-follow";
 import { documentReading, scriptOf } from "../../domain/document-reading";
 import { bodyWithoutRepeatedTitle, contentsOf, instructionOf, kindOf, labelsBesideInstruction, numberText } from "../../domain/document-view";
 import { usePageActions } from "../../domain/hosted-page";
@@ -311,15 +312,17 @@ const spans = computed(() => SHARE_SPANS.map((span) => ({ value: span.value, lab
 
 useHead({ title: computed(() => (held.value === null ? t("artifact.title.screen") : held.value.document.title.slice(0, 60))) });
 
-async function load(): Promise<void> {
+// The document read, whole: its head, its file, its files and its pages. Read again as it changes (`quiet`), what is
+// shown stands until the new reading is in, and no read is kept again. Whether it was read.
+async function load(quiet = false): Promise<boolean> {
   const mine = ++generation;
   const id = documentId.value;
 
-  failed.value = "";
+  if (!quiet) failed.value = "";
 
   if (!Number.isSafeInteger(id) || id < 1) {
     failed.value = t("artifact.error.bad_id");
-    return;
+    return false;
   }
 
   try {
@@ -337,14 +340,46 @@ async function load(): Promise<void> {
       // The body is held as the screen draws it: a heading at its head saying the title again is left out, so
       // the title stands once under the masthead (docs/artifact.md, "How a document is drawn"). The file as
       // filed is never changed by it.
-      held.value = { document, kind, markdown: bodyWithoutRepeatedTitle(markdown, document.title), attachments, references };
+      const read = { document, kind, markdown: bodyWithoutRepeatedTitle(markdown, document.title), attachments, references };
+
+      // A quiet read that finds the document as it is held leaves the screen untouched.
+      if (!quiet || JSON.stringify(read) !== JSON.stringify(held.value)) held.value = read;
+
+      failed.value = "";
       // The reader's read of it, kept once a day; a read that is not kept takes nothing from the reading.
-      void keepRead(id).catch(() => undefined);
+      if (!quiet) void keepRead(id).catch(() => undefined);
     }
+
+    return true;
   } catch (error) {
     if (mine === generation) failed.value = failureText(error, t("artifact.error.read_failed"));
+
+    return false;
   }
 }
+
+// The document followed while it is shown: each change it is told of reads it again in place, so the parts that
+// changed change where they stand (docs/artifact.md, 「Where a person reads it」).
+let following: { stop: () => void } | null = null;
+
+function follow(): void {
+  following?.stop();
+  following = null;
+
+  const id = documentId.value;
+
+  if (!Number.isSafeInteger(id) || id < 1) return;
+
+  following = followDocument(id, {
+    changed: () => void load(true),
+    reread: () => load(true)
+  });
+}
+
+onBeforeUnmount(() => {
+  following?.stop();
+  following = null;
+});
 
 // Back to where the reader came from: the front page or the list as it was narrowed, by the browser's own step back so
 // the list keeps its place; and to the front page where the reader came from no screen of these.
@@ -358,7 +393,11 @@ function goBack(): void {
 watch(documentId, () => {
   held.value = null;
   void load();
+  follow();
 });
 
-onMounted(() => void load());
+onMounted(() => {
+  void load();
+  follow();
+});
 </script>
