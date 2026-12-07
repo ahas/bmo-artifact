@@ -23,6 +23,7 @@ pub mod pool;
 pub mod reader;
 pub mod readings;
 pub mod settings;
+pub mod signing;
 pub mod store;
 pub mod wire;
 pub mod wording;
