@@ -764,6 +764,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/shares/{token}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The changes of the document a live link opens, as server-sent events, while the link stands. */
+        get: operations["listSharesEventsByToken"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/shares/{token}/head": {
         parameters: {
             query?: never;
@@ -3121,6 +3138,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Document"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSharesEventsByToken: {
+        parameters: {
+            query?: {
+                /** @description The event to resume after, by its number. */
+                after?: number | null;
+            };
+            header?: {
+                /** @description The event to resume after. */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                /** @description The share link's token. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changes of the document a live link opens, as server-sent events, while the link stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             default: components["responses"]["Error"];

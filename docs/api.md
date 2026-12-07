@@ -398,6 +398,7 @@ what the route under `/documents/{documentId}` it stands for answers for that do
 | `GET /shares/{token}/references` | query `after?`, `limit?` | 200, a page of references |
 | `GET /shares/{token}/references/{referenceId}` | | 200, the reference, its preview read |
 | `GET /shares/{token}/references/{referenceId}/image` | | 200, the page's preview picture |
+| `GET /shares/{token}/events` | query `after?`; the `Last-Event-ID` header | 200, the document's changes as server-sent events (「Events」) |
 
 - **A page a share read sends** has its sounds play from the share route of their attachments
   (docs/artifact.md, 「An HTML page」).
@@ -713,6 +714,9 @@ value is written.
   document as the reader reads it at that moment. Opened with no cursor it starts at what comes next; it
   resumes as `GET /events` does, and ends after `document.deleted`, or once the reader no longer reads the
   document. The console's document screen follows it.
+- **`GET /shares/{token}/events`** is the same stream of the document a live link opens, for whoever holds the
+  link, its documents as the share reads answer them. It ends as well once the link ends, and a link that has ended
+  answers it as every share read does. A share page follows it.
 - **`GET /events`** is the stream, as server-sent events, each `event` its kind, `id` its number and `data`
   `{"id", "kind", "at", "data"}`; asked with `Accept: application/json` it answers a page of the same
   events, oldest first.

@@ -1,10 +1,8 @@
 // One document followed while it is read (docs/api.md, 「Events」): the service's stream of that document's changes,
-// through the console's relay, so the screen reads it again whenever it changes and the reader never presses to see
+// the document's own for a signed-in reader or a share link's for whoever holds the link, through the console's relay, so the screen reads it again whenever it changes and the reader never presses to see
 // the newest. The browser resumes the stream after the last change it heard; where the service ends it or refuses to
 // resume, the screen reads the document afresh and follows it again, and gives up once the document can no longer
 // be read.
-
-import { artifactAddress } from "./artifact";
 
 /** One change the stream tells of, by its kind: `document.changed`, `document.deleted`, `attachment.created`, … */
 export type FollowedChange = { kind: string };
@@ -48,8 +46,8 @@ export interface Follower {
   reread: () => Promise<boolean>;
 }
 
-/** The document `id` names followed until `stop` is called. */
-export function followDocument(id: number, follower: Follower, clock: Clock = TIMERS): { stop: () => void } {
+/** The document whose stream stands at `address` followed until `stop` is called. */
+export function followDocument(address: string, follower: Follower, clock: Clock = TIMERS): { stop: () => void } {
   let source: EventSource | null = null;
   let reopening: unknown = null;
   let standing = true;
@@ -61,7 +59,7 @@ export function followDocument(id: number, follower: Follower, clock: Clock = TI
   }
 
   function open(): void {
-    source = new EventSource(artifactAddress(`/documents/${id}/events`));
+    source = new EventSource(address);
 
     for (const kind of FOLLOWED_KINDS) source.addEventListener(kind, read);
 

@@ -7,7 +7,7 @@ import type { ArtifactAttachment, ArtifactDocument, ArtifactKind } from "../../s
 import type { Screen } from "./screen";
 
 // What a reader with a document open sees when it is changed while it is read (docs/artifact.md, 「Where a person reads
-// it」): the screen follows the document's stream, and once the stream tells of a change the text changes where it
+// it」), in the console and on a share link's page: the screen follows the document's stream, and once the stream tells of a change the text changes where it
 // stands with no reload: the paragraph that did not change keeps its element, the one replaced lights up as changed,
 // and the one put in comes in at its place as arrived. Driven in Chromium at a phone's width against a stand-in of
 // the service, which holds the stream open until the test changes the document. Skipped where the browser
@@ -261,6 +261,109 @@ describe.skipIf(!ready)("a document changed while it is read", () => {
           "Fourth words, new."
         ]);
         expect(await paragraph("First words.").getAttribute("data-kept")).toBe("");
+      } finally {
+        await context.close();
+      }
+    },
+    DRIVING_MS
+  );
+});
+
+// The token of the link the share page is opened at.
+const TOKEN = "Tq3mZ8vLx1";
+
+// The stand-in of the share reads of one link: the document as `standing` holds it while the link stands, and the
+// link's stream, which tells of each change once the test settles it; once `ended` the link answers as one that has
+// ended, its stream among its reads.
+async function standShareBehind(context: BrowserContext, standing: Standing & { ended: boolean }): Promise<void> {
+  const json = (route: Route, answer: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(answer) });
+  const gone = (route: Route) =>
+    route.fulfill({ status: 410, contentType: "application/json", body: JSON.stringify({ code: "gone", error: "This share link has ended." }) });
+  let next = 0;
+
+  await context.route("**/relay/artifact/**", async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^\/relay\/artifact/, "");
+    const link = `/shares/${TOKEN}`;
+
+    if (!path.startsWith(link)) return route.fulfill({ status: 404, body: "" });
+    if (standing.ended) return gone(route);
+    if (path === `${link}/document`) return json(route, DOCUMENT);
+    if (path === `${link}/kind`) return json(route, KIND);
+    if (path === `${link}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: standing.body });
+    if (path === `${link}/attachments` || path === `${link}/references`) return json(route, { items: [], more: false });
+
+    if (path === `${link}/events`) {
+      const change = standing.told[next];
+
+      if (change === undefined) return gone(route);
+
+      next += 1;
+      await change.settled;
+
+      const data = JSON.stringify({ id: next, kind: change.kind, at: DOCUMENT.changedAt, data: DOCUMENT });
+
+      return route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: `retry: 50\nid: ${next}\nevent: ${change.kind}\ndata: ${data}\n\n`
+      });
+    }
+
+    return route.fulfill({ status: 404, body: "" });
+  });
+}
+
+describe.skipIf(!ready)("a shared document changed while its link is open", () => {
+  test(
+    "changes where it stands with no reload, and says so once the link has ended",
+    async () => {
+      const context = await screen.browser.newContext(PHONE);
+      const edited = toldWhen("document.changed");
+      const taken = toldWhen("document.changed");
+      const standing = { body: BEFORE, attachments: [], told: [edited.change, taken.change], ended: false };
+
+      context.setDefaultTimeout(STEP_MS);
+      context.setDefaultNavigationTimeout(STEP_MS);
+
+      try {
+        await standShareBehind(context, standing);
+
+        const page = await context.newPage();
+        const following = page.waitForRequest((request) => request.url().endsWith(`/shares/${TOKEN}/events`));
+
+        await page.goto(`${screen.origin}/artifact/share/${TOKEN}`, { waitUntil: "load" });
+
+        const text = page.locator(".markdown--finding");
+        const paragraph = (words: string) => text.locator("p", { hasText: words });
+
+        await paragraph("Second words.").waitFor();
+        await following;
+
+        await page.evaluate(() => {
+          (window as unknown as { stayed: boolean }).stayed = true;
+          document.querySelector(".markdown--finding p")?.setAttribute("data-kept", "");
+        });
+
+        standing.body = AFTER;
+        edited.tell();
+
+        await paragraph("Fourth words, new.").waitFor();
+        await text.locator("[data-text-leaving]").waitFor({ state: "detached" });
+
+        expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed === true)).toBe(true);
+        expect(await text.locator("p").allInnerTexts()).toEqual(["First words.", "Second words, changed.", "Third words.", "Fourth words, new."]);
+        expect(await paragraph("First words.").getAttribute("data-kept")).toBe("");
+        expect(await paragraph("Second words, changed.").getAttribute("data-text-changed")).toBe("");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+        // The link is taken away: the change read on it finds it ended, and the page says so in place of the text.
+        standing.ended = true;
+        taken.tell();
+
+        await page.getByRole("alert").waitFor();
+
+        expect(await text.count()).toBe(0);
+        expect(await page.evaluate(() => (window as unknown as { stayed?: boolean }).stayed === true)).toBe(true);
       } finally {
         await context.close();
       }

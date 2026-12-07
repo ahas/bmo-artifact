@@ -1,7 +1,8 @@
 //! A document changed in place and followed (`docs/api.md`, "Documents" and "Events"; `docs/artifact.md`, "Filing a
 //! document"): edits replace and put in words where they stand, all together or not at all, and read the
 //! description and the references again; a reader who reads a document alone never edits it; one document's stream
-//! tells its readers of its own changes alone, ends once it is let go of, and is not found by anyone else.
+//! tells its readers of its own changes alone, ends once it is let go of, and is not found by anyone else; a share
+//! link's stream tells whoever holds the link the same, with no owner and no role, and ends once the link ends.
 
 use crate::support;
 
@@ -258,4 +259,39 @@ async fn the_console_follows_a_document_its_reader_reads() {
 
   assert_eq!(status, StatusCode::OK);
   assert_eq!(told(&mut stream).await.expect("the filing is told")["kind"], "document.created");
+}
+
+#[tokio::test]
+async fn a_share_links_stream_tells_its_holder_of_the_documents_changes_and_ends_with_the_link() {
+  let service = service().await;
+  let id = filed(&service, "Words.").await;
+  let other = filed(&service, "Other words.").await;
+  let made = service.call(Method::POST, "/shares", Some(json!({ "documentId": id }))).await;
+  let token = made.json()["token"].as_str().expect("a token").to_owned();
+  let path = format!("/shares/{token}/events");
+
+  // Whoever serves the page relays the stream as every share read, with no owner key and no role.
+  let (status, mut held) = service.opened_by(CONSOLE_TOKEN, &path, &[]).await;
+
+  assert_eq!(status, StatusCode::OK);
+  assert_eq!(
+    service.opened_by(CONSOLE_TOKEN, "/shares/never-made/events", &[]).await.0,
+    StatusCode::NOT_FOUND
+  );
+
+  edit(&service, other, json!([{ "op": "append", "text": " More." }]), &[]).await;
+  edit(&service, id, json!([{ "op": "append", "text": " More." }]), &[]).await;
+
+  let changed = told(&mut held).await.expect("the change is told");
+
+  assert_eq!((&changed["kind"], &changed["data"]["id"]), (&json!("document.changed"), &json!(id)));
+  assert_eq!(changed["data"]["description"], "Words. More.");
+
+  assert_eq!(
+    service.call(Method::DELETE, &format!("/shares/{token}"), None).await.status,
+    StatusCode::NO_CONTENT
+  );
+
+  assert_eq!(told(&mut held).await, None);
+  assert_eq!(service.opened_by(CONSOLE_TOKEN, &path, &[]).await.0, StatusCode::GONE);
 }

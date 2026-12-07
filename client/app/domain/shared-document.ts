@@ -76,6 +76,11 @@ export function sharedReferenceImageAddress(token: string, referenceId: number):
   return sharedAddress(token, `/references/${referenceId}/image`);
 }
 
+/** The address of the stream of the changes of the document the link opens, while the link stands. */
+export function sharedEventsAddress(token: string): string {
+  return sharedAddress(token, "/events");
+}
+
 /**
  * Whether a read failed because the link has ended: the service answers 410 `gone` with what the link opened,
  * where a token that never named one is 404.

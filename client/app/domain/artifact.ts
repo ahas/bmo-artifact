@@ -102,6 +102,11 @@ export function contentAddress(id: number, asked: PageAsked = {}): string {
 }
 
 /** A markdown document's file as its text. */
+/** The address of the stream of one document's changes. */
+export function eventsAddress(id: number): string {
+  return artifactAddress(`/documents/${id}/events`);
+}
+
 export function readContent(id: number): Promise<string> {
   return $fetch<string>(contentAddress(id), { responseType: "text" });
 }

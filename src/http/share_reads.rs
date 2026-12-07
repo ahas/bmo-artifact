@@ -21,9 +21,10 @@ use crate::wire::{
   SharedDocumentQuery,
 };
 
-/// Every share read's path, as the manifest names them under `shareReads`, `GET /shares/{token}` among them,
+/// Every share read's path, as the manifest names them under `shareReads`, `GET /shares/{token}` and the stream of
+/// the document's changes among them,
 /// and the reading's attachment read and the player's script, which a hosted page asks for with no session.
-pub const SHARE_READS: [&str; 12] = [
+pub const SHARE_READS: [&str; 13] = [
   "/shares/{token}",
   "/shares/{token}/document",
   "/shares/{token}/kind",
@@ -34,6 +35,7 @@ pub const SHARE_READS: [&str; 12] = [
   "/shares/{token}/references",
   "/shares/{token}/references/{referenceId}",
   "/shares/{token}/references/{referenceId}/image",
+  "/shares/{token}/events",
   "/readings/{token}/attachments/{attachmentId}",
   "/player/{token}",
 ];

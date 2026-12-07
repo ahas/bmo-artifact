@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
+import { eventsAddress } from "../../app/domain/artifact";
 import { followDocument } from "../../app/domain/document-follow";
+import { sharedEventsAddress } from "../../app/domain/shared-document";
 
 import type { Clock } from "../../app/domain/document-follow";
 
@@ -88,10 +90,11 @@ afterEach(() => {
 describe("a document followed", () => {
   test("hands on each change the stream tells of", () => {
     const told: string[] = [];
-    const following = followDocument(42, { changed: (change) => told.push(change.kind), reread: async () => true }, handClock());
+    const following = followDocument(eventsAddress(42), { changed: (change) => told.push(change.kind), reread: async () => true }, handClock());
     const [source] = StandIn.made;
 
     expect(source!.url).toBe("/relay/artifact/documents/42/events");
+    expect(sharedEventsAddress("a b")).toBe("/relay/artifact/shares/a%20b/events");
 
     source!.dispatchEvent(new MessageEvent("document.changed", { data: "{}" }));
     source!.dispatchEvent(new MessageEvent("attachment.created", { data: "{}" }));
@@ -102,7 +105,7 @@ describe("a document followed", () => {
 
   test("a stream that keeps failing before it opens waits longer each time, up to a minute", async () => {
     const clock = handClock();
-    const following = followDocument(42, { changed: () => undefined, reread: async () => true }, clock);
+    const following = followDocument("/relay/artifact/documents/42/events", { changed: () => undefined, reread: async () => true }, clock);
 
     for (let tries = 0; tries < 7; tries += 1) {
       StandIn.made.at(-1)!.fails();
@@ -123,7 +126,7 @@ describe("a document followed", () => {
   test("stops once the document no longer reads, and opens nothing after it is stopped", async () => {
     const clock = handClock();
     let reads = false;
-    const following = followDocument(42, { changed: () => undefined, reread: async () => reads }, clock);
+    const following = followDocument("/relay/artifact/documents/42/events", { changed: () => undefined, reread: async () => reads }, clock);
 
     StandIn.made[0]!.fails();
     await clock.runNext();

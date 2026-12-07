@@ -99,6 +99,7 @@ import { SHARE_SPANS } from "../../../shared/config";
 import {
   attachmentAddress,
   contentAddress,
+  eventsAddress,
   keepRead,
   readAttachments,
   readContent,
@@ -370,7 +371,7 @@ function follow(): void {
 
   if (!Number.isSafeInteger(id) || id < 1) return;
 
-  following = followDocument(id, {
+  following = followDocument(eventsAddress(id), {
     changed: () => void load(true),
     reread: () => load(true)
   });

@@ -4901,6 +4901,71 @@
         "x-console": "open"
       }
     },
+    "/shares/{token}/events": {
+      "get": {
+        "operationId": "listSharesEventsByToken",
+        "parameters": [
+          {
+            "description": "The share link's token.",
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The event to resume after, by its number.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "description": "The event to resume after, by its number.",
+              "format": "int64",
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "The event to resume after.",
+            "in": "header",
+            "name": "Last-Event-ID",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The changes of the document a live link opens, as server-sent events, while the link stands."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The changes of the document a live link opens, as server-sent events, while the link stands.",
+        "tags": [
+          "shares"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "not-found",
+          "gone"
+        ],
+        "x-console": "open"
+      }
+    },
     "/shares/{token}/head": {
       "get": {
         "operationId": "listSharesHeadByToken",

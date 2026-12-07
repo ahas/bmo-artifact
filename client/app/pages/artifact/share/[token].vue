@@ -14,6 +14,7 @@
 
     <ArtifactPageFrame
       v-else-if="held.kind?.hosted === true"
+      :key="held.document.changedAt"
       :title="held.document.title"
       :page="(asked) => sharedContentAddress(token, asked)"
       :chrome="false"
@@ -71,9 +72,11 @@ import {
   readSharedReferences,
   sharedAttachmentAddress,
   sharedContentAddress,
+  sharedEventsAddress,
   sharedPictureAddress,
   sharedReferenceImageAddress
 } from "../../../domain/shared-document";
+import { followDocument } from "../../../domain/document-follow";
 import { visitorToken } from "../../../domain/visitor";
 
 import type { SplitterItem } from "@nuxt/ui";
@@ -188,14 +191,19 @@ useHead({
   style: [{ key: "document-palette", innerHTML: DOCUMENT_PALETTE }]
 });
 
-async function load(): Promise<void> {
+// The document read whole. A quiet read is one made on a change the stream told of: it leaves the screen as it stands
+// where it finds the document as held and where it fails for a moment, and says the link ended where it has.
+async function load(quiet = false): Promise<boolean> {
   const mine = ++generation;
 
-  failed.value = "";
+  if (!quiet) failed.value = "";
 
   try {
-    // The browser's read of the page is kept as it reads the document, once a day for this browser.
-    const [document, kind] = await Promise.all([readSharedDocument(token.value, visitorToken()), readSharedKind(token.value)]);
+    // The browser's read of the page is kept as it opens the document, once a day for this browser.
+    const [document, kind] = await Promise.all([
+      readSharedDocument(token.value, quiet ? undefined : visitorToken()),
+      readSharedKind(token.value)
+    ]);
     const [markdown, attachments, references] = await Promise.all([
       kind.hosted ? Promise.resolve("") : readSharedContent(token.value),
       readSharedAttachments(token.value),
@@ -204,15 +212,42 @@ async function load(): Promise<void> {
 
     // The body is held as the screen draws it: a heading at its head saying the title again is left out, so
     // the title stands once under the masthead (docs/artifact.md, "How a document is drawn").
-    if (mine === generation) held.value = { document, kind, markdown: bodyWithoutRepeatedTitle(markdown, document.title), attachments, references };
-  } catch (error) {
-    if (mine !== generation) return;
+    if (mine === generation) {
+      const read = { document, kind, markdown: bodyWithoutRepeatedTitle(markdown, document.title), attachments, references };
 
-    failed.value = linkEnded(error)
-      ? t("artifact.error.link_ended")
-      : failureText(error, t("artifact.error.open_failed"));
+      if (!quiet || JSON.stringify(read) !== JSON.stringify(held.value)) held.value = read;
+
+      failed.value = "";
+    }
+
+    return true;
+  } catch (error) {
+    if (mine !== generation) return false;
+
+    const ended = linkEnded(error);
+
+    if (ended) failed.value = t("artifact.error.link_ended");
+    else if (!quiet) failed.value = failureText(error, t("artifact.error.open_failed"));
+
+    return !ended;
   }
 }
 
-onMounted(() => void load());
+// The document followed while the page is open (docs/artifact.md, 「Where a person reads it」): each change the link's
+// stream tells of reads it again in place, so the parts that changed change where they stand, and the page stops
+// following once the link has ended.
+let following: { stop: () => void } | null = null;
+
+onMounted(() => {
+  void load();
+  following = followDocument(sharedEventsAddress(token.value), {
+    changed: () => void load(true),
+    reread: () => load(true)
+  });
+});
+
+onBeforeUnmount(() => {
+  following?.stop();
+  following = null;
+});
 </script>
