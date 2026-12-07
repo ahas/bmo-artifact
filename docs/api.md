@@ -340,6 +340,32 @@ A document the reader read last:
   does, and every other file under the policy that lets nothing on it run. `download=true` sends it to
   keep. An attachment of another document is `not-found`.
 
+## Office files
+
+A file the office engine reads opens in it (docs/artifact.md, 「Office files」). The engine is reached through this
+service alone: its pages and its socket are relayed under `/office/editor/`, and the engine reaches the file's
+bytes on the WOPI routes, which stand outside the bearer and read a token of their own.
+
+| Route | Takes | Answers |
+|---|---|---|
+| `GET /office/formats` | nothing | 200, `edit` and `view`, the extensions the engine edits and those it only shows; both empty where no engine stands or it does not answer |
+| `POST /documents/{documentId}/attachments/{attachmentId}/office` | `name?`, the name the engine shows beside the reader's changes; `language?`, the language of the engine's words | 200, `action`, the engine's page for the file, `accessToken` and `accessTokenTtl`, the moment it ends in epoch milliseconds, which a form posts to `action`, and `editable` |
+| `GET`, `POST /office/editor/{rest}` | the engine's own path and query | the engine's answer, relayed as it comes; a socket asked for is relayed frame by frame |
+| `GET /wopi/documents/{documentId}/attachments/{attachmentId}` | query `access_token` | 200, the file's WOPI CheckFileInfo |
+| `GET /wopi/documents/{documentId}/attachments/{attachmentId}/contents` | query `access_token` | 200, the bytes, under `X-WOPI-ItemVersion` |
+| `POST /wopi/documents/{documentId}/attachments/{attachmentId}/contents` | query `access_token`; the bytes | 200; the file replaced (「Attachments」) |
+
+- **A session** is answered for a file whose extension the engine names, to a reader the document reaches;
+  `editable` is true for a reader who reaches it wholly and the engine edits the extension. A file the engine
+  does not read is `bad-request`; where no engine is set, `not-ready`.
+- **The token** names the document, the file, the reader and whether it writes, signed with a key drawn from the
+  service's token, so it outlives a restart. A WOPI call whose token does not open, has ended or names another
+  file is 401 `unauthorized`; a save under a token that does not write, or by a reader who no longer reaches the
+  document wholly, is 403 `forbidden`; a body past 64 MiB is `too-large`.
+- **The editor relay** lets through only the engine's editor files and the socket and files of a file whose
+  WOPI address is this service's own; every other path is `not-found`. A call the engine does not answer is
+  502 `upstream-failed`.
+
 ## References
 
 A reference is a page a document refers to: a link its body makes, the page an import came from, or a
@@ -750,6 +776,10 @@ person runs.
 - **`bmo-artifact console-reach`** prints, as one JSON object on one line, how the testbed's console probe
   reaches the service the settings name: `address`, the address its routes answer at, with an unspecified
   listen address read as the loopback one; `consoleToken`, the console's token; and `token`, the service's.
+- **`bmo-artifact office-engine [--dry-run]`** runs the office engine the settings' `office` table names in its
+  container in place of itself, on the host's network, answering on the loopback address under the path of
+  `office.address` and calling back `office.callback`, until it is stopped; `--dry-run` prints the docker
+  command and runs nothing (「Office files」).
 - **`bmo-artifact mcp [--address <url>]`** serves the harness tools (「The harness plugin」).
 - **`bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>] [--from <line>]`** reads an HTML file
   for its words in order, cut at the answer ceiling (docs/artifact.md, 「An HTML page」). The page it names and
@@ -966,7 +996,9 @@ flowchart TD
 - **The declaration.** The bundle `artifact`, its menu title the key `artifact.title.screen`, its icon, its
   screens under `/artifact`, the former screen path `/archive`, the service `artifact`, the role `member`,
   and the API prefix left at its default. The document screen reads that document's event stream
-  (「Events」); no screen needs the owner key or opens a socket, and no event is raised as a notice.
+  (「Events」); the office file screen opens the engine's socket through the console, so the declaration asks
+  the console to relay sockets (「Office files」); no screen needs the owner key, and no event is raised as a
+  notice.
 - **The app.** The service name `artifact` is the key of the Artifact app the screens are, which a person's
   settings switch on and off on the account service's delegation chain. The service ships no tool, so its
   deployment publishes the app from `deploy/app.toml`, the `[app]` table alone, offered and on by default, with
@@ -986,7 +1018,8 @@ flowchart TD
 - **The routes the screens use** are the reads of documents, their content, pictures, attachments,
   references, kinds and label values, one document's event stream, the keeping of a read and the documents most read, the reading, making and ending of share links, the reading, granting,
   changing and taking back of member shares, and the reading of the owner's company's units and the reading, granting
-  and taking back of unit shares; the share reads and the share head are reached as well. Past the
+  and taking back of unit shares, and the office formats, a file's office session and the engine's relayed
+  pages; the share reads and the share head are reached as well. Past the
   face's guard, each route reads for the reader 「Readers」 states. The face's guard holds the console's calls to them; the service's token
   reaches them too. Every other route refuses the console's token 403 `forbidden`.
 
@@ -998,11 +1031,16 @@ flowchart TD
 | the account service, bmo-web's server | its published client crate, `bmo_web_client` | the unit a reader stands in and the units above it; whether an account reader is the platform administrator; the company a member, a unit and a document's owner stand in; the units of an owner's company and their pictures; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login |
 | an optional page-token service | its page token road, `POST /page-tokens` | the Graph token it lends for a person, for the SharePoint place |
 | Microsoft Graph | HTTPS, with that token | a SharePoint place's files written, read, asked after and let go of |
+| the office engine, Collabora Online | HTTP and its socket at the settings' `office.engine`, as WOPI and the engine's discovery define them | the extensions it edits and shows and the page each opens at; its editor's pages and sockets, relayed to a browser |
 | bmo-node | its published client crate, `bmo_node_client` | a synced place's one read of the node's host; one command each to open a folder, to state a file and to let one go; a file's bytes written to the node and read back |
 
 - **The client is opened over the data root the settings name,** where bmo-explorer keeps its own folder
   (bmo-explorer's `docs/api.md`, 「The client」). It checks every address before it connects and paces each
   host.
+- **The office engine is no unit of this set:** it is a container this service's `office-engine` verb runs, so
+  no client crate of it is a dependency. Its discovery, `GET /hosting/discovery`, is read and kept for ten
+  minutes; its pages and sockets under its root are relayed as they come; it calls back the WOPI routes
+  (「Office files」).
 - **An import** reads the page's markup with `fetch_page` and each of its pictures with `fetch_raster`.
 - **A reference's preview** is `link_preview`, and its picture `fetch_raster`.
 - **The account service is reached at the settings' `accounts.address` with `accounts.token`,** its server's
@@ -1098,6 +1136,10 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | `sharepoint` | `tokens` | the optional page-token service's base address, where the page token road answers; none where none is named, and then a SharePoint place is refused 502 `upstream-failed` |
 | `sharepoint` | `token` | this service's own caller token on the page token road |
 | `share` | `address` | the address a link's `url` stands under |
+| `office` | `engine` | the office engine's own address on this machine (「Office files」); none where none is named, and then no file opens in it |
+| `office` | `address` | the address a browser reaches the engine's pages at, the console's public address with the path the console relays this service's `/office/editor` under; the engine is started to answer under its path |
+| `office` | `callback` | the address the engine reaches the WOPI routes at; the server's own where none is named |
+| `office` | `image` | the engine's container image, pinned by its digest; the one the service was checked against where none is named |
 | `wording` | `file` | the document wording file; the English default in `lang/` where none is named |
 | `receiver` | `address` | the receiver's base address, asked whose account a call acts as and which folders are that account's own (「The artifact verb」); none where none is named, and then the environment names the receiver, or its `env/receiver.env` under the data root does, and where none of these name one the service answers whether the account is the platform administrator (`GET /ground`, 「The ground」), and any other account is refused `ground-unknown` |
 | `receiver` | `token_file` | the file holding the token that reaches it, read as it stands |

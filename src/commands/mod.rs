@@ -4,6 +4,7 @@
 
 pub mod artifact_doc;
 pub mod html_read;
+pub mod office_engine;
 
 use std::path::PathBuf;
 

@@ -14,6 +14,7 @@ pub mod hosted_page;
 pub mod imports;
 pub mod label_values;
 pub mod members;
+pub mod office;
 pub mod publications;
 pub mod readers;
 pub mod readings;

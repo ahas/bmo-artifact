@@ -44,3 +44,9 @@ data_root = "data"
 # borrowed through an optional page-token service's page token road at `tokens`, presenting this service's own caller `token`; a
 # deployment sets both, and none is named until it does.
 [sharepoint]
+
+# The office engine office files open in: its own address on this machine at `engine`, the address a browser
+# reaches its pages at through the console at `address`, the address it calls this service back at at `callback`
+# (the server's own until another is named) and its pinned container `image`; a deployment sets the first two, and
+# no file opens in an engine until it does.
+[office]

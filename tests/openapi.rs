@@ -101,6 +101,13 @@ fn it_states_every_route_event_and_tool_at_the_repository_version() {
     "GET /project-source/find",
     "POST /project-source/resolve",
     "GET /project-source/read",
+    "GET /office/formats",
+    "POST /documents/{documentId}/attachments/{attachmentId}/office",
+    "GET /office/editor/{rest}",
+    "POST /office/editor/{rest}",
+    "GET /wopi/documents/{documentId}/attachments/{attachmentId}",
+    "GET /wopi/documents/{documentId}/attachments/{attachmentId}/contents",
+    "POST /wopi/documents/{documentId}/attachments/{attachmentId}/contents",
   ]
   .into_iter()
   .map(str::to_owned)

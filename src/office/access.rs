@@ -1,0 +1,54 @@
+//! The token that opens one kept file to the engine for one reader: the document, the file, the account it acts
+//! for, whether it may change the file and the second it ends, sealed with the service's key
+//! (`crate::signing`). The engine hands it back on every call it makes for the file.
+
+use serde::{Deserialize, Serialize};
+
+use crate::signing::SigningKey;
+
+/// How long a token lasts, in seconds: ten hours, a working day at one file.
+pub const ACCESS_SECONDS: i64 = 10 * 60 * 60;
+
+/// What a token opens.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Access {
+  #[serde(rename = "d")]
+  pub document: i64,
+  #[serde(rename = "a")]
+  pub attachment: i64,
+  /// The account key the reader read for.
+  #[serde(rename = "k")]
+  pub key: String,
+  /// The name the engine shows for the reader, where one was given.
+  #[serde(rename = "n", default, skip_serializing_if = "Option::is_none")]
+  pub name: Option<String>,
+  /// Whether it changes the file.
+  #[serde(rename = "w")]
+  pub write: bool,
+  /// The second it ends, in epoch seconds.
+  #[serde(rename = "u")]
+  pub until: i64,
+}
+
+/// The key office tokens are signed with.
+#[derive(Clone, Debug)]
+pub struct AccessKey(SigningKey);
+
+impl AccessKey {
+  /// The key for a service whose token is `token`.
+  pub fn of(token: &str) -> Self {
+    Self(SigningKey::of(token, b"office:"))
+  }
+
+  /// The token carrying `access`.
+  pub fn issue(&self, access: &Access) -> String {
+    self.0.seal(&serde_json::to_vec(access).unwrap_or_default())
+  }
+
+  /// What a token opens at `now`, none where its signature does not hold or its time has passed.
+  pub fn opened(&self, token: &str, now: i64) -> Option<Access> {
+    let access: Access = serde_json::from_slice(&self.0.open(token)?).ok()?;
+
+    (now < access.until).then_some(access)
+  }
+}

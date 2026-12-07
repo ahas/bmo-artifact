@@ -31,7 +31,7 @@ pub fn declaration(calls: &[String]) -> Value {
     "role": "member",
     "ownerKey": false,
     "events": true,
-    "websocket": false,
+    "websocket": true,
     "pushKinds": [],
     "shareReads": SHARE_READS,
     "shareHead": SHARE_HEAD,
@@ -61,8 +61,17 @@ pub fn word<'a>(face: &'a ConsoleFace, language: Option<&str>, key: &str) -> Opt
 /// How the testbed's console probe reaches the service the settings name: the address its routes answer at,
 /// an unspecified listen address read as the loopback one, the console's token and the service's.
 pub fn reach(settings: &Settings) -> Value {
-  let mut listen = settings.server.listen;
+  let listen = loopback(settings.server.listen);
 
+  json!({
+    "address": format!("http://{listen}"),
+    "consoleToken": settings.console.token,
+    "token": settings.server.token,
+  })
+}
+
+/// A listen address as a caller on this machine reaches it: an unspecified one read as the loopback one.
+pub fn loopback(mut listen: SocketAddr) -> SocketAddr {
   if listen.ip().is_unspecified() {
     listen.set_ip(match listen {
       SocketAddr::V4(_) => Ipv4Addr::LOCALHOST.into(),
@@ -70,9 +79,5 @@ pub fn reach(settings: &Settings) -> Value {
     });
   }
 
-  json!({
-    "address": format!("http://{listen}"),
-    "consoleToken": settings.console.token,
-    "token": settings.server.token,
-  })
+  listen
 }

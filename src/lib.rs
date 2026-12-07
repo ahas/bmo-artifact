@@ -15,6 +15,7 @@ pub mod http;
 pub mod import;
 pub mod kinds;
 pub mod mcp;
+pub mod office;
 pub mod openapi;
 pub mod places;
 pub mod player;

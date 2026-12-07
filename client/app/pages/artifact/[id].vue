@@ -115,13 +115,14 @@ import { documentReading, scriptOf } from "../../domain/document-reading";
 import { bodyWithoutRepeatedTitle, contentsOf, instructionOf, kindOf, labelsBesideInstruction, numberText } from "../../domain/document-view";
 import { usePageActions } from "../../domain/hosted-page";
 import { memberRoad, shareFailure, usePeopleDirectory } from "../../domain/members";
+import { officeMode, officePath, readOfficeFormats } from "../../domain/office";
 import { useTranslationToggle, useWrittenActions } from "../../domain/written-document";
 
 import type { SplitterItem } from "@nuxt/ui";
 import type { BarAction, BarProperty } from "bmo-ui/app/domain/tabs";
 import type { PageServed } from "../../domain/hosted-page";
 import type { Script } from "../../domain/document-reading";
-import type { ArtifactAttachment, ArtifactDocument, ArtifactKind, ArtifactReference } from "../../../shared/types";
+import type { ArtifactAttachment, ArtifactDocument, ArtifactKind, ArtifactOfficeFormats, ArtifactReference } from "../../../shared/types";
 
 // One document: its head, its file drawn as its kind reads it, the files it keeps and the pages it
 // refers to, each read from the service through the console's relay.
@@ -221,6 +222,14 @@ function fileAddress(attachment: ArtifactAttachment, download = false): string {
   return attachmentAddress(documentId.value, attachment.id, download);
 }
 
+// The extensions the office engine reads, none until they are read or where no engine stands.
+const officeFormats = ref<ArtifactOfficeFormats>({ edit: [], view: [] });
+
+// Where an office file the document keeps opens in the office engine (docs/artifact.md, "Office files").
+function officeAddress(attachment: ArtifactAttachment): string | null {
+  return officeMode(officeFormats.value, attachment.name) === null ? null : officePath(documentId.value, attachment);
+}
+
 function openShare(): void {
   shareOpen.value = true;
 }
@@ -283,6 +292,7 @@ const bodyProps = computed(() => ({
   slugs: contents.value.slugs,
   attachments: held.value?.attachments ?? [],
   address: fileAddress,
+  opens: officeAddress,
   labels: held.value === null ? null : labelsBesideInstruction(held.value.document.labels)
 }));
 
@@ -399,6 +409,7 @@ watch(documentId, () => {
 
 onMounted(() => {
   void load();
+  void readOfficeFormats().then((formats) => (officeFormats.value = formats));
   follow();
 });
 </script>

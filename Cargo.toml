@@ -74,6 +74,8 @@ reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
 resvg = "0.48.1"
 # The MCP server on standard input and output.
 rmcp = { version = "3.5.1", default-features = false, features = ["server", "transport-io"] }
+# The office engine's discovery, which is XML.
+roxmltree = "0.21.1"
 # The JSON Schemas of the wire types, which the OpenAPI document and the tools are written from.
 schemars = "1.2.3"
 # An HTML page read for its title, its description and its words.
@@ -93,6 +95,8 @@ sqlx = { version = "0.8.6", default-features = false, features = ["postgres", "r
 sha2 = "0.10.9"
 thiserror = "2.0.21"
 tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
+# The office engine's socket a browser's is handed on to.
+tokio-tungstenite = "0.29.0"
 # A kept file's name in its composed form.
 unicode-normalization = "0.1.25"
 # Whether a text reads as a web address, as a browser reads one; and a scratch database's address in the

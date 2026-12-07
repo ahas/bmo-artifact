@@ -87,7 +87,8 @@
       "translate": "翻訳",
       "view_picture": "{name}を拡大表示",
       "ask_again": "再リクエスト",
-      "share_units": "組織に共有"
+      "share_units": "組織に共有",
+      "open_file": "開く"
     },
     "aria": {
       "category": "分類",
@@ -112,7 +113,8 @@
       "translating": "翻訳中…",
       "partly_original": "一部は原文のまま表示しています。",
       "units_loading": "共有先の組織を読み込み中…",
-      "no_units": "共有先の組織なし"
+      "no_units": "共有先の組織なし",
+      "file_opening": "ファイルを開いています…"
     },
     "error": {
       "attachment_read_failed": "添付を読み込めませんでした。",
@@ -125,7 +127,8 @@
       "translate_failed": "文書を翻訳できませんでした。",
       "units_read_failed": "組織を読み込めませんでした。",
       "unit_share_failed": "組織に共有できませんでした。",
-      "unit_other_company": "他社の組織には共有できません。"
+      "unit_other_company": "他社の組織には共有できません。",
+      "file_open_failed": "ファイルを開けませんでした。"
     },
     "player": {
       "common": {

@@ -3,8 +3,8 @@
        (docs/artifact.md, "The files after the body"). Each is one row shown the way it is read — a
        picture as itself at the avatar size, opening whole in the document's picture viewer, a sound in
        the console's own player that carries its name, size and download, a film in a player that plays
-       where it stands, a text as the start of it, a page as a page of its own opened in a tab — and
-       every one can be saved. -->
+       where it stands, a text as the start of it, a page as a page of its own opened in a tab, an office file
+       opened in the office engine on a screen of its own — and every one can be saved. -->
   <section :aria-label="$t('artifact.label.attachments')" class="flex flex-col gap-4">
     <h2 class="text-xl font-semibold text-highlighted">{{ $t("artifact.label.attachments") }} <span class="text-base font-normal text-muted tabular-nums">{{ countText(props.attachments.length) }}</span></h2>
 
@@ -47,6 +47,17 @@
               :aria-label="$t('artifact.action.open_page')"
             />
           </UTooltip>
+          <UTooltip v-if="props.opens?.(attachment)" :text="$t('artifact.action.open_file')">
+            <UButton
+              :to="props.opens(attachment)!"
+              size="sm"
+              color="neutral"
+              variant="ghost"
+              icon="i-material-symbols-edit-document-outline"
+              :aria-label="$t('artifact.action.open_file')"
+              data-attachment-office
+            />
+          </UTooltip>
           <UTooltip :text="$t('artifact.action.download')">
             <UButton
               :to="props.address(attachment, true)"
@@ -81,9 +92,12 @@ interface Props {
   attachments: readonly ArtifactAttachment[];
   // Where one of them is served, and where it is taken to be saved.
   address: (attachment: ArtifactAttachment, download?: boolean) => string;
+  // Where an office file opens in the office engine, none for a file the engine does not read or a reader it does
+  // not open files for (docs/artifact.md, "Office files").
+  opens?: ((attachment: ArtifactAttachment) => string | null) | null;
 }
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { opens: null });
 
 // A picture among the files opens whole in the document's picture viewer, among the other pictures
 // the files hold.

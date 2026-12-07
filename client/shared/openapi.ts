@@ -163,6 +163,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{documentId}/attachments/{attachmentId}/office": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a kept office file in the office engine: changed in place where the reader reaches the document wholly, else shown alone. */
+        post: operations["openDocumentsAttachmentsOfficeByDocumentIdAttachmentId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/documents/{documentId}/company-units": {
         parameters: {
             query?: never;
@@ -498,6 +515,41 @@ export interface paths {
         };
         /** The values one label holds across the documents, the most carried first. */
         get: operations["listLabelValues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/office/editor/{rest}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The office engine's editor files, and the socket a file is worked over, relayed from the engine. */
+        get: operations["readOfficeEditor"];
+        put?: never;
+        /** The office engine's editor page opened with a file's token, relayed from the engine. */
+        post: operations["postOfficeEditor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/office/formats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The extensions of the office files the office engine changes in place or shows alone. */
+        get: operations["listOfficeFormats"];
         put?: never;
         post?: never;
         delete?: never;
@@ -917,6 +969,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/wopi/documents/{documentId}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The office engine's WOPI CheckFileInfo: a kept file's facts, under the token it was opened with. */
+        get: operations["readWopiDocumentsAttachmentsByDocumentIdAttachmentId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wopi/documents/{documentId}/attachments/{attachmentId}/contents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The office engine's WOPI GetFile: a kept file's bytes, under the token it was opened with. */
+        get: operations["readWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId"];
+        put?: never;
+        /** The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it. */
+        post: operations["saveWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1304,6 +1391,63 @@ export interface components {
         };
         /** @description Nothing: the route answered 204. */
         Nothing: Record<string, never>;
+        /** @description What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape. */
+        OfficeFileInfo: {
+            /** @description The file's name. */
+            BaseFileName: string;
+            /** @description The origin of the page that frames the engine, which it talks to. */
+            PostMessageOrigin: string;
+            /**
+             * Format: uint64
+             * @description Its size in bytes.
+             */
+            Size: number;
+            /** @description Whether the file is locked while it is open; it never is. */
+            SupportsLocks: boolean;
+            /** @description Whether the file is saved back at all. */
+            SupportsUpdate: boolean;
+            /** @description A file is never saved under a new name beside it. */
+            UserCanNotWriteRelative: boolean;
+            /** @description Whether the reader changes the file. */
+            UserCanWrite: boolean;
+            /** @description The name the engine shows for the reader. */
+            UserFriendlyName?: string | null;
+            /** @description The account the reader read for. */
+            UserId: string;
+            /** @description Its version as its place keeps it, which changes whenever its bytes do. */
+            Version: string;
+        };
+        /**
+         * @description The office files the office engine opens (`docs/artifact.md`, "Office files"), each by its extension in
+         *     lower case; both lists are empty where no engine stands.
+         */
+        OfficeFormats: {
+            /** @description The extensions a reader who reaches a document wholly changes in place. */
+            edit: string[];
+            /** @description The extensions shown alone. */
+            view: string[];
+        };
+        /** @description Who opens an office file, as the engine shows them. */
+        OfficeOpening: {
+            /** @description The language the engine's own words are shown in, as a language code such as `en` or `ko`. */
+            language?: string | null;
+            /** @description The name the engine shows beside the reader's changes and comments. */
+            name?: string | null;
+        };
+        /** @description An office file opened in the engine: the page a browser posts the token to, in a frame of its own. */
+        OfficeSession: {
+            /** @description The token opening this one file to the engine for this reader. */
+            accessToken: string;
+            /**
+             * Format: int64
+             * @description When the token ends, in epoch milliseconds.
+             */
+            accessTokenTtl: number;
+            /** @description The engine's page for the file, which a form posts `access_token` and `access_token_ttl` to. */
+            action: string;
+            /** @description Whether the reader changes the file, which the engine saves under its own number; else it is shown alone. */
+            editable: boolean;
+        };
         /**
          * @description What a member a document is shared with may do with it (`docs/api.md`, "Member shares"): `read` is given,
          *     and `edit` is named so that asking for it is refused rather than misread.
@@ -1985,6 +2129,34 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    openDocumentsAttachmentsOfficeByDocumentIdAttachmentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfficeOpening"];
+            };
+        };
+        responses: {
+            /** @description Open a kept office file in the office engine: changed in place where the reader reaches the document wholly, else shown alone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeSession"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listDocumentsCompanyUnitsByDocumentId: {
         parameters: {
             query?: never;
@@ -2592,6 +2764,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LabelValuePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readOfficeEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The engine's own path under its pages' root, with its query. */
+                rest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The office engine's editor files, and the socket a file is worked over, relayed from the engine. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    postOfficeEditor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The engine's own path under its pages' root, with its query. */
+                rest: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The office engine's editor page opened with a file's token, relayed from the engine. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listOfficeFormats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The extensions of the office files the office engine changes in place or shows alone. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeFormats"];
                 };
             };
             default: components["responses"]["Error"];
@@ -3372,6 +3613,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StorageEntry"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readWopiDocumentsAttachmentsByDocumentIdAttachmentId: {
+        parameters: {
+            query?: {
+                /** @description The token the file was opened with. */
+                access_token?: string;
+            };
+            header?: never;
+            path: {
+                documentId: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The office engine's WOPI CheckFileInfo: a kept file's facts, under the token it was opened with. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfficeFileInfo"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId: {
+        parameters: {
+            query?: {
+                /** @description The token the file was opened with. */
+                access_token?: string;
+            };
+            header?: never;
+            path: {
+                documentId: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The office engine's WOPI GetFile: a kept file's bytes, under the token it was opened with. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    saveWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId: {
+        parameters: {
+            query?: {
+                /** @description The token the file was opened with. */
+                access_token?: string;
+            };
+            header?: never;
+            path: {
+                documentId: number;
+                attachmentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

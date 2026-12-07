@@ -87,7 +87,8 @@
       "translate": "翻译",
       "view_picture": "放大查看 {name}",
       "ask_again": "重新请求",
-      "share_units": "共享给组织"
+      "share_units": "共享给组织",
+      "open_file": "打开"
     },
     "aria": {
       "category": "分类",
@@ -112,7 +113,8 @@
       "translating": "正在翻译…",
       "partly_original": "部分内容以原文显示。",
       "units_loading": "正在加载共享的组织…",
-      "no_units": "未共享给任何组织"
+      "no_units": "未共享给任何组织",
+      "file_opening": "正在打开文件…"
     },
     "error": {
       "attachment_read_failed": "无法读取附件。",
@@ -125,7 +127,8 @@
       "translate_failed": "无法翻译文档。",
       "units_read_failed": "无法读取组织。",
       "unit_share_failed": "无法共享给该组织。",
-      "unit_other_company": "无法共享给其他公司的组织。"
+      "unit_other_company": "无法共享给其他公司的组织。",
+      "file_open_failed": "无法打开文件。"
     },
     "player": {
       "common": {

@@ -87,7 +87,8 @@
       "translate": "Translation",
       "view_picture": "View {name}",
       "ask_again": "Ask again",
-      "share_units": "Share with units"
+      "share_units": "Share with units",
+      "open_file": "Open"
     },
     "aria": {
       "category": "Category",
@@ -112,7 +113,8 @@
       "translating": "Translating…",
       "partly_original": "Some parts stand in the original.",
       "units_loading": "Loading the units it is shared with…",
-      "no_units": "Shared with no unit"
+      "no_units": "Shared with no unit",
+      "file_opening": "Opening the file…"
     },
     "error": {
       "attachment_read_failed": "The attachment could not be read.",
@@ -125,7 +127,8 @@
       "translate_failed": "The document could not be translated.",
       "units_read_failed": "The units could not be read.",
       "unit_share_failed": "The document could not be shared with the unit.",
-      "unit_other_company": "A document cannot be shared with a unit of another company."
+      "unit_other_company": "A document cannot be shared with a unit of another company.",
+      "file_open_failed": "Could not open the file."
     },
     "player": {
       "common": {

@@ -544,6 +544,77 @@ pub struct AttachmentInput {
   pub content: String,
 }
 
+/// The office files the office engine opens (`docs/artifact.md`, "Office files"), each by its extension in
+/// lower case; both lists are empty where no engine stands.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeFormats {
+  /// The extensions a reader who reaches a document wholly changes in place.
+  pub edit: Vec<String>,
+  /// The extensions shown alone.
+  pub view: Vec<String>,
+}
+
+/// Who opens an office file, as the engine shows them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeOpening {
+  /// The name the engine shows beside the reader's changes and comments.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub name: Option<String>,
+  /// The language the engine's own words are shown in, as a language code such as `en` or `ko`.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub language: Option<String>,
+}
+
+/// An office file opened in the engine: the page a browser posts the token to, in a frame of its own.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct OfficeSession {
+  /// The engine's page for the file, which a form posts `access_token` and `access_token_ttl` to.
+  pub action: String,
+  /// The token opening this one file to the engine for this reader.
+  pub access_token: String,
+  /// When the token ends, in epoch milliseconds.
+  pub access_token_ttl: i64,
+  /// Whether the reader changes the file, which the engine saves under its own number; else it is shown alone.
+  pub editable: bool,
+}
+
+/// The token an office engine's call for a file carries in its query.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct OfficeAccessQuery {
+  /// The token the file was opened with.
+  pub access_token: String,
+}
+
+/// What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "PascalCase")]
+pub struct OfficeFileInfo {
+  /// The file's name.
+  pub base_file_name: String,
+  /// Its size in bytes.
+  pub size: u64,
+  /// Its version as its place keeps it, which changes whenever its bytes do.
+  pub version: String,
+  /// The account the reader read for.
+  pub user_id: String,
+  /// The name the engine shows for the reader.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub user_friendly_name: Option<String>,
+  /// Whether the reader changes the file.
+  pub user_can_write: bool,
+  /// Whether the file is saved back at all.
+  pub supports_update: bool,
+  /// Whether the file is locked while it is open; it never is.
+  pub supports_locks: bool,
+  /// A file is never saved under a new name beside it.
+  pub user_can_not_write_relative: bool,
+  /// The origin of the page that frames the engine, which it talks to.
+  pub post_message_origin: String,
+}
+
 /// A file put in place of a kept one, which keeps its number and its name.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

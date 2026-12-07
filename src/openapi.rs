@@ -10,7 +10,7 @@ use serde_json::{Map, Value, json};
 use crate::events::EventKind;
 use crate::mcp::ENTRY;
 use crate::mcp::tool::tools;
-use crate::plumbing::http::routes;
+use crate::plumbing::http::{Admission, routes};
 use crate::wire::WireError;
 
 /// Where the schemas the routes refer to stand in the document.
@@ -53,6 +53,12 @@ pub fn openapi() -> Value {
     }
 
     value["x-console"] = reach.word().into();
+
+    // A route reading a token of its own is reached by that token, never by the bearer.
+    if route.admission() == Admission::Own {
+      value["security"] = json!([{ "accessToken": [] }]);
+    }
+
     by_path
       .entry(route.path())
       .or_default()
@@ -61,9 +67,10 @@ pub fn openapi() -> Value {
 
   tags.sort_unstable();
 
+  // A path's closing wildcard, `{*rest}` in the router's syntax, is a plain parameter in the document's.
   let paths: Map<String, Value> = by_path
     .into_iter()
-    .map(|(path, methods)| (path.to_owned(), Value::Object(methods.into_iter().collect())))
+    .map(|(path, methods)| (path.replace("{*", "{"), Value::Object(methods.into_iter().collect())))
     .collect();
   let x_tools: Vec<Value> = tools()
     .iter()
@@ -105,6 +112,13 @@ pub fn openapi() -> Value {
             the account Owner-Key names or the unit Owner-Unit names, and reads only what a live share link opens \
             where it names neither; the console's reaches each operation as its x-console says, under the Owner-Role and Owner-Key headers where it is a screen's; \
             the console face, its x-console face, takes the console's alone.",
+        },
+        "accessToken": {
+          "type": "apiKey",
+          "in": "query",
+          "name": "access_token",
+          "description": "The token a kept office file was opened with, which the office engine hands back on every \
+            call it makes for that file.",
         },
       },
     },

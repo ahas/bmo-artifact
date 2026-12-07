@@ -24,7 +24,7 @@ src/
   lib.rs
   bin/
     bmo-artifact.rs        the service's binary: its line built from every registered command
-  commands/                serve, migrate, health, openapi, mcp, nouns, version, html-read and console-reach, each registered beside its run
+  commands/                serve, migrate, health, openapi, mcp, nouns, version, html-read, console-reach and office-engine, each registered beside its run
   settings.rs              every setting (docs/api.md, "Settings")
   pool.rs                  connection pools and how a statement is bound and run on them
   wire.rs                  the members, bodies and queries the routes answer and take
@@ -36,6 +36,9 @@ src/
   wording.rs               the document wording file and its English default
   design.rs                the document design read from client/design/document.json, and a page's sheet
   console.rs               the declaration and bundle folder the console face is built from, and how a deployment reaches it
+  signing.rs               the key a token the service hands out and reads back itself is signed with
+  readings.rs              a reading's token
+  office/                  the office engine: its discovery, a file's access token, its editor relayed and the line it runs by
   player.rs                bmo-ui's audio player script and its words, read from the player folder
   plumbing/                routes, commands, refusals, the bearer check and each route's OpenAPI operation
   store/                   the statements on the document tables, by resource, and the clock their columns keep
@@ -54,6 +57,7 @@ src/
   http/                    one module a resource, each route registered beside its answer
     files.rs               a kept file sent as kept or as a hosted page, under its isolation
     readers.rs             who a call reads for, and which documents that reader reaches and keeps
+    office.rs              the office formats and session, the engine's relayed pages and the WOPI routes it calls back
     hosted_page.rs         the sandboxed HTML page, its prelude and its bridges
   mcp/                     the MCP server and its tools, each registered beside its call, and the call a tool host hands the placed tool
   helpers/                 the answer ceiling, a line's marks filled in, and a picture read and kept as AVIF
@@ -84,7 +88,7 @@ client/                    the console bundle (see "The console bundle")
     hosted-page.json       the sandbox a kept page runs in and the rest of the policy it is sent under
     bridges/               the clipboard, link, picture, scheme and sound scripts written ahead of a kept page
   app/
-    pages/artifact/        the front page and the list, one document, and one shared document
+    pages/artifact/        the front page and the list, one document, one office file in the office engine, and one shared document
     components/            the front page's parts, and the document body, its text, attachments, references, pictures and page frame
     domain/                the service's calls through the relay, what a screen reads off a document, the text's reading, a document followed and its text changed in place
     assets/css/            the masthead's and the text's stylesheets
@@ -92,6 +96,7 @@ client/                    the console bundle (see "The console bundle")
   tests/
 deploy/
   bmo-artifact.service     the neutral service unit template
+  bmo-artifact-office.service  the office engine's unit, run by the service's `office-engine` verb
   app.toml                 the Artifact app's declaration, the `[app]` table alone, which the deployment publishes
 ```
 

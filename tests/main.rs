@@ -21,6 +21,7 @@ mod layout;
 mod mcp;
 mod members;
 mod nouns;
+mod office;
 mod openapi;
 mod owners;
 mod page_reading;

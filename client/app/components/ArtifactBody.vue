@@ -51,7 +51,7 @@
       <p v-if="props.markdown.trim() === ''" class="text-sm text-muted">{{ $t("artifact.status.empty") }}</p>
       <ArtifactText v-else :markdown="props.markdown" :files="named" :slugs="props.slugs" />
 
-      <ArtifactAttachments v-if="files.after.length > 0" :attachments="files.after" :address="props.address" @pictures="showPictures" />
+      <ArtifactAttachments v-if="files.after.length > 0" :attachments="files.after" :address="props.address" :opens="props.opens" @pictures="showPictures" />
     </article>
 
     <ArtifactPictureViewer ref="viewer" :title="props.title" />
@@ -85,6 +85,8 @@ interface Props {
   attachments?: readonly ArtifactAttachment[];
   // Where one of the document's files is served, and where it is taken to be saved.
   address: (attachment: ArtifactAttachment, download?: boolean) => string;
+  // Where an office file opens in the office engine, none where the reader is not offered it.
+  opens?: ((attachment: ArtifactAttachment) => string | null) | null;
   // The document's labels, each name and value, shown on the masthead's secondary line; none where it stands for
   // somebody holding its link.
   labels?: Readonly<Record<string, string>> | null;
@@ -103,7 +105,8 @@ const props = withDefaults(defineProps<Props>(), {
   attachments: () => [],
   labels: null,
   references: null,
-  reading: null
+  reading: null,
+  opens: null
 });
 
 const readingState = computed(() => props.reading?.state.value ?? "none");

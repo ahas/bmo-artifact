@@ -668,7 +668,8 @@ order they were kept: every file it keeps but a sound heard in the listen band. 
 its name stands among them too, so it can be saved.
 
 - **Each file is one row:** its kind's icon, its name, its size and what it offers — every row its saving,
-  and a page its opening in a tab of its own. A sound's row is the console's own player, which carries its
+  a page its opening in a tab of its own, and an office file, on the console, its opening in the office engine
+  (「Office files」). A sound's row is the console's own player, which carries its
   name, its size and its saving; a film plays under its row where it stands; a text shows its start under
   its row.
 - **A picture's row leads with the picture,** filling a square at the console's avatar size in place of the
@@ -679,6 +680,29 @@ its name stands among them too, so it can be saved.
   for opening that picture in the language pack's words, so a key reaches it as any button.
 - **A row holds to the list's width at every width;** a long name is cut at the end of its line, and the
   list never scrolls sideways.
+
+## Office files
+
+A kept file in a Word, Excel or PowerPoint format, an OpenDocument one, or one of their older binary forms
+(`docx`, `xlsx`, `pptx`, `odt`, `ods`, `odp`, `doc`, `xls`, `ppt` and their kin) opens in the office engine,
+Collabora Online, where it is drawn as it is laid out and, for a reader who may, changed and saved in place.
+
+- **Which files open is the engine's word:** its discovery names what it edits and what it only shows, read
+  through the service, and a file whose extension it names offers its opening on its row (「The files after the
+  body」). Where no engine is set, no file offers one.
+- **Who changes it:** a reader who reaches the document whole edits and saves; a reader holding it by a member
+  or unit share sees it alone. A save is checked again as it arrives, and is kept as a replacement of the file
+  under its own number and name (「Attachments」), so the body, the references and the cover stand as they were.
+- **How it opens:** the screen asks the service for a session, the engine's page and a token naming the
+  document, the file, the reader and whether they may write, good for ten hours and signed with the service's
+  key; it posts the token into a frame filling the screen under the screen's own row, which holds the way back
+  to the document, the file's name and its download.
+- **The engine stands behind the service:** a browser reaches the engine's pages and the socket a file is worked
+  over only through the service, as the console relays the service, and only the editor's own files and a file
+  of this service pass; the engine's administration does not. The engine fetches and saves the bytes on the
+  service's own address, under the token alone.
+- **The engine runs in its container** on this machine, its image pinned, started by the service's
+  `office-engine` verb from a unit of its own beside the service's.
 
 ## Where a person reads it
 

@@ -25,6 +25,7 @@ use crate::accounts::Accounts;
 use crate::console;
 use crate::documents::preview::PreviewCache;
 use crate::events::Publisher;
+use crate::office::Office;
 use crate::places::Places;
 use crate::player::Player;
 use crate::plumbing::openapi::Operation;
@@ -66,6 +67,16 @@ impl ConsoleReach {
   }
 }
 
+/// What lets a call reach a route.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Admission {
+  /// One of the settings' tokens as the bearer, past the console face's guard.
+  Bearer,
+  /// A token of the route's own, which the route reads itself: the office engine's calls for a file
+  /// (`docs/api.md`, "Office files"). The bearer and the console face's guard stand aside.
+  Own,
+}
+
 /// Whose token a call presents.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Credential {
@@ -82,6 +93,8 @@ pub trait Route: Send + Sync + 'static {
   const PATH: &'static str;
   /// How far the console's token reaches it; a route the screens do not use is closed to it.
   const CONSOLE: ConsoleReach = ConsoleReach::Closed;
+  /// What lets a call reach it: the bearer, unless the route reads a token of its own.
+  const ADMISSION: Admission = Admission::Bearer;
 
   fn answer(&self, call: Call) -> impl Future<Output = Result<Response, Refused>> + Send;
 
@@ -96,6 +109,7 @@ pub trait Answers: Send + Sync {
   fn method(&self) -> Method;
   fn path(&self) -> &'static str;
   fn console(&self) -> ConsoleReach;
+  fn admission(&self) -> Admission;
   fn answer(&self, call: Call) -> Answering<'_>;
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation;
 }
@@ -111,6 +125,10 @@ impl<R: Route> Answers for R {
 
   fn console(&self) -> ConsoleReach {
     R::CONSOLE
+  }
+
+  fn admission(&self) -> Admission {
+    R::ADMISSION
   }
 
   fn answer(&self, call: Call) -> Answering<'_> {
@@ -214,6 +232,8 @@ pub struct Standing {
   pub player: Arc<Player>,
   /// The key reading tokens are signed with (`docs/artifact.md`, "Readings").
   pub readings: ReadingKey,
+  /// The office engine the settings name (`docs/artifact.md`, "Office files").
+  pub office: Arc<Office>,
   // The server's stop, raised once when it is asked to end.
   stop: Arc<watch::Sender<bool>>,
   // Whether the document tables have been settled in this process.
@@ -245,6 +265,7 @@ impl Standing {
     let console = console::face(&settings.console).map_err(|why| why.to_string());
     let player = Arc::new(Player::read(&settings.player.folder));
     let readings = ReadingKey::of(&settings.server.token);
+    let office = Arc::new(Office::new(&settings));
     let accounts = Accounts::of(&settings.accounts);
     let places = Places::new(&settings, &accounts);
 
@@ -260,6 +281,7 @@ impl Standing {
       console,
       player,
       readings,
+      office,
       stop: Arc::new(watch::channel(false).0),
       settled: Arc::default(),
     })
@@ -449,6 +471,7 @@ pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
   }
 
   let mut by_path: BTreeMap<&'static str, MethodRouter<Arc<Standing>>> = BTreeMap::new();
+  let mut own: BTreeMap<&'static str, MethodRouter<Arc<Standing>>> = BTreeMap::new();
   let mut faults = Vec::new();
 
   for route in routes() {
@@ -466,9 +489,13 @@ pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
         .await
         .unwrap_or_else(IntoResponse::into_response)
     };
-    let methods = by_path.remove(route.path()).unwrap_or_default();
+    let paths = match route.admission() {
+      Admission::Bearer => &mut by_path,
+      Admission::Own => &mut own,
+    };
+    let methods = paths.remove(route.path()).unwrap_or_default();
 
-    by_path.insert(route.path(), methods.on(filter, handler));
+    paths.insert(route.path(), methods.on(filter, handler));
   }
 
   if !faults.is_empty() {
@@ -492,6 +519,11 @@ pub fn router(standing: Standing) -> Result<Router, Vec<String>> {
   if let Some(face) = &face {
     router = router.merge(face.router());
   }
+
+  // A route reading a token of its own stands outside the bearer and the face's guard.
+  router = own
+    .into_iter()
+    .fold(router, |router, (path, methods)| router.route(path, methods.fallback(no_route)));
 
   Ok(router.with_state(standing))
 }

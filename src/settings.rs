@@ -49,6 +49,48 @@ pub struct Settings {
   /// `env/receiver.env`, which is where a call placed by the tool host finds it.
   #[serde(default)]
   pub receiver: Receiver,
+  /// Nothing set here names no office engine: an office file is downloaded alone, never opened in place.
+  #[serde(default)]
+  pub office: Office,
+}
+
+/// The office engine a kept office file is shown and changed in (`docs/artifact.md`, "Office files").
+#[derive(Clone, Debug, Deserialize)]
+pub struct Office {
+  /// The engine's own address on this machine; an empty one names none.
+  #[serde(default)]
+  pub engine: String,
+  /// The address a browser reaches the engine's pages at through this service: the console's public address
+  /// with the path this service relays them under. The engine is started to answer under its path.
+  #[serde(default)]
+  pub address: String,
+  /// The address the engine reaches this service at for a file's bytes; an empty one is the server's own.
+  #[serde(default)]
+  pub callback: String,
+  /// The engine's container image, pinned by its digest.
+  #[serde(default = "Office::default_image")]
+  pub image: String,
+}
+
+/// The office engine's image the service was checked against.
+pub const OFFICE_IMAGE: &str =
+  "collabora/code@sha256:a2f5d4e88addd46033d8440f7a13b82f7e6fe444bf8c6b5a3eadc789f0b5342b";
+
+impl Office {
+  fn default_image() -> String {
+    OFFICE_IMAGE.to_owned()
+  }
+}
+
+impl Default for Office {
+  fn default() -> Self {
+    Self {
+      engine: String::new(),
+      address: String::new(),
+      callback: String::new(),
+      image: Self::default_image(),
+    }
+  }
 }
 
 /// The receiver, asked whose account a call acts as and which folders are that account's own — the ground a

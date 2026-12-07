@@ -961,6 +961,141 @@
         "description": "Nothing: the route answered 204.",
         "type": "object"
       },
+      "OfficeFileInfo": {
+        "description": "What the office engine is told of a file it opens, in WOPI's CheckFileInfo shape.",
+        "properties": {
+          "BaseFileName": {
+            "description": "The file's name.",
+            "type": "string"
+          },
+          "PostMessageOrigin": {
+            "description": "The origin of the page that frames the engine, which it talks to.",
+            "type": "string"
+          },
+          "Size": {
+            "description": "Its size in bytes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "SupportsLocks": {
+            "description": "Whether the file is locked while it is open; it never is.",
+            "type": "boolean"
+          },
+          "SupportsUpdate": {
+            "description": "Whether the file is saved back at all.",
+            "type": "boolean"
+          },
+          "UserCanNotWriteRelative": {
+            "description": "A file is never saved under a new name beside it.",
+            "type": "boolean"
+          },
+          "UserCanWrite": {
+            "description": "Whether the reader changes the file.",
+            "type": "boolean"
+          },
+          "UserFriendlyName": {
+            "description": "The name the engine shows for the reader.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "UserId": {
+            "description": "The account the reader read for.",
+            "type": "string"
+          },
+          "Version": {
+            "description": "Its version as its place keeps it, which changes whenever its bytes do.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "BaseFileName",
+          "Size",
+          "Version",
+          "UserId",
+          "UserCanWrite",
+          "SupportsUpdate",
+          "SupportsLocks",
+          "UserCanNotWriteRelative",
+          "PostMessageOrigin"
+        ],
+        "type": "object"
+      },
+      "OfficeFormats": {
+        "description": "The office files the office engine opens (`docs/artifact.md`, \"Office files\"), each by its extension in\nlower case; both lists are empty where no engine stands.",
+        "properties": {
+          "edit": {
+            "description": "The extensions a reader who reaches a document wholly changes in place.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "view": {
+            "description": "The extensions shown alone.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "edit",
+          "view"
+        ],
+        "type": "object"
+      },
+      "OfficeOpening": {
+        "description": "Who opens an office file, as the engine shows them.",
+        "properties": {
+          "language": {
+            "description": "The language the engine's own words are shown in, as a language code such as `en` or `ko`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name the engine shows beside the reader's changes and comments.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "OfficeSession": {
+        "description": "An office file opened in the engine: the page a browser posts the token to, in a frame of its own.",
+        "properties": {
+          "accessToken": {
+            "description": "The token opening this one file to the engine for this reader.",
+            "type": "string"
+          },
+          "accessTokenTtl": {
+            "description": "When the token ends, in epoch milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "action": {
+            "description": "The engine's page for the file, which a form posts `access_token` and `access_token_ttl` to.",
+            "type": "string"
+          },
+          "editable": {
+            "description": "Whether the reader changes the file, which the engine saves under its own number; else it is shown alone.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action",
+          "accessToken",
+          "accessTokenTtl",
+          "editable"
+        ],
+        "type": "object"
+      },
       "Permission": {
         "description": "What a member a document is shared with may do with it (`docs/api.md`, \"Member shares\"): `read` is given,\nand `edit` is named so that asking for it is refused rather than misread.",
         "enum": [
@@ -1579,6 +1714,12 @@
       }
     },
     "securitySchemes": {
+      "accessToken": {
+        "description": "The token a kept office file was opened with, which the office engine hands back on every call it makes for that file.",
+        "in": "query",
+        "name": "access_token",
+        "type": "apiKey"
+      },
       "bearer": {
         "description": "The service's token, or the console's, as the settings name them. The service's acts for the account Owner-Key names or the unit Owner-Unit names, and reads only what a live share link opens where it names neither; the console's reaches each operation as its x-console says, under the Owner-Role and Owner-Key headers where it is a screen's; the console face, its x-console face, takes the console's alone.",
         "scheme": "bearer",
@@ -2491,6 +2632,69 @@
           "upstream-failed"
         ],
         "x-console": "closed"
+      }
+    },
+    "/documents/{documentId}/attachments/{attachmentId}/office": {
+      "post": {
+        "operationId": "openDocumentsAttachmentsOfficeByDocumentIdAttachmentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OfficeOpening"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeSession"
+                }
+              }
+            },
+            "description": "Open a kept office file in the office engine: changed in place where the reader reaches the document wholly, else shown alone."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Open a kept office file in the office engine: changed in place where the reader reaches the document wholly, else shown alone.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "not-found",
+          "not-ready",
+          "upstream-failed",
+          "forbidden"
+        ],
+        "x-console": "screen"
       }
     },
     "/documents/{documentId}/company-units": {
@@ -3789,6 +3993,121 @@
           "unauthorized",
           "bad-request",
           "upstream-failed",
+          "forbidden"
+        ],
+        "x-console": "screen"
+      }
+    },
+    "/office/editor/{rest}": {
+      "get": {
+        "operationId": "readOfficeEditor",
+        "parameters": [
+          {
+            "description": "The engine's own path under its pages' root, with its query.",
+            "in": "path",
+            "name": "rest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The office engine's editor files, and the socket a file is worked over, relayed from the engine."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The office engine's editor files, and the socket a file is worked over, relayed from the engine.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "not-found",
+          "not-ready",
+          "upstream-failed",
+          "forbidden"
+        ],
+        "x-console": "screen"
+      },
+      "post": {
+        "operationId": "postOfficeEditor",
+        "parameters": [
+          {
+            "description": "The engine's own path under its pages' root, with its query.",
+            "in": "path",
+            "name": "rest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The office engine's editor page opened with a file's token, relayed from the engine."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The office engine's editor page opened with a file's token, relayed from the engine.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "not-found",
+          "not-ready",
+          "upstream-failed",
+          "forbidden"
+        ],
+        "x-console": "screen"
+      }
+    },
+    "/office/formats": {
+      "get": {
+        "operationId": "listOfficeFormats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeFormats"
+                }
+              }
+            },
+            "description": "The extensions of the office files the office engine changes in place or shows alone."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "The extensions of the office files the office engine changes in place or shows alone.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
           "forbidden"
         ],
         "x-console": "screen"
@@ -5363,6 +5682,200 @@
         ],
         "x-console": "screen"
       }
+    },
+    "/wopi/documents/{documentId}/attachments/{attachmentId}": {
+      "get": {
+        "operationId": "readWopiDocumentsAttachmentsByDocumentIdAttachmentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The token the file was opened with.",
+            "in": "query",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "description": "The token the file was opened with.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OfficeFileInfo"
+                }
+              }
+            },
+            "description": "The office engine's WOPI CheckFileInfo: a kept file's facts, under the token it was opened with."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "The office engine's WOPI CheckFileInfo: a kept file's facts, under the token it was opened with.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "not-found",
+          "upstream-failed",
+          "forbidden"
+        ],
+        "x-console": "closed"
+      }
+    },
+    "/wopi/documents/{documentId}/attachments/{attachmentId}/contents": {
+      "get": {
+        "operationId": "readWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The token the file was opened with.",
+            "in": "query",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "description": "The token the file was opened with.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "contentEncoding": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The office engine's WOPI GetFile: a kept file's bytes, under the token it was opened with."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "The office engine's WOPI GetFile: a kept file's bytes, under the token it was opened with.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "not-found",
+          "upstream-failed",
+          "forbidden"
+        ],
+        "x-console": "closed"
+      },
+      "post": {
+        "operationId": "saveWopiDocumentsAttachmentsContentsByDocumentIdAttachmentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "attachmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The token the file was opened with.",
+            "in": "query",
+            "name": "access_token",
+            "required": false,
+            "schema": {
+              "description": "The token the file was opened with.",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "The office engine's WOPI PutFile: a kept file's bytes saved under its own number, under a token that changes it.",
+        "tags": [
+          "office"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "forbidden",
+          "not-found",
+          "too-large",
+          "upstream-failed"
+        ],
+        "x-console": "closed"
+      }
     }
   },
   "security": [
@@ -5397,6 +5910,9 @@
     },
     {
       "name": "members"
+    },
+    {
+      "name": "office"
     },
     {
       "name": "project-source"

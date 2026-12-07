@@ -1,0 +1,21 @@
+# The office engine the document service opens office files in (docs/artifact.md, "Office files"), run in its
+# container by the service's own verb from the deploy tree, whose settings name its image, its port and the
+# addresses it is reached at.
+[Unit]
+Description=bmo-artifact office engine: office files shown and changed in place
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/bmo-artifact/deploy
+# A container left behind by a process that ended without stopping it is taken away before the next one starts.
+ExecStartPre=-/usr/bin/docker rm --force bmo-artifact-office
+ExecStart=%h/.local/share/bmo-artifact/deploy/bin/bmo-artifact office-engine
+ExecStop=/usr/bin/docker stop bmo-artifact-office
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target
+# Linked, enabled and restarted by every deployment.
+X-BMO-Deploy=restart
