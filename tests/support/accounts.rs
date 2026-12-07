@@ -36,6 +36,8 @@ pub struct Directory {
   users: Mutex<HashMap<String, i64>>,
   /// The users who are the platform administrator.
   administrators: Mutex<HashSet<String>>,
+  /// The full name each user that has one goes by.
+  full_names: Mutex<HashMap<String, String>>,
   /// How many times a user's view was asked.
   views: AtomicUsize,
 }
@@ -70,6 +72,10 @@ impl Directory {
   }
 
   /// A user the account service answers is the platform administrator.
+  pub fn full_name(&self, user: &str, name: &str) {
+    self.full_names.lock().expect("the full names").insert(user.to_owned(), name.to_owned());
+  }
+
   pub fn administrator(&self, user: &str) {
     self.administrators.lock().expect("the administrators").insert(user.to_owned());
   }
@@ -185,8 +191,14 @@ async fn user_view(
 
   Json(UserView {
     name: format!("user-{user}"),
+    full_name: directory
+      .full_names
+      .lock()
+      .expect("the full names")
+      .get(&user)
+      .cloned()
+      .unwrap_or_default(),
     user,
-    full_name: String::new(),
     administrator,
     senders: Vec::new(),
   })

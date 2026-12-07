@@ -98,13 +98,20 @@ fn only_the_editor_and_this_services_own_files_are_let_through() {
   let own = urlencoding(&format!("{CALLBACK}/wopi/documents/4/attachments/9"));
   let foreign = urlencoding("http://elsewhere.invalid/wopi/documents/4/attachments/9");
 
-  assert!(admitted(&office, "browser/abc/cool.html"));
-  assert!(!admitted(&office, "browser/abc/admin/admin.html"));
-  assert!(!admitted(&office, "browser/abc/%2e%2e/etc"));
-  assert!(!admitted(&office, "browser"));
-  assert!(!admitted(&office, "hosting/discovery"));
-  assert!(admitted(&office, &format!("cool/{own}/ws")));
-  assert!(!admitted(&office, &format!("cool/{foreign}/ws")));
+  assert!(admitted(&office, "browser/abc/cool.html", None));
+  assert!(!admitted(&office, "browser/abc/admin/admin.html", None));
+  assert!(!admitted(&office, "browser/abc/%2e%2e/etc", None));
+  assert!(!admitted(&office, "browser", None));
+  assert!(!admitted(&office, "hosting/discovery", None));
+  assert!(admitted(&office, &format!("cool/{own}/ws"), None));
+  assert!(!admitted(&office, &format!("cool/{foreign}/ws"), None));
+  // The engine's first socket and its clipboard name the file in the query.
+  assert!(admitted(&office, "cool/ws", Some(&format!("WOPISrc={own}&compat="))));
+  assert!(admitted(&office, "cool/clipboard", Some(&format!("WOPISrc={own}"))));
+  assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={foreign}"))));
+  assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={own}&WOPISrc={foreign}"))));
+  assert!(!admitted(&office, "cool/ws", None));
+  assert!(!admitted(&office, "cool/adminws", Some("compat=")));
 }
 
 fn urlencoding(text: &str) -> String {
@@ -165,11 +172,20 @@ async fn stand_in_engine(asked: Arc<Mutex<Vec<String>>>) -> String {
 }
 
 async fn service_with_engine(engine: &str) -> Service {
+  service_naming(engine, None).await
+}
+
+// The service with the caller going by this full name at the account service, where one is given.
+async fn service_naming(engine: &str, full_name: Option<&str>) -> Service {
   let directory = Arc::new(Directory::default());
 
   directory.unit(COMPANY, "Company", None);
   directory.place(CALLER, COMPANY);
   directory.administrator(CALLER);
+
+  if let Some(name) = full_name {
+    directory.full_name(CALLER, name);
+  }
 
   Service::with_settings(
     &directory.listening().await,
@@ -218,6 +234,33 @@ async fn open(service: &Service, id: i64, file: i64) -> Value {
 
   assert_eq!(opened.status, StatusCode::OK, "{}", opened.json());
   opened.json()
+}
+
+// The name the engine is told for the caller, where the screen opening the file names none.
+async fn told_name(full_name: Option<&str>) -> Value {
+  let asked = Arc::new(Mutex::new(Vec::new()));
+  let service = service_naming(&stand_in_engine(asked).await, full_name).await;
+  let (id, file) = kept(&service, "Plan.docx", b"bytes").await;
+  let opened = service
+    .call(Method::POST, &format!("/documents/{id}/attachments/{file}/office"), Some(json!({})))
+    .await;
+  let token = opened.json()["accessToken"].as_str().expect("a token").to_owned();
+  let address = service.listening().await;
+  let info: Value =
+    reqwest::get(format!("{address}/wopi/documents/{id}/attachments/{file}?access_token={token}"))
+      .await
+      .expect("an answer")
+      .json()
+      .await
+      .expect("JSON");
+
+  info["UserFriendlyName"].clone()
+}
+
+#[tokio::test]
+async fn a_reader_the_screen_names_not_goes_by_their_name_at_the_account_service() {
+  assert_eq!(told_name(Some("Tester Person")).await, "Tester Person");
+  assert_eq!(told_name(None).await, format!("user-{CALLER}"));
 }
 
 #[tokio::test]
@@ -392,4 +435,24 @@ async fn with_no_engine_set_up_no_file_opens_and_no_format_is_offered() {
     .await;
 
   assert_eq!(opened.status, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[test]
+fn the_engines_verb_runs_none_and_ends_well_where_the_settings_name_no_engine() {
+  let ran = support::cli::cli(&[], &["office-engine"], None);
+
+  assert!(ran.ok, "{} {}", ran.out, ran.err);
+  assert!(ran.out.contains("no office engine is set up"), "{}", ran.out);
+
+  let dry = support::cli::cli(
+    &[
+      ("BMO_ARTIFACT_OFFICE__ENGINE", "http://127.0.0.1:3231".to_owned()),
+      ("BMO_ARTIFACT_OFFICE__ADDRESS", PUBLIC.to_owned()),
+    ],
+    &["office-engine", "--dry-run"],
+    None,
+  );
+
+  assert!(dry.ok, "{} {}", dry.out, dry.err);
+  assert!(dry.out.starts_with("docker run --rm --name bmo-artifact-office"), "{}", dry.out);
 }

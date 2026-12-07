@@ -124,12 +124,19 @@ impl Route for OpenOffice {
       Refused::bad(format!("{} is no file the office engine opens", kept.attachment.name))
     })?;
     let editable = reach == Reach::Whole && actions.edit.is_some() && !reader.key().is_empty();
+    let name = match opening.name.filter(|name| !name.trim().is_empty()) {
+      Some(name) => Some(name),
+      // A name the screen does not give is the reader's own as the account service knows it; the engine shows it
+      // beside their changes, and does without one where none is found.
+      None if !reader.key().is_empty() => standing.accounts.name_of(reader.key()).await.ok().flatten(),
+      None => None,
+    };
     let until = now_seconds() + ACCESS_SECONDS;
     let token = office.key.issue(&Access {
       document: id,
       attachment,
       key: reader.key().to_owned(),
-      name: opening.name.filter(|name| !name.trim().is_empty()),
+      name,
       write: editable,
       until,
     });
@@ -172,7 +179,7 @@ async fn editor(call: Call) -> Result<Response, Refused> {
   let (rest, with_query) = rest_of(&call.request)
     .ok_or_else(|| Refused::from(Refusal::absent("the path names no editor page")))?;
 
-  if !admitted(office, &rest) {
+  if !admitted(office, &rest, call.request.uri().query()) {
     return Err(Refusal::absent(format!("the office engine's {rest} is not let through")).into());
   }
 

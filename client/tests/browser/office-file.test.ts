@@ -177,6 +177,9 @@ describe.skipIf(!ready)("an office file opened from its document", () => {
         expect(measured.frameWidth).toBe(measured.width);
         expect(measured.frameTop).toBeGreaterThanOrEqual(measured.rowBottom);
         expect(measured.frameBottom).toBeLessThanOrEqual(measured.height);
+        // The frame takes the room under the row down to the screen's foot, so the engine draws on all of it.
+        expect(measured.height - measured.frameBottom).toBeLessThanOrEqual(1);
+        expect(measured.frameBottom - measured.frameTop).toBeGreaterThanOrEqual(measured.height - measured.rowBottom - 1);
 
         const download = page.locator("[data-office-row] a[download]");
 

@@ -40,9 +40,10 @@ const DROPPED: [HeaderName; 5] = [
   header::HeaderName::from_static("keep-alive"),
 ];
 
-/// Whether a path under the editor's prefix, its query left off, is one a browser is let through to: the editor's
-/// own files, and a socket or a file of a document whose WOPI address is this service's.
-pub fn admitted(office: &Office, rest: &str) -> bool {
+/// Whether a path under the editor's prefix, with its query, is one a browser is let through to: the editor's own
+/// files, and a socket, a clipboard or a file of a document whose WOPI address is this service's, named in the path
+/// or in the query's `WOPISrc`.
+pub fn admitted(office: &Office, rest: &str, query: Option<&str>) -> bool {
   let segments: Vec<&str> = rest.split('/').collect();
 
   if segments.iter().any(|segment| {
@@ -63,6 +64,17 @@ pub fn admitted(office: &Office, rest: &str) -> bool {
 
       office.owns_source(source)
     }
+    ["cool", _] => query.is_some_and(|query| {
+      let mut sources = url::form_urlencoded::parse(query.as_bytes())
+        .filter(|(name, _)| name == "WOPISrc")
+        .map(|(_, source)| source);
+
+      // Exactly one source, so the engine and this check never read different ones.
+      match (sources.next(), sources.next()) {
+        (Some(source), None) => office.owns_source(&source),
+        _ => false,
+      }
+    }),
     _ => false,
   }
 }

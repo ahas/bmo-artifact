@@ -349,7 +349,7 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
 | Route | Takes | Answers |
 |---|---|---|
 | `GET /office/formats` | nothing | 200, `edit` and `view`, the extensions the engine edits and those it only shows; both empty where no engine stands or it does not answer |
-| `POST /documents/{documentId}/attachments/{attachmentId}/office` | `name?`, the name the engine shows beside the reader's changes; `language?`, the language of the engine's words | 200, `action`, the engine's page for the file, `accessToken` and `accessTokenTtl`, the moment it ends in epoch milliseconds, which a form posts to `action`, and `editable` |
+| `POST /documents/{documentId}/attachments/{attachmentId}/office` | `name?`, the name the engine shows beside the reader's changes, the reader's own full name or login at the account service where none is given; `language?`, the language of the engine's words | 200, `action`, the engine's page for the file, `accessToken` and `accessTokenTtl`, the moment it ends in epoch milliseconds, which a form posts to `action`, and `editable` |
 | `GET`, `POST /office/editor/{rest}` | the engine's own path and query | the engine's answer, relayed as it comes; a socket asked for is relayed frame by frame |
 | `GET /wopi/documents/{documentId}/attachments/{attachmentId}` | query `access_token` | 200, the file's WOPI CheckFileInfo |
 | `GET /wopi/documents/{documentId}/attachments/{attachmentId}/contents` | query `access_token` | 200, the bytes, under `X-WOPI-ItemVersion` |
@@ -362,8 +362,9 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
   service's token, so it outlives a restart. A WOPI call whose token does not open, has ended or names another
   file is 401 `unauthorized`; a save under a token that does not write, or by a reader who no longer reaches the
   document wholly, is 403 `forbidden`; a body past 64 MiB is `too-large`.
-- **The editor relay** lets through only the engine's editor files and the socket and files of a file whose
-  WOPI address is this service's own; every other path is `not-found`. A call the engine does not answer is
+- **The editor relay** lets through only the engine's editor files and the sockets, clipboard and files of a file
+  whose WOPI address, named in the path or as the query's one `WOPISrc`, is this service's own; every other path
+  is `not-found`. A call the engine does not answer is
   502 `upstream-failed`.
 
 ## References
@@ -779,7 +780,8 @@ person runs.
 - **`bmo-artifact office-engine [--dry-run]`** runs the office engine the settings' `office` table names in its
   container in place of itself, on the host's network, answering on the loopback address under the path of
   `office.address` and calling back `office.callback`, until it is stopped; `--dry-run` prints the docker
-  command and runs nothing (「Office files」).
+  command and runs nothing (「Office files」). Settings naming neither an engine nor an address run none: it says so
+  and ends with success, so its unit stands stopped until they are set.
 - **`bmo-artifact mcp [--address <url>]`** serves the harness tools (「The harness plugin」).
 - **`bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>] [--from <line>]`** reads an HTML file
   for its words in order, cut at the answer ceiling (docs/artifact.md, 「An HTML page」). The page it names and
@@ -1028,7 +1030,7 @@ flowchart TD
 | Unit | Through | For |
 |---|---|---|
 | bmo-explorer | its published client crate, `bmo_explorer::client` | an import's page and figures; a reference's preview and picture |
-| the account service, bmo-web's server | its published client crate, `bmo_web_client` | the unit a reader stands in and the units above it; whether an account reader is the platform administrator; the company a member, a unit and a document's owner stand in; the units of an owner's company and their pictures; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login |
+| the account service, bmo-web's server | its published client crate, `bmo_web_client` | the unit a reader stands in and the units above it; whether an account reader is the platform administrator; the company a member, a unit and a document's owner stand in; the units of an owner's company and their pictures; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login; the name an office file's reader goes by |
 | an optional page-token service | its page token road, `POST /page-tokens` | the Graph token it lends for a person, for the SharePoint place |
 | Microsoft Graph | HTTPS, with that token | a SharePoint place's files written, read, asked after and let go of |
 | the office engine, Collabora Online | HTTP and its socket at the settings' `office.engine`, as WOPI and the engine's discovery define them | the extensions it edits and shows and the page each opens at; its editor's pages and sockets, relayed to a browser |

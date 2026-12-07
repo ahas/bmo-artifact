@@ -1,8 +1,8 @@
 //! The account service, reached through bmo-web's published client (`docs/api.md`, "What this service calls"):
 //! the units a reader stands in or under, whether a user is the platform administrator, the company a user or a
-//! unit belongs to, a company's tree and a unit's picture, a user's login, and the storage setting of the delegation chain, declared,
-//! resolved and written. Nothing it answers is kept, so a move, a new unit or a changed setting counts from the next
-//! call on.
+//! unit belongs to, a company's tree and a unit's picture, a user's login and name, and the storage setting of the
+//! delegation chain, declared, resolved and written. Nothing it answers is kept, so a move, a new unit or a changed
+//! setting counts from the next call on.
 
 use axum::http::StatusCode;
 use bmo_web_client::{
@@ -141,6 +141,19 @@ impl Accounts {
   pub async fn login_of(&self, user: &str) -> Result<Option<String>, Refusal> {
     match self.client()?.user(user).await {
       Ok(view) => Ok(Some(view.name)),
+      Err(ClientFailure::Answered {
+        status: NOT_FOUND, ..
+      }) => Ok(None),
+      Err(why) => Err(failed(why)),
+    }
+  }
+
+  /// The name `user` goes by: their full name where one stands, else their login; none where the account service
+  /// knows no such user. Refused where no account service is named.
+  pub async fn name_of(&self, user: &str) -> Result<Option<String>, Refusal> {
+    match self.client()?.user(user).await {
+      Ok(view) if view.full_name.trim().is_empty() => Ok(Some(view.name)),
+      Ok(view) => Ok(Some(view.full_name)),
       Err(ClientFailure::Answered {
         status: NOT_FOUND, ..
       }) => Ok(None),

@@ -27,6 +27,15 @@ impl Verb for OfficeEngine {
   type Args = OfficeEngineArgs;
 
   async fn run(&self, args: OfficeEngineArgs, shell: &Shell) -> Result<Answer, VerbError> {
+    let office = &shell.settings.office;
+
+    // Settings naming no engine at all run none, and end as a stop does, so the unit waits for them unstarted.
+    if office.engine.trim().is_empty() && office.address.trim().is_empty() {
+      return Ok(
+        vec!["no office engine is set up: office.engine and office.address name none".to_owned()].into(),
+      );
+    }
+
     let arguments = arguments(&shell.settings).map_err(VerbError::Refused)?;
 
     if args.dry_run {
