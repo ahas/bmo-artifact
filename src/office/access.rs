@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::signing::SigningKey;
+use crate::signing::{NoServiceToken, SigningKey};
 
 /// How long a token lasts, in seconds: ten hours, a working day at one file.
 pub const ACCESS_SECONDS: i64 = 10 * 60 * 60;
@@ -49,8 +49,8 @@ pub struct AccessKey(SigningKey);
 
 impl AccessKey {
   /// The key for a service whose token is `token`.
-  pub fn of(token: &str) -> Self {
-    Self(SigningKey::of(token, b"office:"))
+  pub fn of(token: &str) -> Result<Self, NoServiceToken> {
+    SigningKey::of(token, b"office:").map(Self)
   }
 
   /// The token carrying `access`.

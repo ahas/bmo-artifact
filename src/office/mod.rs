@@ -21,6 +21,7 @@ use tokio::sync::{Mutex, watch};
 use url::Url;
 
 use crate::settings::Settings;
+use crate::signing::NoServiceToken;
 use access::AccessKey;
 use discovery::Discovery;
 
@@ -28,6 +29,17 @@ use discovery::Discovery;
 const DISCOVERY_KEPT: Duration = Duration::from_secs(10 * 60);
 /// How long a discovery the engine did not answer is kept as empty before it is asked again.
 const DISCOVERY_MISSED: Duration = Duration::from_secs(30);
+
+/// Why the office engine the settings name could not be stood up.
+#[derive(Debug, thiserror::Error)]
+pub enum OfficeError {
+  #[error(transparent)]
+  Token(#[from] NoServiceToken),
+  #[error(
+    "office.engine is set but office.address is not an address; name the address a browser reaches the engine at"
+  )]
+  NoAddress,
+}
 
 /// The office engine as the service reaches it.
 pub struct Office {
@@ -126,18 +138,23 @@ pub fn public_parts(address: &str) -> Option<(String, String)> {
 }
 
 impl Office {
-  /// The engine the settings name.
-  pub fn new(settings: &Settings) -> Self {
+  /// The engine the settings name; none with no service token to sign its tokens with, or with an engine named
+  /// and no public address it is reached at.
+  pub fn new(settings: &Settings) -> Result<Self, OfficeError> {
     let office = &settings.office;
-    let (origin, root) = public_parts(&office.address).unwrap_or_default();
-    let engine = if origin.is_empty() { "" } else { office.engine.trim().trim_end_matches('/') };
+    let engine = office.engine.trim().trim_end_matches('/');
+    let (origin, root) = match public_parts(&office.address) {
+      Some(parts) => parts,
+      None if engine.is_empty() => Default::default(),
+      None => return Err(OfficeError::NoAddress),
+    };
 
-    Self {
+    Ok(Self {
       engine: engine.to_owned(),
       root,
       origin,
       callback: callback(settings),
-      key: AccessKey::of(&settings.server.token),
+      key: AccessKey::of(&settings.server.token)?,
       // The engine's answers are handed on as they come, so none is asked for encoded: its encoded files do not
       // decode whole, and the console's relay asks for none either.
       client: reqwest::Client::builder()
@@ -152,7 +169,7 @@ impl Office {
       pace: Duration::from_millis(office.pace),
       windows: Arc::default(),
       saves: watch::Sender::new(HashMap::new()),
-    }
+    })
   }
 
   /// How long a change made in an open file waits after each thing it shows.

@@ -194,7 +194,7 @@ async fn a_reading_opens_its_one_document_and_nothing_once_forged_or_ended() {
   assert_eq!(key.opened(&key.issue(other, now), now), Some(other));
 
   // Signed with another key, or changed by a byte, it opens nothing.
-  let forged = ReadingKey::of("another service's token").issue(id, now);
+  let forged = ReadingKey::of("another service's token").expect("a key").issue(id, now);
 
   assert_eq!(key.opened(&forged, now), None);
   assert_eq!(read(format!("/readings/{forged}/attachments/{sound}")).await, StatusCode::NOT_FOUND);
@@ -214,5 +214,13 @@ async fn a_reading_opens_its_one_document_and_nothing_once_forged_or_ended() {
 
 #[tokio::test]
 async fn a_key_drawn_from_the_services_token_outlives_a_restart() {
-  assert_eq!(ReadingKey::of("token").opened(&ReadingKey::of("token").issue(5, 100), 100), Some(5));
+  let before = ReadingKey::of("token").expect("a key");
+  let after = ReadingKey::of("token").expect("a key");
+
+  assert_eq!(after.opened(&before.issue(5, 100), 100), Some(5));
+}
+
+#[test]
+fn no_key_is_drawn_without_the_services_token() {
+  assert!(ReadingKey::of("").is_err());
 }

@@ -1,8 +1,8 @@
 # The service's settings (docs/api.md, "Settings"). A deployment overrides them in settings.local.toml,
 # which git ignores, or in the environment.
 
-# The service's token, which reaches every route, is `token` here; a deployment sets it, and an empty one
-# lets no caller in by it.
+# The service's token, which reaches every route, is `token` here; a deployment sets it. The keys readings and
+# office tokens are signed with are drawn from it, so with none the server does not start.
 [server]
 listen = "127.0.0.1:3230"
 

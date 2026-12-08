@@ -47,6 +47,7 @@ fn settings(engine: &str, address: &str) -> Settings {
     ("BMO_ARTIFACT_OFFICE__ENGINE".to_owned(), engine.to_owned()),
     ("BMO_ARTIFACT_OFFICE__ADDRESS".to_owned(), address.to_owned()),
     ("BMO_ARTIFACT_OFFICE__CALLBACK".to_owned(), CALLBACK.to_owned()),
+    ("BMO_ARTIFACT_SERVER__TOKEN".to_owned(), support::service::TOKEN.to_owned()),
   ]);
 
   Settings::read(Path::new(support::ROOT), Some(environment)).expect("the settings read")
@@ -74,7 +75,7 @@ fn the_discovery_keeps_the_office_files_and_tells_which_change_in_place() {
 
 #[test]
 fn a_token_opens_its_file_until_it_ends_and_nothing_once_forged() {
-  let key = AccessKey::of("service-token");
+  let key = AccessKey::of("service-token").expect("a key");
   let access = Access {
     document: 4,
     attachment: 9,
@@ -88,7 +89,7 @@ fn a_token_opens_its_file_until_it_ends_and_nothing_once_forged() {
 
   assert_eq!(key.opened(&token, 999), Some(access));
   assert_eq!(key.opened(&token, 1_000), None);
-  assert_eq!(AccessKey::of("another-token").opened(&token, 999), None);
+  assert_eq!(AccessKey::of("another-token").expect("a key").opened(&token, 999), None);
 
   let mut forged = token.into_bytes();
   let last = forged.len() - 1;
@@ -99,7 +100,7 @@ fn a_token_opens_its_file_until_it_ends_and_nothing_once_forged() {
 
 #[test]
 fn only_the_editor_and_this_services_own_files_are_let_through() {
-  let office = Office::new(&settings("http://127.0.0.1:9980", PUBLIC));
+  let office = Office::new(&settings("http://127.0.0.1:9980", PUBLIC)).expect("the office stands");
   let own = urlencoding(&format!("{CALLBACK}/wopi/documents/4/attachments/9"));
   let foreign = urlencoding("http://elsewhere.invalid/wopi/documents/4/attachments/9");
 
@@ -143,6 +144,11 @@ fn the_engine_runs_under_the_public_path_framed_by_its_origin_and_reading_only_t
 
   assert!(arguments.contains(&format!("aliasgroup1={CALLBACK}")));
   assert!(engine::arguments(&settings("http://127.0.0.1:3231", "")).is_err());
+}
+
+#[test]
+fn an_engine_named_with_no_public_address_does_not_stand() {
+  assert!(Office::new(&settings("http://127.0.0.1:9980", "")).is_err());
 }
 
 // A stand-in engine answering its discovery and its editor's page under the root, every path it is asked written

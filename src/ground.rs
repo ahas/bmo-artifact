@@ -290,8 +290,8 @@ async fn kept_by_the_service(client: &ArtifactClient, account: &str) -> Result<G
 }
 
 /// Where the receiver that answers a call's ground is reached: the settings' own entry first, then the
-/// environment, then the env file the receiver writes under the data root. A call that names none has the
-/// service answer the account's standing in its place.
+/// environment, then the env file the receiver writes under the data root `BMO_DATA_DIR` names. A call that
+/// names none has the service answer the account's standing in its place.
 pub fn boundary(settings: &Settings) -> Result<Boundary, String> {
   if !settings.receiver.address.trim().is_empty() && !settings.receiver.token_file.trim().is_empty() {
     return Ok(Boundary {
@@ -312,8 +312,8 @@ pub fn boundary(settings: &Settings) -> Result<Boundary, String> {
     });
   }
 
-  for root in data_roots() {
-    let kept = env_file(&root.join(RECEIVER_FILE));
+  if let Some(root) = variable(DATA_DIR) {
+    let kept = env_file(&Path::new(&root).join(RECEIVER_FILE));
 
     if let (Some(address), Some(token)) = (kept.get(RECEIVER_ADDRESS), kept.get(RECEIVER_TOKEN)) {
       return Ok(Boundary {
@@ -326,7 +326,7 @@ pub fn boundary(settings: &Settings) -> Result<Boundary, String> {
   Err(refused(&format!(
     "the receiver is named nowhere this call reads, so whose folders are the caller's own cannot be read; it \
      stands in [receiver] of the settings, in {RECEIVER_ADDRESS} and {RECEIVER_TOKEN}, or in {RECEIVER_FILE} \
-     under the data root"
+     under the data root {DATA_DIR} names"
   )))
 }
 
@@ -424,29 +424,6 @@ fn variable(name: &str) -> Option<String> {
     .ok()
     .map(|value| value.trim().to_owned())
     .filter(|value| !value.is_empty())
-}
-
-/// Where this machine's data root may stand: the root the call's environment names, then this installation's
-/// own place.
-fn data_roots() -> Vec<PathBuf> {
-  let mut roots: Vec<PathBuf> = variable(DATA_DIR).map(expand).into_iter().collect();
-
-  roots.push(expand("~/.local/share/bmo/data"));
-
-  roots
-}
-
-/// A path written from this user's home, taken as one.
-fn expand(path: impl AsRef<Path>) -> PathBuf {
-  let path = path.as_ref();
-
-  match path.strip_prefix("~") {
-    Ok(rest) => std::env::var("HOME")
-      .map(PathBuf::from)
-      .unwrap_or_else(|_| PathBuf::from("/"))
-      .join(rest),
-    Err(_) => path.to_path_buf(),
-  }
 }
 
 /// The values of a `KEY=value` file, each line's key taken before its first `=` and its value after it as it

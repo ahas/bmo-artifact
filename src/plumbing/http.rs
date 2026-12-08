@@ -25,7 +25,7 @@ use crate::accounts::Accounts;
 use crate::console;
 use crate::documents::preview::PreviewCache;
 use crate::events::Publisher;
-use crate::office::Office;
+use crate::office::{Office, OfficeError};
 use crate::places::Places;
 use crate::player::Player;
 use crate::plumbing::openapi::Operation;
@@ -34,6 +34,7 @@ use crate::pool::Archive;
 use crate::reader::{ExplorerReader, PageReader};
 use crate::readings::ReadingKey;
 use crate::settings::Settings;
+use crate::signing::NoServiceToken;
 use crate::store::documents::settle;
 use crate::wording::{Wording, WordingError};
 
@@ -252,23 +253,34 @@ impl std::fmt::Debug for Standing {
   }
 }
 
+/// Why the server could not stand on the settings it was handed.
+#[derive(Debug, thiserror::Error)]
+pub enum StandingError {
+  #[error(transparent)]
+  Wording(#[from] WordingError),
+  #[error(transparent)]
+  Token(#[from] NoServiceToken),
+  #[error(transparent)]
+  Office(#[from] OfficeError),
+}
+
 impl Standing {
   /// What the settings name, the web read through bmo-explorer's client.
-  pub fn new(settings: Settings) -> Result<Self, WordingError> {
+  pub fn new(settings: Settings) -> Result<Self, StandingError> {
     let reader = Arc::new(ExplorerReader::open(&settings.explorer.data_root));
 
     Self::with_reader(settings, reader)
   }
 
   /// What the settings name, the web read through `reader`.
-  pub fn with_reader(settings: Settings, reader: Arc<dyn PageReader>) -> Result<Self, WordingError> {
+  pub fn with_reader(settings: Settings, reader: Arc<dyn PageReader>) -> Result<Self, StandingError> {
     let archive = Archive::new(settings.database.url.clone());
     let wording = Wording::read(settings.wording.file.as_deref())?;
     let previews = Arc::new(PreviewCache::new(settings.files.root.join("web-cache"), Arc::clone(&reader)));
     let console = console::face(&settings.console).map_err(|why| why.to_string());
     let player = Arc::new(Player::read(&settings.player.folder));
-    let readings = ReadingKey::of(&settings.server.token);
-    let office = Arc::new(Office::new(&settings));
+    let readings = ReadingKey::of(&settings.server.token)?;
+    let office = Arc::new(Office::new(&settings)?);
     let accounts = Accounts::of(&settings.accounts);
     let places = Places::new(&settings, &accounts);
 

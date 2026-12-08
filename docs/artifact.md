@@ -547,8 +547,8 @@ reader's sign-in, so its sounds are handed to it on addresses a token opens.
   that writes an `audio` element to the console, and nothing of it is kept: a token whose signature does not
   hold, or whose time has passed, opens nothing.
 - **A reading lasts twelve hours,** and opening the page again writes a new one.
-- **The key** is drawn from the service's token where the settings name one, so a reading outlives a
-  restart; with none, one is drawn as the process starts.
+- **The key** is drawn from the service's token, so a reading outlives a restart; settings that name no
+  service token stop the server's start, naming `server.token`.
 - **What a reading opens:** that one document's attachments, as the share reads open them, an HTML
   attachment as a hosted page whose sounds are handed the same reading.
 - **The player's script** goes out on its own address named by the digest of its bytes, open to anyone

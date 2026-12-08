@@ -95,7 +95,7 @@ pub fn scheme_cookie() -> &'static str {
 
 /// The scheme a reader who never chose one reads in.
 pub fn default_scheme() -> DocumentScheme {
-  DocumentScheme::named(&DESIGN.default_scheme).unwrap_or(DocumentScheme::Dark)
+  DocumentScheme::named(&DESIGN.default_scheme).expect("the design file names a known default_scheme")
 }
 
 // Each colour as the variable a sheet names it by.

@@ -1,6 +1,7 @@
 //! A token the service hands out and reads back itself: what it opens, then a signature over it, written in
 //! URL-safe base64. Nothing of a token is kept; the key is drawn from the service's token, so a token outlives a
-//! restart, and each use draws its own key under its own purpose.
+//! restart, and each use draws its own key under its own purpose. With no service token there is no key, and
+//! the service does not stand.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -9,6 +10,13 @@ use sha2::{Digest, Sha256};
 
 // How many bytes of the signature a token carries.
 const SIGNATURE_BYTES: usize = 16;
+
+/// Why no key could be drawn: the settings name no service token (`server.token`).
+#[derive(Debug, thiserror::Error)]
+#[error(
+  "server.token is not set, so no token the service hands out can be signed; set the service's token"
+)]
+pub struct NoServiceToken;
 
 /// The key one kind of token is signed with.
 #[derive(Clone)]
@@ -21,14 +29,16 @@ impl std::fmt::Debug for SigningKey {
 }
 
 impl SigningKey {
-  /// The key for tokens of `purpose` on a service whose token is `token`: drawn from that token where the
-  /// settings name one, else drawn as the process starts.
-  pub fn of(token: &str, purpose: &[u8]) -> Self {
+  /// The key for tokens of `purpose` on a service whose token is `token`, drawn from that token; an empty token
+  /// draws none.
+  pub fn of(token: &str, purpose: &[u8]) -> Result<Self, NoServiceToken> {
     if token.is_empty() {
-      Self(rand::random())
-    } else {
-      Self(Sha256::new().chain_update(purpose).chain_update(token.as_bytes()).finalize().into())
+      return Err(NoServiceToken);
     }
+
+    Ok(Self(
+      Sha256::new().chain_update(purpose).chain_update(token.as_bytes()).finalize().into(),
+    ))
   }
 
   fn mac(&self) -> Hmac<Sha256> {

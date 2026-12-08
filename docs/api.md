@@ -1138,7 +1138,7 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | Table | Key | What it is |
 |---|---|---|
 | `server` | `listen` | where the service answers, as `host:port` |
-| `server` | `token` | the service's token, which reaches every route |
+| `server` | `token` | the service's token, which reaches every route and which the keys of readings and office tokens are drawn from; with none, the server does not start |
 | `console` | `token` | the console's token, which reaches what the screens use (「The console」) |
 | `console` | `bundle` | the folder the build of `client/` writes the bundle into (「The console」); `client/dist` where none is named |
 | `console` | `calls` | the other services the screens call through the console, each by the name the console relays it under, which the manifest names under `calls`; none where none is named |
@@ -1153,7 +1153,7 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | `sharepoint` | `token` | this service's own caller token on the page token road |
 | `share` | `address` | the address a link's `url` stands under |
 | `office` | `engine` | the office engine's own address on this machine (「Office files」); none where none is named, and then no file opens in it |
-| `office` | `address` | the address a browser reaches the engine's pages at, the console's public address with the path the console relays this service's `/office/editor` under; the engine is started to answer under its path |
+| `office` | `address` | the address a browser reaches the engine's pages at, the console's public address with the path the console relays this service's `/office/editor` under; the engine is started to answer under its path; with an engine named and no address here, the server does not start |
 | `office` | `callback` | the address the engine reaches the WOPI routes at; the server's own where none is named |
 | `office` | `image` | the engine's container image, pinned by its digest; the one the service was checked against where none is named |
 | `office` | `pace` | how long, in milliseconds, the edit route waits after each change it shows, so a window open on the file watches them land; 150 where none is named |

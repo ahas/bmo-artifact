@@ -2,7 +2,7 @@
 //! console's own reader opens, which is the document's number and the second the reading ends, signed with
 //! the service's key (`crate::signing`).
 
-use crate::signing::SigningKey;
+use crate::signing::{NoServiceToken, SigningKey};
 
 /// How long a reading lasts, in seconds: twelve hours.
 pub const READING_SECONDS: i64 = 12 * 60 * 60;
@@ -13,8 +13,8 @@ pub struct ReadingKey(SigningKey);
 
 impl ReadingKey {
   /// The key for a service whose token is `token`.
-  pub fn of(token: &str) -> Self {
-    Self(SigningKey::of(token, b"reading:"))
+  pub fn of(token: &str) -> Result<Self, NoServiceToken> {
+    SigningKey::of(token, b"reading:").map(Self)
   }
 
   /// The token opening `document` from `now`, in epoch seconds, for a reading's length.
