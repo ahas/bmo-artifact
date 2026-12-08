@@ -284,8 +284,8 @@ belong to the testbed.
     still makes them under, `bmo_rs_tmpl_` and `bmo_rs_copy_`, and no other.
   - A stand-in account service listens on a port of the test's own, answering the reads this service makes of
     it from the users and units the test places, and the settings name it: one the test stands up where the
-    readers' units count, else one of the service's own naming the account the test's calls act for the
-    administrator. A call on the service's token acts for that account unless it names an owner of its own or is
+    readers' units count, else one of the service's own that answers the account the test's calls act for as the
+    platform administrator. A call on the service's token acts for that account unless it names an owner of its own or is
     made naming no owner on purpose.
 - **The MCP server** is started as a harness starts it and held to its twelve tools; one test reaches a
   listening service through it, one publishes a document from a file, and two hold it to the owner its environment

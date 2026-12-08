@@ -261,7 +261,7 @@ impl ArtifactClient {
     Self::json(self.request(Method::GET, "/health")).await
   }
 
-  /// `GET /ground`, the standing of the account this client acts for: whether it is the platform administrator,
+  /// `GET /ground`, the standing of the account this client acts for: whether it holds `admin` on `platform:root`,
   /// the one standing a call that names a file keeps the machine whole with where no receiver names a ground
   /// (`docs/api.md`, "The ground").
   pub async fn ground(&self) -> Result<GroundStanding, ClientFailure> {

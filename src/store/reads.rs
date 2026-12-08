@@ -51,9 +51,8 @@ pub async fn most_read<C: ConnectionTrait>(
   limit: i64,
   reader: &Reader<'_>,
 ) -> Result<(Vec<DocumentReads>, bool), Refusal> {
-  let values: Vec<Value> =
-    vec![first_day(day_of(now_ms())).into(), (limit + 1).into(), reader.key().into()];
-  let (reads, permission) = (format!(" AND {}", reader.reads("$3")), reader.permission("$3"));
+  let values: Vec<Value> = vec![first_day(day_of(now_ms())).into(), (limit + 1).into()];
+  let (reads, permission) = (format!(" AND {}", reader.reads()), reader.permission());
   let rows = all(
     db,
     &format!(
@@ -96,9 +95,8 @@ pub async fn recent<C: ConnectionTrait>(
   limit: i64,
   reader: &Reader<'_>,
 ) -> Result<(Vec<RecentRead>, bool), Refusal> {
-  let values: Vec<Value> =
-    vec![by.into(), first_day(day_of(now_ms())).into(), (limit + 1).into(), reader.key().into()];
-  let (reads, permission) = (format!(" AND {}", reader.reads("$4")), reader.permission("$4"));
+  let values: Vec<Value> = vec![by.into(), first_day(day_of(now_ms())).into(), (limit + 1).into()];
+  let (reads, permission) = (format!(" AND {}", reader.reads()), reader.permission());
   let rows = all(
     db,
     &format!(

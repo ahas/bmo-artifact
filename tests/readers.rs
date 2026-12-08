@@ -1,8 +1,8 @@
 //! The readers a call on the service's token names (`docs/api.md`, "Readers"; `docs/artifact.md`, "Owners"): a call
 //! naming no owner reads what a live link opens and nothing else and files and changes nothing; a unit reader files
-//! its unit's documents, reaches them wholly and reads what is shared with its unit or a unit above it; a call naming
-//! both owners is refused, the console's token never acts for a unit, and the routes that reach every document are
-//! the administrator's account alone.
+//! its unit's documents, reaches them wholly and reads what is shared with its unit or a unit above it; the people of
+//! the unit reach its documents as the account service's relations answer; a call naming both owners is refused, the
+//! console's token never acts for a unit, and the routes that reach every document are the administrator's alone.
 
 use crate::support;
 
@@ -26,8 +26,10 @@ const BESIDE: i64 = 4;
 const ELSEWHERE: i64 = 9;
 /// An account standing in the part.
 const MEMBER: &str = "11";
+/// An account of another company.
+const OUTSIDER: &str = "12";
 
-// The service over a company's tree, the administrator `CALLER` and an account placed in it.
+// The service over a company's tree, the administrator `CALLER` and the accounts placed in it.
 async fn service() -> Service {
   let directory = Arc::new(Directory::default());
 
@@ -39,6 +41,7 @@ async fn service() -> Service {
   directory.place(CALLER, COMPANY);
   directory.administrator(CALLER);
   directory.place(MEMBER, PART);
+  directory.place(OUTSIDER, ELSEWHERE);
 
   Service::with_accounts(&directory.listening().await).await
 }
@@ -204,24 +207,33 @@ async fn a_unit_files_and_owns_its_documents_and_reads_what_is_shared_with_a_uni
     StatusCode::NOT_FOUND
   );
 
-  // No account reaches the unit's document but through a share, the administrator and the unit's own member alike.
+  // The unit's own member and the administrator reach the unit's document wholly; one of another company does not.
   for account in [CALLER, MEMBER] {
-    let absent = service
+    let read = service
       .call_with(Method::GET, &format!("/documents/{ours}"), None, &[("owner-key", account)])
       .await;
 
-    assert_eq!(absent.status, StatusCode::NOT_FOUND, "{account}");
+    assert_eq!(read.status, StatusCode::OK, "{account}");
+    assert!(read.json().get("permission").is_none(), "{account}: {}", read.json());
   }
+
+  let absent = service
+    .call_with(Method::GET, &format!("/documents/{ours}"), None, &[("owner-key", OUTSIDER)])
+    .await;
+
+  assert_eq!(absent.status, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
-async fn a_call_naming_both_owners_is_refused_and_the_console_never_acts_for_a_unit() {
+async fn a_call_naming_both_owners_or_a_key_of_no_number_is_refused_and_the_console_never_acts_for_a_unit()
+{
   let service = service().await;
   let ours = filed(&service, "Ours", ("owner-unit", "3")).await;
 
   for headers in [
     [("owner-key", MEMBER), ("owner-unit", "3")],
     [("owner-unit", "three"), ("owner-role", "member")],
+    [("owner-key", "seven"), ("owner-role", "member")],
   ] {
     let refused = service.call_with(Method::GET, "/documents", None, &headers).await;
 
@@ -234,7 +246,7 @@ async fn a_call_naming_both_owners_is_refused_and_the_console_never_acts_for_a_u
       Method::GET,
       &format!("/documents/{ours}"),
       None,
-      &[("owner-role", "member"), ("owner-key", MEMBER), ("owner-unit", "3")],
+      &[("owner-role", "member"), ("owner-key", OUTSIDER), ("owner-unit", "3")],
     )
     .await;
 

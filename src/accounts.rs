@@ -1,12 +1,13 @@
 //! The account service, reached through bmo-web's published client (`docs/api.md`, "What this service calls"):
-//! the units a reader stands in or under, whether a user is the platform administrator, the company a user or a
+//! the relations that decide who reaches a document, asked, listed, written and removed, the company a user or a
 //! unit belongs to, a company's tree and a unit's picture, a user's login and name, and the storage setting of the
 //! delegation chain, declared, resolved and written. Nothing it answers is kept, so a move, a new unit or a changed
 //! setting counts from the next call on.
 
 use axum::http::StatusCode;
 use bmo_web_client::{
-  AccountClient, ChainEntry, ChainResolveAsk, ChainValueAsk, ClientFailure, KeptPicture,
+  AccountClient, ChainEntry, ChainResolveAsk, ChainValueAsk, ClientFailure, KeptPicture, Relation,
+  RelationChecks, RelationObjects, RelationObjectsAsk,
 };
 use serde_json::Value;
 
@@ -63,53 +64,52 @@ impl Accounts {
     }
   }
 
-  /// The units `user` stands in or under: its own unit and every unit above it up to its company. None where no
-  /// account service is named, where the call names no user, or where the account service knows no such user.
-  pub async fn units_of(&self, user: &str) -> Result<Vec<i64>, Refusal> {
-    if user.is_empty() || matches!(self.client, Ok(None)) {
-      return Ok(Vec::new());
-    }
+  /// Whether each relation asked holds, in the order asked (`docs/artifact.md`, "Owners"). Refused where no account
+  /// service is named or it fails, so a decision it does not answer is no grant.
+  pub async fn holds(&self, checks: Vec<Relation>) -> Result<Vec<bool>, Refusal> {
+    let answer = self.client()?.check_relations(&RelationChecks { checks }).await.map_err(failed)?;
 
-    match self.client()?.user_unit(user).await {
-      Ok(standing) => Ok(standing.path.iter().map(|unit| unit.id).collect()),
-      Err(ClientFailure::Answered {
+    Ok(answer.allowed)
+  }
+
+  /// The objects of `kind` the `subject` holds `relation` on, as the account service answers them: every object of
+  /// the kind, or those listed.
+  pub async fn held(&self, subject: &str, relation: &str, kind: &str) -> Result<RelationObjects, Refusal> {
+    let ask = RelationObjectsAsk {
+      subject: subject.to_owned(),
+      relation: relation.to_owned(),
+      kind: kind.to_owned(),
+    };
+
+    self.client()?.relation_objects(&ask).await.map_err(failed)
+  }
+
+  /// One relation written; a subject the account service knows no longer is taken as written, since no relation of
+  /// its can be.
+  pub async fn write_relation(&self, relation: &Relation) -> Result<(), Refusal> {
+    match self.client()?.write_relation(relation).await {
+      Ok(())
+      | Err(ClientFailure::Answered {
         status: NOT_FOUND, ..
-      }) => Ok(Vec::new()),
+      }) => Ok(()),
       Err(why) => Err(failed(why)),
     }
   }
 
-  /// The units an account standing in `unit` would stand in or under: the company first and every unit down to
-  /// `unit` itself. None where no account service is named, or where the account service knows no such unit.
-  pub async fn units_of_unit(&self, unit: i64) -> Result<Vec<i64>, Refusal> {
-    if matches!(self.client, Ok(None)) {
-      return Ok(Vec::new());
-    }
-
-    match self.client()?.unit(unit).await {
-      Ok(standing) => Ok(standing.path.iter().map(|unit| unit.id).collect()),
-      Err(ClientFailure::Answered {
+  /// One relation removed; one that does not stand changes nothing.
+  pub async fn remove_relation(&self, relation: &Relation) -> Result<(), Refusal> {
+    match self.client()?.remove_relation(relation).await {
+      Ok(())
+      | Err(ClientFailure::Answered {
         status: NOT_FOUND, ..
-      }) => Ok(Vec::new()),
+      }) => Ok(()),
       Err(why) => Err(failed(why)),
     }
   }
 
-  /// Whether `user` is the platform administrator, as the account service answers it. No where the call names no
-  /// user, where no account service is named, or where the account service knows no such user; refused where it
-  /// fails.
-  pub async fn is_administrator(&self, user: &str) -> Result<bool, Refusal> {
-    if user.is_empty() || matches!(self.client, Ok(None)) {
-      return Ok(false);
-    }
-
-    match self.client()?.user(user).await {
-      Ok(view) => Ok(view.administrator),
-      Err(ClientFailure::Answered {
-        status: NOT_FOUND, ..
-      }) => Ok(false),
-      Err(why) => Err(failed(why)),
-    }
+  /// Whether an account service is named, so relations can be written to it.
+  pub fn named(&self) -> bool {
+    !matches!(self.client, Ok(None))
   }
 
   /// The company `user` belongs to; none where the account service knows no such user. Refused where no account

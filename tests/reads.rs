@@ -206,7 +206,11 @@ async fn an_account_keeps_reads_of_what_it_reaches_and_is_shown_the_most_read_it
   assert_eq!(read_by(&service, theirs, "32").await, StatusCode::NO_CONTENT);
 
   assert_eq!(most_read(&service, &[("owner-key", "31")]).await, [("Mine".to_owned(), 1)]);
-  assert_eq!(most_read(&service, &[]).await, [], "the administrator sees no account's documents");
+  assert_eq!(
+    most_read(&service, &[]).await,
+    [("Theirs".to_owned(), 1), ("Mine".to_owned(), 1)],
+    "the administrator reaches every account's documents"
+  );
 }
 
 #[tokio::test]

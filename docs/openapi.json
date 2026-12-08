@@ -708,7 +708,7 @@
         "type": "object"
       },
       "GroundStanding": {
-        "description": "The standing of the account a call acts for, as the service answers it (`docs/api.md`, \"The ground\"): the\naccount the answer is about and whether it is the platform administrator.",
+        "description": "The standing of the account a call acts for, as the service answers it (`docs/api.md`, \"The ground\"): the\naccount the answer is about and whether it holds `admin` on `platform:root`.",
         "properties": {
           "account": {
             "description": "The account the answer is about; null where the call names no account.",
@@ -718,7 +718,7 @@
             ]
           },
           "administrator": {
-            "description": "Whether that account is the platform administrator, as the account service answers it.",
+            "description": "Whether that account holds `admin` on `platform:root`, as the account service's relations answer it.",
             "type": "boolean"
           }
         },
@@ -4053,13 +4053,13 @@
                 }
               }
             },
-            "description": "The standing of the account a call acts for: whether it is the platform administrator."
+            "description": "The standing of the account a call acts for: whether it holds admin on the platform."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The standing of the account a call acts for: whether it is the platform administrator.",
+        "summary": "The standing of the account a call acts for: whether it holds admin on the platform.",
         "tags": [
           "ground"
         ],

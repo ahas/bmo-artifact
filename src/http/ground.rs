@@ -1,7 +1,7 @@
 //! `GET /ground` (`docs/api.md`, "The ground"): the standing of the account a call acts for, as the path rule
-//! reads it. Whether the account is the platform administrator is asked of the account service, the one whose
-//! answer it is (「Readers」); the route answers it where a call that names a file of this machine has its ground
-//! read, the receiver answering the folders of an account that is no administrator (「The artifact verb」).
+//! reads it: whether it holds `admin` on the platform, as the account service's relations answer it (「Readers」).
+//! The route answers it where a call that names a file of this machine has its ground read and no receiver is named
+//! (「The artifact verb」).
 
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
@@ -22,7 +22,7 @@ impl Route for ReadGround {
     let standing = match Reader::of(&call)? {
       Reader::Account(account) => GroundStanding {
         account: Some(account.key.clone()),
-        administrator: account.administrator(call.standing()).await?,
+        administrator: Reader::Account(account).holds_platform(call.standing()).await?,
       },
       // A unit reader and a call naming no owner stand for no account, so no account's standing is answered.
       Reader::Unit(_) | Reader::Keyless => GroundStanding {
@@ -38,7 +38,7 @@ impl Route for ReadGround {
     Operation {
       id: "readGround",
       tag: "ground",
-      summary: "The standing of the account a call acts for: whether it is the platform administrator.",
+      summary: "The standing of the account a call acts for: whether it holds admin on the platform.",
       parameters: Vec::new(),
       body: None,
       answers: vec![(200, json_answer::<GroundStanding>(generator))],

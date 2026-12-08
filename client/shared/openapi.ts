@@ -462,7 +462,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The standing of the account a call acts for: whether it is the platform administrator. */
+        /** The standing of the account a call acts for: whether it holds admin on the platform. */
         get: operations["readGround"];
         put?: never;
         post?: never;
@@ -1315,12 +1315,12 @@ export interface components {
         };
         /**
          * @description The standing of the account a call acts for, as the service answers it (`docs/api.md`, "The ground"): the
-         *     account the answer is about and whether it is the platform administrator.
+         *     account the answer is about and whether it holds `admin` on `platform:root`.
          */
         GroundStanding: {
             /** @description The account the answer is about; null where the call names no account. */
             account: string | null;
-            /** @description Whether that account is the platform administrator, as the account service answers it. */
+            /** @description Whether that account holds `admin` on `platform:root`, as the account service's relations answer it. */
             administrator: boolean;
         };
         /** @description Readiness and version. */
@@ -2772,7 +2772,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The standing of the account a call acts for: whether it is the platform administrator. */
+            /** @description The standing of the account a call acts for: whether it holds admin on the platform. */
             200: {
                 headers: {
                     [name: string]: unknown;

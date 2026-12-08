@@ -191,14 +191,9 @@ pub async fn list(
 ) -> Result<(Vec<Link>, bool), Refusal> {
   let shared = format!(
     r#" AND EXISTS (SELECT 1 FROM "searches" d WHERE d."id" = "web_search_shares"."search_id" AND {})"#,
-    reader.reads("$4")
+    reader.reads()
   );
-  let values: Vec<Value> = vec![
-    document_id.into(),
-    after.unwrap_or(i64::MIN).into(),
-    (limit + 1).into(),
-    reader.key().into(),
-  ];
+  let values: Vec<Value> = vec![document_id.into(), after.unwrap_or(i64::MIN).into(), (limit + 1).into()];
 
   let rows = all(
     db,

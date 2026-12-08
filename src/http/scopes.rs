@@ -35,7 +35,7 @@ impl Route for ReadScope {
   const PATH: &'static str = "/scopes/{scope}";
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    Reader::of(&call)?.every(call.standing()).await?;
+    Reader::of(&call)?.administers(call.standing()).await?;
 
     let scope = call.path_text("scope").await?;
     let counts = held(call.standing(), &scope).await?;
@@ -72,7 +72,7 @@ impl Route for ReleaseScope {
   const PATH: &'static str = "/scopes/{scope}";
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
-    Reader::of(&call)?.every(call.standing()).await?;
+    Reader::of(&call)?.administers(call.standing()).await?;
 
     let scope = call.path_text("scope").await?;
     let asked: DryRunQuery = call.query()?;

@@ -23,7 +23,7 @@ use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::places::local::LocalPlace;
 use bmo_artifact::places::{Place, judged, range_of};
 use serde_json::{Value, json};
-use support::accounts::ACCOUNTS_TOKEN;
+use support::accounts::{ACCOUNTS_TOKEN, Directory};
 use support::service::{CONSOLE_TOKEN, Service};
 
 /// The owner of the documents filed, and the login their folder is laid out by.
@@ -153,7 +153,8 @@ async fn chain_listening(chain: &Arc<Chain>) -> String {
     .route("/chain/kinds/{key}", put(declare))
     .route("/chain/kinds/{key}/resolve", get(resolve))
     .route("/chain/kinds/{key}/links/{link}/value", put(write_value))
-    .with_state(Arc::clone(chain));
+    .with_state(Arc::clone(chain))
+    .merge(Arc::new(Directory::default()).relation_routes());
 
   tokio::spawn(async move { axum::serve(listener, router).await });
   address

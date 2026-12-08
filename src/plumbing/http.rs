@@ -19,7 +19,7 @@ use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::json;
-use tokio::sync::{OnceCell, watch};
+use tokio::sync::{Mutex, OnceCell, watch};
 
 use crate::accounts::Accounts;
 use crate::console;
@@ -238,6 +238,9 @@ pub struct Standing {
   stop: Arc<watch::Sender<bool>>,
   // Whether the document tables have been settled in this process.
   settled: Arc<OnceCell<()>>,
+  /// Held while the relations the documents call for are written to the account service, so one pass at a time
+  /// reads what is written (`crate::relations`).
+  pub relations: Arc<Mutex<()>>,
 }
 
 impl std::fmt::Debug for Standing {
@@ -284,6 +287,7 @@ impl Standing {
       office,
       stop: Arc::new(watch::channel(false).0),
       settled: Arc::default(),
+      relations: Arc::default(),
     })
   }
 

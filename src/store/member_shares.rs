@@ -10,21 +10,6 @@ use crate::wire::{MemberShare, Permission};
 
 const COLUMNS: &str = r#""id", "search_id", "user_key", "permission", "shared_at""#;
 
-/// The condition a document's row, `d`, meets where it is shared with the member the placeholder `at` binds.
-pub fn shared_with(at: &str) -> String {
-  format!(
-    r#"EXISTS (SELECT 1 FROM "artifact_member_shares" m WHERE m."search_id" = d."id" AND m."user_key" = {at})"#
-  )
-}
-
-/// The permission the member the placeholder `at` binds holds on a document's row, `d`, as a column read
-/// beside it: null where it is not shared with them.
-pub fn permission_column(at: &str) -> String {
-  format!(
-    r#"(SELECT m."permission" FROM "artifact_member_shares" m WHERE m."search_id" = d."id" AND m."user_key" = {at})"#
-  )
-}
-
 /// The permission a kept word names; a word no permission is written as reads as none.
 pub fn permission_of(word: Option<String>) -> Option<Permission> {
   word.as_deref().and_then(Permission::of_word)

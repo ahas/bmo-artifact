@@ -1,17 +1,22 @@
 //! A stand-in account service, listening on a port of the test's own: the reads this service makes of it
 //! (`docs/api.md`, "What this service calls"), answered from the units, their pictures, the users and the
-//! administrators the test places, behind the account service's bearer token.
+//! administrators the test places, behind the account service's bearer token; and the relations, written, removed,
+//! checked and listed as the account service decides them, owning counted as editing and editing as viewing, a
+//! unit's relation reaching the people of the units below it, and a platform administrator viewing, editing and
+//! administering everything.
 
-use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
-use axum::routing::get;
-use bmo_web_client::{Unit, UnitRef, UserUnit, UserView};
+use axum::routing::{get, post, put};
+use bmo_web_client::{
+  Relation, RelationAnswers, RelationChecks, RelationObjects, RelationObjectsAsk, Unit, UnitRef, UserUnit,
+  UserView,
+};
 use serde_json::json;
 
 /// The token the stand-in takes as its bearer.
@@ -38,8 +43,22 @@ pub struct Directory {
   administrators: Mutex<HashSet<String>>,
   /// The full name each user that has one goes by.
   full_names: Mutex<HashMap<String, String>>,
-  /// How many times a user's view was asked.
-  views: AtomicUsize,
+  /// The relations written, each (object, relation, subject).
+  relations: Mutex<BTreeSet<(String, String, String)>>,
+}
+
+/// The object whose `admin` relation is the platform administrator's standing.
+const PLATFORM: &str = "platform:root";
+
+// The relations that grant `relation`: owning counts as editing and viewing, editing as viewing.
+fn implying(relation: &str) -> &'static [&'static str] {
+  match relation {
+    "viewer" => &["viewer", "editor", "owner"],
+    "editor" => &["editor", "owner"],
+    "owner" => &["owner"],
+    "admin" => &["admin"],
+    _ => &[],
+  }
 }
 
 impl Directory {
@@ -80,9 +99,68 @@ impl Directory {
     self.administrators.lock().expect("the administrators").insert(user.to_owned());
   }
 
-  /// How many times a user's view was asked so far.
-  pub fn views(&self) -> usize {
-    self.views.load(Ordering::SeqCst)
+  /// The relations written so far, each (object, relation, subject), in order.
+  pub fn relations(&self) -> Vec<(String, String, String)> {
+    self.relations.lock().expect("the relations").iter().cloned().collect()
+  }
+
+  /// A relation written as the account service writes one, outside the service under test.
+  pub fn relate(&self, subject: &str, relation: &str, object: &str) {
+    self.relations.lock().expect("the relations").insert((
+      object.to_owned(),
+      relation.to_owned(),
+      subject.to_owned(),
+    ));
+  }
+
+  // Whether `subject` names a user or a unit by its number. The stand-in writes a relation for any such subject,
+  // placed or not, so a test files as any account or unit without placing it first.
+  fn stands(subject: &str) -> bool {
+    matches!(subject.split_once(':'), Some(("user" | "unit", id)) if id.parse::<i64>().is_ok())
+  }
+
+  // What `subject` is checked as: a user as themselves and every unit from their own up to their company, a unit as
+  // itself and every unit above it.
+  fn keys(&self, subject: &str) -> Vec<String> {
+    let (mut keys, unit) = match subject.split_once(':') {
+      Some(("user", user)) => {
+        (vec![subject.to_owned()], self.users.lock().expect("the users").get(user).copied())
+      }
+      Some(("unit", unit)) => (vec![subject.to_owned()], unit.parse().ok()),
+      _ => (Vec::new(), None),
+    };
+
+    if let Some(path) = unit.and_then(|unit| self.path(unit)) {
+      let above = path.iter().map(|unit| format!("unit:{}", unit.id));
+
+      keys.extend(above.filter(|key| key != subject));
+    }
+
+    keys
+  }
+
+  // Whether `subject` is a platform administrator.
+  fn superuser(&self, subject: &str) -> bool {
+    subject
+      .strip_prefix("user:")
+      .is_some_and(|user| self.administrators.lock().expect("the administrators").contains(user))
+  }
+
+  // Whether `subject` holds `relation` on `object`, as the account service answers it.
+  fn holds(&self, subject: &str, relation: &str, object: &str) -> bool {
+    if ["admin", "editor", "viewer"].contains(&relation) && self.superuser(subject) {
+      return true;
+    }
+
+    let keys = self.keys(subject);
+    let granting = implying(relation);
+
+    self
+      .relations
+      .lock()
+      .expect("the relations")
+      .iter()
+      .any(|(on, held, by)| on == object && granting.contains(&held.as_str()) && keys.contains(by))
   }
 
   // The units from the company down to `unit`, none where it does not stand.
@@ -132,10 +210,20 @@ impl Directory {
       .route("/users/{user}/unit", get(user_unit))
       .route("/units/{unit}", get(unit))
       .route("/units/{unit}/picture", get(unit_picture))
-      .with_state(Arc::clone(self));
+      .with_state(Arc::clone(self))
+      .merge(self.relation_routes());
 
     tokio::spawn(async move { axum::serve(listener, router).await });
     address
+  }
+
+  /// The relation routes alone, for a stand-in of the account service a test builds around other reads.
+  pub fn relation_routes(self: &Arc<Self>) -> Router {
+    Router::new()
+      .route("/relations", put(write_relation).delete(remove_relation))
+      .route("/relations/checks", post(check_relations))
+      .route("/relations/objects", post(relation_objects))
+      .with_state(Arc::clone(self))
   }
 }
 
@@ -179,8 +267,6 @@ async fn user_view(
   if !admitted(&headers) {
     return refused(StatusCode::UNAUTHORIZED, "unauthorized");
   }
-
-  directory.views.fetch_add(1, Ordering::SeqCst);
 
   let administrator = directory.administrators.lock().expect("the administrators").contains(&user);
   let placed = directory.users.lock().expect("the users").contains_key(&user);
@@ -248,4 +334,99 @@ async fn unit_picture(
     Some(picture) => ([(header::CONTENT_TYPE, picture.kind)], picture.bytes).into_response(),
     None => refused(StatusCode::NOT_FOUND, "not-found"),
   }
+}
+
+async fn write_relation(
+  State(directory): State<Arc<Directory>>,
+  headers: HeaderMap,
+  Json(asked): Json<Relation>,
+) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  if asked.object == PLATFORM {
+    return refused(StatusCode::FORBIDDEN, "forbidden");
+  }
+
+  if !Directory::stands(&asked.subject) {
+    return refused(StatusCode::NOT_FOUND, "not-found");
+  }
+
+  directory.relate(&asked.subject, &asked.relation, &asked.object);
+  StatusCode::NO_CONTENT.into_response()
+}
+
+async fn remove_relation(
+  State(directory): State<Arc<Directory>>,
+  headers: HeaderMap,
+  Json(asked): Json<Relation>,
+) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  directory
+    .relations
+    .lock()
+    .expect("the relations")
+    .remove(&(asked.object, asked.relation, asked.subject));
+  StatusCode::NO_CONTENT.into_response()
+}
+
+async fn check_relations(
+  State(directory): State<Arc<Directory>>,
+  headers: HeaderMap,
+  Json(asked): Json<RelationChecks>,
+) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  let allowed = asked
+    .checks
+    .iter()
+    .map(|check| directory.holds(&check.subject, &check.relation, &check.object))
+    .collect();
+
+  Json(RelationAnswers { allowed }).into_response()
+}
+
+async fn relation_objects(
+  State(directory): State<Arc<Directory>>,
+  headers: HeaderMap,
+  Json(asked): Json<RelationObjectsAsk>,
+) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  if ["admin", "editor", "viewer"].contains(&asked.relation.as_str()) && directory.superuser(&asked.subject)
+  {
+    return Json(RelationObjects {
+      every: true,
+      objects: Vec::new(),
+    })
+    .into_response();
+  }
+
+  let prefix = format!("{}:", asked.kind);
+  let named: BTreeSet<String> = directory
+    .relations
+    .lock()
+    .expect("the relations")
+    .iter()
+    .filter(|(object, _, _)| object.starts_with(&prefix))
+    .map(|(object, _, _)| object.clone())
+    .collect();
+  let objects = named
+    .into_iter()
+    .filter(|object| directory.holds(&asked.subject, &asked.relation, object))
+    .collect();
+
+  Json(RelationObjects {
+    every: false,
+    objects,
+  })
+  .into_response()
 }

@@ -35,13 +35,13 @@ pub struct Health {
 }
 
 /// The standing of the account a call acts for, as the service answers it (`docs/api.md`, "The ground"): the
-/// account the answer is about and whether it is the platform administrator.
+/// account the answer is about and whether it holds `admin` on `platform:root`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct GroundStanding {
   /// The account the answer is about; null where the call names no account.
   pub account: Option<String>,
-  /// Whether that account is the platform administrator, as the account service answers it.
+  /// Whether that account holds `admin` on `platform:root`, as the account service's relations answer it.
   pub administrator: bool,
 }
 

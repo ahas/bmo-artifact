@@ -1,18 +1,16 @@
 //! Who a call reads for, and which documents that reader reaches (`docs/api.md`, "Readers"; `docs/artifact.md`,
-//! "Owners"): an account reader, which reaches wholly the documents it owns, and the administrator those with no
-//! owner, and reads alone the documents shared with its account or with a unit it stands in or under; a unit reader,
-//! which reaches wholly the documents its unit owns and reads alone those shared with its unit or a unit above it;
-//! and a call naming no owner, which reads alone the documents a live share link opens and files and changes nothing.
-//! Whether an account is the administrator, and the units a reader stands in, are asked of the account service where
-//! they decide the call.
+//! "Owners"): an account or a unit reaches a document as far as the account service's relations say, wholly where it
+//! edits it and to read alone where it views it; a call naming no owner reads alone the documents a live share link
+//! opens and files and changes nothing. The relations the documents call for are written before each decision.
 
 use bmo_console_face::OWNER_KEY_HEADER;
 
 use super::documents::{self, document};
 use crate::Refusal;
 use crate::plumbing::http::{Call, Credential, Refused, Standing};
+use crate::relations::{self, Held, PLATFORM};
 use crate::store::documents as rows;
-use crate::store::reach::{self, Holding, Owner};
+use crate::store::reach::{self, Owner};
 use crate::wire::{OWNER_UNIT_HEADER, Permission};
 
 /// Who a call reads for.
@@ -34,13 +32,6 @@ pub struct AccountReader {
   pub key: String,
 }
 
-impl AccountReader {
-  /// Whether this account is the platform administrator, as the account service answers it for this call.
-  pub async fn administrator(&self, standing: &Standing) -> Result<bool, Refused> {
-    Ok(standing.accounts.is_administrator(&self.key).await?)
-  }
-}
-
 /// How far a reader reaches one document.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reach {
@@ -60,36 +51,19 @@ impl Reach {
   }
 }
 
-/// A reader as a list is read for it, with what the account service answered of it for one call: an account's units
-/// and whether it is the administrator, a unit's own path.
+/// A reader as a list is read for it: the documents the account service answered it views and edits for one call,
+/// or a call naming no owner.
 pub enum Listing {
-  Account {
-    key: String,
-    administrator: bool,
-    units: Vec<i64>,
-  },
-  Unit {
-    unit: i64,
-    units: Vec<i64>,
-  },
-  Keyless,
+  Holding { reads: Held, edits: Held },
+  Linked,
 }
 
 impl Listing {
   /// The reader as the document tables are read for it.
   pub fn reader(&self) -> reach::Reader<'_> {
     match self {
-      Self::Account {
-        key,
-        administrator,
-        units,
-      } => reach::Reader::Account {
-        key,
-        administrator: *administrator,
-        units,
-      },
-      Self::Unit { unit, units } => reach::Reader::Unit { unit: *unit, units },
-      Self::Keyless => reach::Reader::Keyless,
+      Self::Holding { reads, edits } => reach::Reader::Holding { reads, edits },
+      Self::Linked => reach::Reader::Linked,
     }
   }
 }
@@ -109,6 +83,15 @@ impl Reader {
   /// no positive whole number; the console always reads for the account its owner key names, and never for a unit.
   pub fn of(call: &Call) -> Result<Self, Refused> {
     let key = call.header(OWNER_KEY_HEADER).filter(|key| !key.is_empty());
+
+    if let Some(key) = &key
+      && !key.bytes().all(|byte| byte.is_ascii_digit())
+    {
+      return Err(Refused::bad(format!(
+        "{OWNER_KEY_HEADER} is an account's number, a whole number, not {key:?}"
+      )));
+    }
+
     let console = call.request.extensions().get::<Credential>() == Some(&Credential::Console);
 
     if console {
@@ -151,66 +134,85 @@ impl Reader {
     }
   }
 
-  /// Refused where the reader is not the platform administrator's account, on a route that reaches every document.
-  pub async fn every(&self, standing: &Standing) -> Result<(), Refused> {
+  /// The subject the account service decides this reader's reach for: `user:<key>` for an account, `unit:<number>`
+  /// for a unit, none for a reader naming no owner.
+  pub fn subject(&self) -> Option<String> {
     match self {
-      Self::Account(account) if account.administrator(standing).await? => Ok(()),
-      _ => Err(Refusal::forbidden("only the platform administrator's account reaches this route").into()),
+      Self::Account(account) if !account.key.is_empty() => Some(format!("user:{}", account.key)),
+      Self::Unit(unit) => Some(format!("unit:{unit}")),
+      Self::Account(_) | Self::Keyless => None,
     }
   }
 
-  /// What a list is read for: for an account the units the account service answers it stands in or under and
-  /// whether it answers it is the administrator, since a list may hold documents with no owner, both asked at once;
-  /// for a unit the units it stands under; for a call naming no owner nothing asked.
+  /// Whether the account service answers that this reader holds `admin` on the platform; no for a reader naming no
+  /// owner, which is not asked.
+  pub async fn holds_platform(&self, standing: &Standing) -> Result<bool, Refused> {
+    let Some(subject) = self.subject() else {
+      return Ok(false);
+    };
+
+    Ok(relations::holds(standing, &subject, &[("admin", PLATFORM)]).await?.first() == Some(&true))
+  }
+
+  /// Refused where this reader does not hold `admin` on the platform, on a route that reaches every document: a call
+  /// naming no owner as such, any other reader as forbidden.
+  pub async fn administers(&self, standing: &Standing) -> Result<(), Refused> {
+    if *self == Self::Keyless {
+      return Err(no_owner());
+    }
+
+    if self.holds_platform(standing).await? {
+      return Ok(());
+    }
+
+    Err(Refusal::forbidden("only an account holding admin on the platform reaches this route").into())
+  }
+
+  /// What a list is read for: for an owner the documents the account service answers it views and edits, both asked
+  /// at once after the relations are written; for a call naming no owner nothing asked.
   pub async fn listing(&self, standing: &Standing) -> Result<Listing, Refused> {
-    match self {
-      Self::Account(account) => {
-        let (units, administrator) = tokio::try_join!(
-          standing.accounts.units_of(&account.key),
-          standing.accounts.is_administrator(&account.key),
-        )?;
+    let Some(subject) = self.subject() else {
+      return Ok(match self {
+        Self::Keyless => Listing::Linked,
+        _ => Listing::Holding {
+          reads: Held::Listed(Vec::new()),
+          edits: Held::Listed(Vec::new()),
+        },
+      });
+    };
 
-        Ok(Listing::Account {
-          key: account.key.clone(),
-          administrator,
-          units,
-        })
-      }
-      Self::Unit(unit) => Ok(Listing::Unit {
-        unit: *unit,
-        units: standing.accounts.units_of_unit(*unit).await?,
-      }),
-      Self::Keyless => Ok(Listing::Keyless),
-    }
+    relations::settle(standing).await?;
+
+    let (reads, edits) = tokio::try_join!(
+      relations::held(standing, &subject, "viewer"),
+      relations::held(standing, &subject, "editor"),
+    )?;
+
+    Ok(Listing::Holding { reads, edits })
   }
 
-  /// How far this reader reaches one document; a document it does not read is refused as one that does not
-  /// stand. The account service is asked whether the reader is the administrator only for a document with no owner,
-  /// and the reader's units only where a unit share could decide it.
+  /// How far this reader reaches one document; a document it does not read is refused as one that does not stand.
+  /// An owner reaches it wholly where the account service answers it edits it and to read alone where it views it;
+  /// a call naming no owner reads it where a live link opens it.
   pub async fn reach(&self, standing: &Standing, id: i64) -> Result<Reach, Refused> {
-    let holding = reach::holding(standing.db().await?, id, self.key())
-      .await?
-      .ok_or_else(|| documents::absent(id))?;
+    let linked = reach::linked(standing.db().await?, id).await?.ok_or_else(|| documents::absent(id))?;
 
-    match self {
-      Self::Account(account) => account_reach(account, standing, id, &holding).await,
-      Self::Unit(unit) => {
-        if holding.owner_unit == Some(*unit) {
-          return Ok(Reach::Whole);
-        }
+    let Some(subject) = self.subject() else {
+      return match self {
+        Self::Keyless if linked => Ok(Reach::Shared(Permission::Read)),
+        _ => Err(documents::absent(id)),
+      };
+    };
 
-        if !holding.units.is_empty() {
-          let standing_in = standing.accounts.units_of_unit(*unit).await?;
+    relations::settle(standing).await?;
 
-          if holding.units.iter().any(|shared| standing_in.contains(shared)) {
-            return Ok(Reach::Shared(Permission::Read));
-          }
-        }
+    let object = relations::object(id);
+    let holds = relations::holds(standing, &subject, &[("editor", &object), ("viewer", &object)]).await?;
 
-        Err(documents::absent(id))
-      }
-      Self::Keyless if holding.linked => Ok(Reach::Shared(Permission::Read)),
-      Self::Keyless => Err(documents::absent(id)),
+    match holds.as_slice() {
+      [true, _] => Ok(Reach::Whole),
+      [false, true] => Ok(Reach::Shared(Permission::Read)),
+      _ => Err(documents::absent(id)),
     }
   }
 
@@ -225,7 +227,7 @@ impl Reader {
       Reach::Whole => Ok(()),
       Reach::Shared(_) => Err(
         Refusal::forbidden(format!(
-          "this reader reads document {id} alone; only its owner changes or shares it"
+          "this reader reads document {id} alone; only one who edits it changes or shares it"
         ))
         .into(),
       ),
@@ -242,36 +244,6 @@ impl Reader {
 
     Ok(row)
   }
-}
-
-// How far an account reaches one document by what it holds.
-async fn account_reach(
-  account: &AccountReader,
-  standing: &Standing,
-  id: i64,
-  holding: &Holding,
-) -> Result<Reach, Refused> {
-  let key = account.key.as_str();
-
-  match holding.owned_by() {
-    Some(Owner::Account(owner)) if !key.is_empty() && owner == key => return Ok(Reach::Whole),
-    None if account.administrator(standing).await? => return Ok(Reach::Whole),
-    _ => {}
-  }
-
-  if let Some(permission) = holding.member {
-    return Ok(Reach::Shared(permission));
-  }
-
-  if !holding.units.is_empty() {
-    let standing_in = standing.accounts.units_of(key).await?;
-
-    if holding.units.iter().any(|unit| standing_in.contains(unit)) {
-      return Ok(Reach::Shared(Permission::Read));
-    }
-  }
-
-  Err(documents::absent(id))
 }
 
 /// The document the path's `documentId` names, as the call's reader reaches it.

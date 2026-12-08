@@ -1,9 +1,9 @@
 //! The platform administrator's deletion of an account or a unit for good (`docs/api.md`, 「Removing an account or
 //! a unit」): the count changes nothing and names what the removal then takes; the account's documents go, its
 //! share of another's document goes while that document stays, its reads go; a unit's documents go and it is taken
-//! off what was shared with it; a second removal takes nothing; a console call naming `Owner-Role: administrator`
-//! is the administrator's, the console vouching for the caller it verified whatever account the `Owner-Key` names;
-//! a call naming no owner, a unit reader and a member's key without the role are refused.
+//! off what was shared with it; a second removal takes nothing; a call is the administrator's where the account
+//! service answers its `Owner-Key` holds `admin` on the platform, whatever `Owner-Role` it names; a call naming no
+//! owner, a unit reader and a member's key are refused.
 
 use crate::support;
 
@@ -172,9 +172,8 @@ async fn a_removal_is_the_administrators_alone_and_names_an_id() {
     .call_by(Some(CONSOLE_TOKEN), Method::DELETE, "/accounts/7", None, &[("owner-key", "7")])
     .await;
   assert_eq!(refused.status, StatusCode::FORBIDDEN);
-  // The console vouches for the caller it verified: its token with Owner-Role: administrator reaches the
-  // removal whatever account the Owner-Key names.
-  let vouched = service
+  // Owner-Role makes nobody the administrator: the account service's relation alone does.
+  let claimed = service
     .call_by(
       Some(CONSOLE_TOKEN),
       Method::DELETE,
@@ -183,7 +182,17 @@ async fn a_removal_is_the_administrators_alone_and_names_an_id() {
       &[("owner-role", "administrator"), ("owner-key", "7")],
     )
     .await;
-  assert_eq!(vouched.status, StatusCode::OK);
+  assert_eq!(claimed.status, StatusCode::FORBIDDEN);
+  let administered = service
+    .call_by(
+      Some(CONSOLE_TOKEN),
+      Method::DELETE,
+      "/accounts/7",
+      None,
+      &[("owner-role", "member"), ("owner-key", ADMINISTRATOR)],
+    )
+    .await;
+  assert_eq!(administered.status, StatusCode::OK);
   for (method, path) in [(Method::GET, "/accounts/7/removal"), (Method::DELETE, "/org-units/13")] {
     let nobody = service.call_naming_no_owner(method.clone(), path, None).await;
     let unit = service.call_with(method, path, None, &[("owner-unit", "13")]).await;

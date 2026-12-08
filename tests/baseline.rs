@@ -2,6 +2,7 @@
 //! record of the last release before 1.0.0 is taken as it stands, and one holding part of it is refused.
 
 use bmo_artifact::store::migration::m20261201_000001_owner_units::NAME as OWNER_UNITS;
+use bmo_artifact::store::migration::m20261208_000001_relation_writes::NAME as RELATION_WRITES;
 use bmo_artifact::store::migration::{BASELINE, BEFORE, MIGRATIONS_TABLE};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 
@@ -9,9 +10,12 @@ use crate::support::scratch::Scratch;
 
 const SCHEMA: &str = include_str!("../src/store/migration/baseline.sql");
 /// The migrations after the baseline, in their order.
-const AFTER: &[&str] = &[include_str!("../src/store/migration/owner_units.sql")];
+const AFTER: &[&str] = &[
+  include_str!("../src/store/migration/owner_units.sql"),
+  include_str!("../src/store/migration/relation_writes.sql"),
+];
 /// Every migration's name, in its order.
-const RECORDED: [&str; 2] = [BASELINE, OWNER_UNITS];
+const RECORDED: [&str; 3] = [BASELINE, OWNER_UNITS, RELATION_WRITES];
 
 // Every column and index of the store but the record's, in one line.
 fn shape_sql() -> String {

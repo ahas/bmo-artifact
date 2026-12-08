@@ -151,10 +151,9 @@ pub async fn list<C: ConnectionTrait>(
     values.push(value);
     format!("${}", values.len())
   };
-  let at = bind(reader.key().into(), &mut values);
-  let permission = reader.permission(&at);
+  let permission = reader.permission();
 
-  filters.push(reader.reads(&at));
+  filters.push(reader.reads());
 
   if let Some(kind) = query.kind.as_deref().filter(|kind| !kind.is_empty()) {
     let at = bind(kind.into(), &mut values);
@@ -263,8 +262,8 @@ pub async fn label_values<C: ConnectionTrait>(
   limit: i64,
   reader: &Reader<'_>,
 ) -> Result<(Vec<LabelValue>, bool), Refusal> {
-  let shared = format!(" AND {}", reader.reads("$3"));
-  let values: Vec<Value> = vec![key.into(), (limit + 1).into(), reader.key().into()];
+  let shared = format!(" AND {}", reader.reads());
+  let values: Vec<Value> = vec![key.into(), (limit + 1).into()];
   let rows = all(
     db,
     &format!(

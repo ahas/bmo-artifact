@@ -23,6 +23,7 @@ pub mod plumbing;
 pub mod pool;
 pub mod reader;
 pub mod readings;
+pub mod relations;
 pub mod settings;
 pub mod signing;
 pub mod store;

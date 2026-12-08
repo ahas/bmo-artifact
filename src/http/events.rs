@@ -77,7 +77,7 @@ impl Route for ListEvents {
   const PATH: &'static str = "/events";
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    Reader::of(&call)?.every(call.standing()).await?;
+    Reader::of(&call)?.administers(call.standing()).await?;
 
     let asked: EventsQuery = call.query()?;
     let standing = call.shared();

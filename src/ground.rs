@@ -1,18 +1,18 @@
 //! Whom one call of this service's client reaches on this machine, and the one opening of the files and folders
 //! it names by path (`docs/api.md`, 「The artifact verb」 and 「The harness plugin」).
 //!
-//! A call acting for an account that is not the platform administrator's reaches that account's own folders and
+//! A call acting for an account that does not keep the machine reaches that account's own folders and
 //! nothing else: the file its `path` names is opened beneath one of them, so nothing outward is followed, a link
 //! laid inside a folder leads nowhere out and `..` climbs nothing. A call that keeps the machine whole reaches
-//! every path, as it always did: the administrator's account, a run the job runner holds, and a hand acting for
+//! every path: an account the receiver answers keeps it, a run the job runner holds, and a hand acting for
 //! no owner at all, which is a person's own step on their own machine.
 //!
 //! The opening is the base library's, the one every unit taking a caller's path stands on. What is held here is
 //! only whom a call acts for, where that is answered, and the sentence a path beyond the ground is answered
 //! with. The folders are never taken from the call: the receiver answers them, and a ground that cannot be read
 //! refuses the call rather than reaching the machine. Where no receiver is named anywhere a call reads, the
-//! service itself answers whether the account is the platform administrator (`GET /ground`, `docs/api.md`,
-//! "The ground"), and the administrator's account keeps the machine whole as it always has; any other account
+//! service itself answers whether the account holds `admin` on `platform:root`, as the account service's relations
+//! say (`GET /ground`, `docs/api.md`, "The ground"), and such an account keeps the machine whole; any other account
 //! is refused rather than reaching the machine.
 
 use std::collections::BTreeMap;
@@ -90,7 +90,7 @@ impl Ground {
   /// The standing of a call its `client` makes, read from the turn the client carries and the ground's answerers
   /// before any file is opened. Where the hand acts for an account, the receiver is asked once: for the turn's
   /// supervisor where the program stands in a turn, and for the deployment's own hand where it stands in none,
-  /// which is how the administrator's account is known. Where no receiver is named anywhere, the service answers
+  /// which is how an account that keeps the machine is known. Where no receiver is named anywhere, the service answers
   /// the account's standing itself. A hand that needs no asking reaches no answerer at all, so `boundary` is
   /// where a receiver would be found and its absence decides only for such a hand.
   pub async fn of(client: &ArtifactClient) -> Result<Self, String> {
@@ -121,7 +121,7 @@ impl Ground {
     };
 
     // Where a receiver is named it answers the standing, as it has. Where none is named anywhere, the service
-    // itself answers whether the account is the platform administrator, and any other account is refused rather
+    // itself answers whether the account holds admin on the platform, and any other account is refused rather
     // than reaching the machine.
     let Some(boundary) = boundary else {
       return kept_by_the_service(client, &account).await;
@@ -223,7 +223,7 @@ pub fn unanswered() -> String {
 }
 
 /// The standing of a call acting for `account` where no receiver is named anywhere it reads: the service answers
-/// whether the account is the platform administrator, the one standing that keeps the machine whole as it always
+/// whether the account holds `admin` on `platform:root`, the one standing that keeps the machine whole as it always
 /// has (`GET /ground`, `docs/api.md`, "The ground"). An answer about another account, an answer saying no, and no
 /// answer that reads each refuse the call rather than reach the machine.
 async fn kept_by_the_service(client: &ArtifactClient, account: &str) -> Result<Ground, String> {
@@ -243,8 +243,8 @@ async fn kept_by_the_service(client: &ArtifactClient, account: &str) -> Result<G
   }
 
   Err(refused(&format!(
-    "no receiver is named anywhere this call reads, and the service answers that {account} is no platform \
-     administrator, so the folders that are its own are not answered; file the words as `body`, or name the \
+    "no receiver is named anywhere this call reads, and the service answers that {account} holds no admin on \
+     the platform, so the folders that are its own are not answered; file the words as `body`, or name the \
      receiver in [receiver] of the settings"
   )))
 }
