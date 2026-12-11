@@ -23,6 +23,7 @@ fn relation_of(tuple: &Tuple) -> Relation {
     subject: tuple.subject.clone(),
     relation: tuple.relation.clone(),
     object: tuple.object.clone(),
+    expires_at: None,
   }
 }
 
@@ -84,6 +85,7 @@ pub async fn holds(
       subject: subject.to_owned(),
       relation: (*relation).to_owned(),
       object: (*object).to_owned(),
+      expires_at: None,
     })
     .collect();
 
