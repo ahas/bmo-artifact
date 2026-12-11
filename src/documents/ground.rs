@@ -15,8 +15,6 @@ pub const PICTURE_GROUND: Rgb<u8> = Rgb([255, 255, 255]);
 
 /// The long side of a share link's card: what the widest preview card is drawn at.
 pub const CARD_EDGE: u32 = 1200;
-/// What a card's picture is written as, and at what quality.
-pub const CARD_TYPE: &str = "image/jpeg";
 pub const CARD_QUALITY: u8 = 82;
 
 /// Whether bytes are a JPEG, read off their first bytes. A JPEG has no transparency to lay on anything, so it

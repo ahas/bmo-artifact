@@ -372,8 +372,3 @@ impl Places {
     })
   }
 }
-
-/// A stream of one block of bytes, for a place that reads a file whole.
-pub fn whole_stream(bytes: Bytes) -> BoxStream<'static, Result<Bytes, std::io::Error>> {
-  futures_util::stream::once(async move { Ok(bytes) }).boxed()
-}

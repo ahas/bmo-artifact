@@ -13,11 +13,10 @@ use crate::settings::Settings;
 use crate::wire::{
   Attachment, AttachmentInput, AttachmentPage, AttachmentReplacement, ContentQuery, Document,
   DocumentChange, DocumentEdits, DocumentInput, DocumentKindPage, DocumentPage, DocumentReadsPage,
-  DocumentReadsQuery, DocumentsQuery, DryRunQuery, EventPage, EventsQuery, GroundStanding, Health, Import,
-  ImportInput, LabelValuePage, LabelValuesQuery, MemberShare, MemberShareChange, MemberShareInput,
-  MemberSharePage, OWNER_UNIT_HEADER, OfficeEdited, OfficeEdits, PageQuery, Publication, RecentReadsPage,
-  Reference, ReferencePage, ScopeHolding, Share, ShareInput, SharePage, SharesQuery, StorageEntry,
-  StorageInput, StoragePlaces, UnitShareInput, UnitSharePage, WireError,
+  DocumentReadsQuery, DocumentsQuery, EventPage, EventsQuery, GroundStanding, Health, Import, ImportInput,
+  LabelValuePage, LabelValuesQuery, MemberShare, MemberShareChange, MemberSharePage, OWNER_UNIT_HEADER,
+  OfficeEdited, OfficeEdits, PageQuery, Publication, Reference, ReferencePage, ScopeHolding, Share,
+  ShareInput, SharePage, SharesQuery, StorageEntry, StorageInput, UnitSharePage, WireError,
 };
 
 // Everything but the unreserved characters is written percent-encoded in a path segment.
@@ -303,13 +302,6 @@ impl ArtifactClient {
     Self::json(self.request(Method::POST, &format!("/documents/{document_id}/edits")).json(edits)).await
   }
 
-  /// `DELETE /documents/{documentId}`.
-  pub async fn release_document(&self, document_id: i64) -> Result<(), ClientFailure> {
-    Self::sent(self.request(Method::DELETE, &format!("/documents/{document_id}")))
-      .await
-      .map(drop)
-  }
-
   /// `GET /documents/{documentId}/content`.
   pub async fn content(&self, document_id: i64, query: &ContentQuery) -> Result<Content, ClientFailure> {
     Self::bytes(self.get(&format!("/documents/{document_id}/content"), query)).await
@@ -435,15 +427,6 @@ impl ArtifactClient {
     Self::json(self.get(&format!("/documents/{document_id}/members"), query)).await
   }
 
-  /// `POST /documents/{documentId}/members`.
-  pub async fn share_with_members(
-    &self,
-    document_id: i64,
-    input: &MemberShareInput,
-  ) -> Result<MemberSharePage, ClientFailure> {
-    Self::json(self.request(Method::POST, &format!("/documents/{document_id}/members")).json(input)).await
-  }
-
   /// `PATCH /documents/{documentId}/members/{user}`.
   pub async fn change_member(
     &self,
@@ -471,15 +454,6 @@ impl ArtifactClient {
     Self::json(self.get(&format!("/documents/{document_id}/units"), query)).await
   }
 
-  /// `POST /documents/{documentId}/units`.
-  pub async fn share_with_units(
-    &self,
-    document_id: i64,
-    input: &UnitShareInput,
-  ) -> Result<UnitSharePage, ClientFailure> {
-    Self::json(self.request(Method::POST, &format!("/documents/{document_id}/units")).json(input)).await
-  }
-
   /// `DELETE /documents/{documentId}/units/{unit}`.
   pub async fn remove_unit(&self, document_id: i64, unit: i64) -> Result<(), ClientFailure> {
     Self::sent(self.request(Method::DELETE, &format!("/documents/{document_id}/units/{unit}")))
@@ -497,11 +471,6 @@ impl ArtifactClient {
   /// `GET /document-reads`.
   pub async fn most_read(&self, query: &DocumentReadsQuery) -> Result<DocumentReadsPage, ClientFailure> {
     Self::json(self.get("/document-reads", query)).await
-  }
-
-  /// `GET /document-reads/recent`.
-  pub async fn recent_reads(&self, query: &DocumentReadsQuery) -> Result<RecentReadsPage, ClientFailure> {
-    Self::json(self.get("/document-reads/recent", query)).await
   }
 
   /// `GET /document-kinds`.
@@ -524,11 +493,6 @@ impl ArtifactClient {
     Self::json(self.request(Method::POST, "/shares").json(input)).await
   }
 
-  /// `GET /shares/{token}`.
-  pub async fn share_link(&self, token: &str) -> Result<Share, ClientFailure> {
-    Self::json(self.request(Method::GET, &format!("/shares/{}", segment(token)))).await
-  }
-
   /// `DELETE /shares/{token}`.
   pub async fn unshare(&self, token: &str) -> Result<(), ClientFailure> {
     Self::sent(self.request(Method::DELETE, &format!("/shares/{}", segment(token))))
@@ -541,28 +505,9 @@ impl ArtifactClient {
     Self::json(self.request(Method::POST, "/imports").json(input)).await
   }
 
-  /// `GET /imports/{importId}`.
-  pub async fn import_of(&self, import_id: i64) -> Result<Import, ClientFailure> {
-    Self::json(self.request(Method::GET, &format!("/imports/{import_id}"))).await
-  }
-
   /// `GET /scopes/{scope}`.
   pub async fn scope(&self, scope: &str) -> Result<ScopeHolding, ClientFailure> {
     Self::json(self.request(Method::GET, &format!("/scopes/{}", segment(scope)))).await
-  }
-
-  /// `DELETE /scopes/{scope}`.
-  pub async fn release_scope(
-    &self,
-    scope: &str,
-    query: &DryRunQuery,
-  ) -> Result<ScopeHolding, ClientFailure> {
-    Self::json(self.request(Method::DELETE, &format!("/scopes/{}", segment(scope))).query(query)).await
-  }
-
-  /// `GET /storage-places`.
-  pub async fn storage_places(&self) -> Result<StoragePlaces, ClientFailure> {
-    Self::json(self.request(Method::GET, "/storage-places")).await
   }
 
   /// `PUT /storage/{link}`, in the name of the account the client acts for.
