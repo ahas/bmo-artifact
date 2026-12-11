@@ -174,3 +174,31 @@ async fn a_page_the_reader_cannot_read_fails_the_import_and_an_address_that_is_n
 
   assert_eq!(service.call(Method::GET, "/imports/999", None).await.status, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn an_import_whose_stored_state_names_no_state_is_refused_naming_its_id_and_the_word() {
+  let service = Service::new().await;
+  let asked = service
+    .call(
+      Method::POST,
+      "/imports",
+      Some(json!({ "url": "https://nowhere.example/", "actorName": "tester" })),
+    )
+    .await
+    .json();
+  let id = asked["id"].as_i64().expect("an id");
+
+  settled(&service, id).await;
+  service
+    .scratch
+    .run(r#"UPDATE "imports" SET "state" = 'lost' WHERE "id" = $1"#, vec![id.into()])
+    .await;
+
+  let read = service.call(Method::GET, &format!("/imports/{id}"), None).await;
+
+  assert_eq!(read.status, StatusCode::INTERNAL_SERVER_ERROR, "{}", read.json());
+
+  let why = read.json()["error"].as_str().unwrap_or_default().to_owned();
+
+  assert!(why.contains(&format!("import {id}")) && why.contains("lost"), "{why}");
+}

@@ -298,7 +298,10 @@ pub async fn artifact_doc(
     .clone()
     .or_else(|| client.turn().agent)
     .or_else(|| std::env::var("USER").ok())
-    .unwrap_or_default();
+    .filter(|name| !name.is_empty())
+    .ok_or_else(|| {
+      refused("no one files it: name --by <name>, or run it in a turn (BMO_TURN_AGENT) or as a user (USER)")
+    })?;
   let published = client
     .publish(&DocumentInput {
       kind: kind.to_owned(),

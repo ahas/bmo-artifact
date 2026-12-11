@@ -89,17 +89,19 @@ pub struct Row {
 pub(super) fn row_of(row: &QueryResult) -> Result<Row, Refusal> {
   let stored: Option<String> = row.try_get("", "kind")?;
   let labels: String = row.try_get("", "labels")?;
+  let id: i64 = row.try_get("", "id")?;
 
   Ok(Row {
     document: Document {
-      id: row.try_get("", "id")?,
+      id,
       kind: kinds::kind(stored.as_deref()).name().to_owned(),
       title: row.try_get("", "title")?,
       scope: row.try_get("", "scope")?,
       actor_name: row.try_get("", "actor_name")?,
       owner: row.try_get("", "owner")?,
       owner_unit: row.try_get("", "owner_unit")?,
-      labels: serde_json::from_str(&labels).unwrap_or_default(),
+      labels: serde_json::from_str(&labels)
+        .map_err(|why| Refusal::failed(format!("document {id} keeps labels that are no JSON: {why}")))?,
       description: row.try_get("", "description")?,
       attachment_count: row.try_get("", "attachment_count")?,
       has_picture: row.try_get("", "has_picture")?,

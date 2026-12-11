@@ -318,7 +318,8 @@ impl Route for ReadOfficeFile {
       &OfficeFileInfo {
         base_file_name: kept.attachment.name,
         size: stands.bytes,
-        last_modified_time: modified_time(kept.attachment.created_at, &stands.version),
+        last_modified_time: modified_time(kept.attachment.created_at, &stands.version)
+          .map_err(|why| Refused::from(Refusal::failed(why)))?,
         version: stands.version,
         user_id: access.user_id(),
         user_friendly_name: access.name,
@@ -492,7 +493,7 @@ async fn last_written(standing: &Standing, id: i64, attachment: i64) -> Result<S
   let (kept, at) = kept_file(standing, id, attachment).await?;
   let version = at.exists().await?.map(|stands| stands.version).unwrap_or_default();
 
-  Ok(modified_time(kept.attachment.created_at, &version))
+  modified_time(kept.attachment.created_at, &version).map_err(|why| Refused::from(Refusal::failed(why)))
 }
 
 pub struct EditOffice;

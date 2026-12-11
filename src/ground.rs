@@ -214,7 +214,7 @@ impl Ground {
   /// taken from the words the call used without asking the disk what stands there, so the judged file is the
   /// opened file: every `.` and `..` is folded out of the words, and a step through a link is refused.
   pub fn read(&self, path: &str) -> Result<Vec<u8>, String> {
-    let named = absolute(path);
+    let named = absolute(path)?;
     let said = format!("the file {path} could not be read");
     let mut opened = self.0.open_read(&named).map_err(|why| refusing(&why, &said))?;
     let mut bytes = Vec::new();
@@ -227,7 +227,7 @@ impl Ground {
   /// Every folder of a path the call named, made beneath its own ground and no further: a folder the ground
   /// does not reach is refused with the one sentence and nothing is made for it.
   pub fn create_dir_all(&self, path: &str) -> Result<(), String> {
-    let named = absolute(path);
+    let named = absolute(path)?;
     let said = format!("the folder {path} could not be made");
 
     self.0.create_dir_all(&named).map_err(|why| refusing(&why, &said))
@@ -237,7 +237,7 @@ impl Ground {
   /// not stand and emptied where it does. The place is folded as the reading's is, so the judged file is the
   /// written file and a path beyond the ground meets the one sentence.
   pub fn write(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
-    let named = absolute(path);
+    let named = absolute(path)?;
     let said = format!("the file {path} could not be written");
     let mut opened = self.0.open_write(&named).map_err(|why| refusing(&why, &said))?;
 
@@ -387,14 +387,14 @@ fn names(answered: Option<&Value>, account: &str) -> bool {
 /// A path of this machine as far as its own words carry it, with every `.` dropped and every `..` taken off the
 /// name before it. Nothing of the disk is asked, so no link is followed here and the opening judges every step
 /// as it walks.
-fn absolute(path: &str) -> PathBuf {
+fn absolute(path: &str) -> Result<PathBuf, String> {
   let named = Path::new(path);
   let whole = if named.is_absolute() {
     named.to_path_buf()
   } else {
     std::env::current_dir()
       .map(|here| here.join(named))
-      .unwrap_or_else(|_| named.to_path_buf())
+      .map_err(|why| format!("the current folder cannot be read, so {path} is placed nowhere: {why}"))?
   };
   let mut held: Vec<Component<'_>> = Vec::new();
 
@@ -408,7 +408,7 @@ fn absolute(path: &str) -> PathBuf {
     }
   }
 
-  held.iter().collect()
+  Ok(held.iter().collect())
 }
 
 /// The token the receiver takes, read as it stands.

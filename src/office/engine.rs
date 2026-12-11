@@ -12,8 +12,6 @@ use crate::settings::Settings;
 pub const CONTAINER: &str = "bmo-artifact-office";
 
 /// The port the engine listens on where its address names none.
-const DEFAULT_PORT: u16 = 9980;
-
 /// The `docker` arguments that run the engine the settings name, or why they name none.
 pub fn arguments(settings: &Settings) -> Result<Vec<String>, String> {
   let office = &settings.office;
@@ -28,7 +26,9 @@ pub fn arguments(settings: &Settings) -> Result<Vec<String>, String> {
     Some(port) => format!("{host}:{port}"),
     None => host.to_owned(),
   };
-  let port = engine.port_or_known_default().unwrap_or(DEFAULT_PORT);
+  let port = engine
+    .port_or_known_default()
+    .ok_or_else(|| format!("office.engine {engine} names no port and its scheme has none known"))?;
   let terminated = public.scheme() == "https";
   let callback = super::callback(settings);
 

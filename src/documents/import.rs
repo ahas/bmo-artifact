@@ -91,7 +91,7 @@ fn text_of(element: ElementRef<'_>) -> String {
 }
 
 // The page with every link and picture address made absolute against the address it was read at.
-fn absolutized(html: &str, base: &Url) -> String {
+fn absolutized(html: &str, base: &Url) -> Result<String, String> {
   let rewritten = rewrite_str(
     html,
     RewriteStrSettings::new()
@@ -111,7 +111,8 @@ fn absolutized(html: &str, base: &Url) -> String {
       })),
   );
 
-  rewritten.unwrap_or_else(|_| html.to_owned())
+  rewritten
+    .map_err(|why| format!("the page read at {base} could not be rewritten with absolute addresses: {why}"))
 }
 
 // The figures of the page in the order they stand: each picture by its address and each outermost inline
@@ -213,7 +214,7 @@ pub async fn import_page(
 ) -> Result<Imported, String> {
   let markup = reader.page(asked.url).await?;
   let base = Url::parse(&markup.url).map_err(|why| format!("{} is not an address: {why}", markup.url))?;
-  let html = absolutized(&markup.html, &base);
+  let html = absolutized(&markup.html, &base)?;
   // What is read of the parsed page is taken out of it at once: the page's tree does not cross a wait.
   let (title, figures) = {
     let page = Html::parse_document(&html);

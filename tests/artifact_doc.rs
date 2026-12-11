@@ -12,6 +12,7 @@ use axum::extract::State;
 use axum::http::Method;
 use axum::routing::get;
 use serde_json::{Value, json};
+use support::ROOT;
 use support::cli::{Ran, cli};
 use support::service::{CALLER, SHARE_ADDRESS, Service, TOKEN};
 
@@ -557,4 +558,88 @@ async fn a_supervisor_of_another_account_in_a_rooms_own_place_is_known_by_its_tu
 
   assert!(!refused.ok, "an answer for another account files nothing");
   assert!(refused.err.contains("other than the 42"), "{}", refused.err);
+}
+
+// A filing that no --by, no turn's agent and no USER names is refused naming those three, and nothing is filed.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_filing_with_no_filer_named_anywhere_is_refused_naming_where_one_is_named() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let root = tempfile::tempdir().expect("a folder");
+  let body = file(&root, "note.md", "# Mine\n\nWords.\n");
+  let receiver = standing(json!({ "account": CALLER, "administrator": true })).await;
+  let env = vec![
+    ("BMO_ARTIFACT_SERVER__LISTEN", address.trim_start_matches("http://").to_owned()),
+    ("BMO_ARTIFACT_SERVER__TOKEN", TOKEN.to_owned()),
+    ("USER", String::new()),
+    ("RECEIVER_ADDRESS", receiver),
+    ("RECEIVER_TOKEN", "receiver-token".to_owned()),
+    ("BMO_OWNER_ACCOUNT", CALLER.to_owned()),
+  ];
+  let ran = tokio::task::spawn_blocking(move || {
+    cli(&env, &["artifact", "doc", "--title", "A note", "--body", &body], None)
+  })
+  .await
+  .expect("the command ran");
+
+  assert_eq!(ran.code, Some(1), "{}", ran.err);
+
+  for name in ["--by", "BMO_TURN_AGENT", "USER"] {
+    assert!(ran.err.contains(name), "{name} in {}", ran.err);
+  }
+
+  assert_eq!(filed(&service).await, 0);
+}
+
+// A relative path of a call whose current folder cannot be read is refused naming the path and the folder, not
+// read as if it stood at the root.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_relative_file_is_refused_naming_it_where_the_current_folder_cannot_be_read() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let receiver = standing(json!({ "account": CALLER, "administrator": true })).await;
+  let root = tempfile::tempdir().expect("a folder");
+  let gone = root.path().join("gone");
+  // The binary stands in a release of its own with the committed settings beside it, so it finds them from no folder.
+  let release = root.path().join("release");
+
+  std::fs::create_dir_all(release.join("bin")).expect("the release is made");
+  std::fs::copy(Path::new(ROOT).join("settings.toml"), release.join("settings.toml"))
+    .expect("the settings are laid");
+  std::fs::copy(env!("CARGO_BIN_EXE_bmo-artifact"), release.join("bin/bmo-artifact"))
+    .expect("the binary is laid");
+
+  let binary = release.join("bin/bmo-artifact");
+  let done = tokio::task::spawn_blocking(move || {
+    std::process::Command::new("sh")
+      .args([
+        "-c",
+        r#"mkdir "$1" && cd "$1" && rmdir "$1" && shift && exec "$@""#,
+        "sh",
+        gone.to_str().expect("a path"),
+        binary.to_str().expect("a path"),
+        "artifact",
+        "doc",
+        "--title",
+        "A note",
+        "--body",
+        "note.md",
+      ])
+      .env("BMO_ARTIFACT_SERVER__LISTEN", address.trim_start_matches("http://"))
+      .env("BMO_ARTIFACT_SERVER__TOKEN", TOKEN)
+      .env("USER", "tester")
+      .env("RECEIVER_ADDRESS", receiver)
+      .env("RECEIVER_TOKEN", "receiver-token")
+      .env("BMO_OWNER_ACCOUNT", CALLER)
+      .stdin(std::process::Stdio::null())
+      .output()
+      .expect("the command ran")
+  })
+  .await
+  .expect("the command ran");
+  let err = String::from_utf8_lossy(&done.stderr);
+
+  assert_eq!(done.status.code(), Some(1), "{err}");
+  assert!(err.contains("note.md") && err.contains("current folder"), "{err}");
+  assert_eq!(filed(&service).await, 0);
 }

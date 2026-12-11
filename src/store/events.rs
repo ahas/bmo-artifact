@@ -122,12 +122,14 @@ fn paged(rows: &[sea_orm::QueryResult], limit: i64) -> Result<(Vec<Event>, bool)
     .iter()
     .map(|row| {
       let data: String = row.try_get("", "data")?;
+      let id: i64 = row.try_get("", "id")?;
 
       Ok(Event {
-        id: row.try_get("", "id")?,
+        id,
         kind: row.try_get("", "kind")?,
         at: row.try_get("", "at")?,
-        data: serde_json::from_str(&data).unwrap_or(Value::Null),
+        data: serde_json::from_str(&data)
+          .map_err(|why| Refusal::failed(format!("event {id} keeps data that is no JSON: {why}")))?,
       })
     })
     .collect::<Result<Vec<_>, Refusal>>()?;

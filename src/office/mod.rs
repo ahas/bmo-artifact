@@ -326,13 +326,13 @@ impl Office {
 /// The moment a kept file was last written, as the engine is told it and hands it back when it saves: the second
 /// it was kept, its fraction drawn from the version its place keeps, so a file written anew within one second, or
 /// at its place without this service, reads as changed all the same.
-pub fn modified_time(kept_ms: i64, version: &str) -> String {
+pub fn modified_time(kept_ms: i64, version: &str) -> Result<String, String> {
   let digest = Sha256::digest(version.as_bytes());
   let fraction = u32::from_be_bytes([digest[0], digest[1], digest[2], digest[3]]) % 1_000_000_000;
 
   DateTime::from_timestamp(kept_ms.div_euclid(1000), fraction)
-    .unwrap_or_default()
-    .to_rfc3339_opts(SecondsFormat::Nanos, true)
+    .map(|moment| moment.to_rfc3339_opts(SecondsFormat::Nanos, true))
+    .ok_or_else(|| format!("the kept time {kept_ms} ms is no moment a date reads"))
 }
 
 /// The path of one kept file's WOPI route.

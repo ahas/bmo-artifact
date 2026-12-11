@@ -286,6 +286,8 @@ settings; no other unit reads or writes the database, and no other unit writes a
   asker waits for it and takes what it kept.
 - **The list answers what is kept,** so listing never reaches the web; reading one reference reads its
   preview where none is kept fresh.
+- **A reference's card** is titled by the reference's title; where it has none, by its address's host. Its
+  second line is the preview's description; where there is none, the host.
 
 ## Owners
 
@@ -442,6 +444,7 @@ researched, summarised or reordered.
   - a picture is fetched through the client and kept as the document's file, named `figure-<n>` by its
     place among the page's figures;
   - an inline SVG drawing is kept as its own source, redrawn as a picture like any kept picture;
+  - a figure's caption is its `alt`, else its `aria-label`, else `figure <n>`, its place among the figures;
   - a figure that could not be kept stands as the wording file's line naming its number and its caption;
   - at most 40 figures are kept, and a picture written into the page as data, with no address to read,
     is left out.
@@ -625,6 +628,7 @@ A picture in a document opens in the picture viewer, for a markdown document and
 - **What opens it:** a plain press (the main button, no key held) on a picture the document draws, or on
   a picture's row among a markdown document's files (「The files after the body」). The viewer stands the
   picture whole over the screen, to zoom, move and pinch, and steps to the document's other pictures.
+- **A picture's caption** is its own alternative text; where that is empty, the caption of the figure it stands in.
 - **The run it walks,** from a picture in the document, is every picture of the document that would open
   it, in the order they stand; a picture that is not drawn is not in it. From a row among the files it is
   every picture among those files, in the order they were kept. Either run is cut to the stretch around

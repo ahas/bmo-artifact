@@ -31,12 +31,15 @@ impl Asked {
 
 fn asked_of(row: &QueryResult) -> Result<Asked, Refusal> {
   let state: String = row.try_get("", "state")?;
+  let id: i64 = row.try_get("", "id")?;
 
   Ok(Asked {
     import: Import {
-      id: row.try_get("", "id")?,
+      id,
       url: row.try_get("", "url")?,
-      state: ImportState::of_word(&state).unwrap_or(ImportState::Failed),
+      state: ImportState::of_word(&state).ok_or_else(|| {
+        Refusal::failed(format!("import {id} keeps the state {state:?}, which names no state"))
+      })?,
       document_id: row.try_get("", "document_id")?,
       error: row.try_get("", "error")?,
       created_at: row.try_get("", "created_at")?,

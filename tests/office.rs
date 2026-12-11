@@ -147,6 +147,18 @@ fn the_engine_runs_under_the_public_path_framed_by_its_origin_and_reading_only_t
 }
 
 #[test]
+fn an_engine_address_with_no_port_and_no_known_scheme_is_refused_naming_it() {
+  let refused = engine::arguments(&settings("engine://tester", PUBLIC)).expect_err("no port to run on");
+
+  assert!(refused.contains("engine://tester"), "{refused}");
+  assert!(
+    engine::arguments(&settings("http://tester", PUBLIC))
+      .expect("http has a port")
+      .contains(&"--port=80".to_owned())
+  );
+}
+
+#[test]
 fn an_engine_named_with_no_public_address_does_not_stand() {
   assert!(Office::new(&settings("http://127.0.0.1:9980", "")).is_err());
 }
@@ -493,12 +505,19 @@ fn the_engines_verb_runs_none_and_ends_well_where_the_settings_name_no_engine() 
 
 #[test]
 fn a_files_moment_is_its_second_kept_with_a_fraction_of_its_version() {
-  let moment = modified_time(1_700_000_000_123, "v1");
+  let moment = modified_time(1_700_000_000_123, "v1").expect("a moment");
 
   assert!(moment.starts_with("2023-11-14T22:13:20."), "{moment}");
   assert!(chrono::DateTime::parse_from_rfc3339(&moment).is_ok(), "{moment}");
-  assert_ne!(moment, modified_time(1_700_000_000_123, "v2"));
-  assert_eq!(moment, modified_time(1_700_000_000_999, "v1"));
+  assert_ne!(moment, modified_time(1_700_000_000_123, "v2").expect("a moment"));
+  assert_eq!(moment, modified_time(1_700_000_000_999, "v1").expect("a moment"));
+}
+
+#[test]
+fn a_kept_time_no_date_reads_is_refused_naming_it() {
+  let refused = modified_time(i64::MAX, "v1").expect_err("no date holds it");
+
+  assert!(refused.contains(&i64::MAX.to_string()), "{refused}");
 }
 
 #[test]

@@ -870,3 +870,29 @@ fn kept_files(root: &std::path::Path) -> Vec<std::path::PathBuf> {
 
   found
 }
+
+#[tokio::test]
+async fn a_document_whose_stored_labels_do_not_read_is_refused_naming_its_id() {
+  let service = Service::new().await;
+  let made = service.unowned("A note").await;
+  let id = made["id"].as_i64().expect("an id");
+
+  service
+    .scratch
+    .run(
+      r#"UPDATE "searches" SET "labels" = '{"category": 1}'::jsonb WHERE "id" = $1"#,
+      vec![id.into()],
+    )
+    .await;
+
+  let read = service.call(Method::GET, &format!("/documents/{id}"), None).await;
+
+  assert_eq!(read.status, StatusCode::INTERNAL_SERVER_ERROR, "{}", read.json());
+  assert!(
+    read.json()["error"]
+      .as_str()
+      .is_some_and(|why| why.contains(&format!("document {id} keeps labels"))),
+    "{}",
+    read.json()
+  );
+}

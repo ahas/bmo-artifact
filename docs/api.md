@@ -39,8 +39,8 @@ flowchart TD
   camelCase keys, times in epoch milliseconds, ids as signed 64-bit integers, a page as `items` and
   `more`, a failure as a status with `code` and `error`.
 - **Every route takes a bearer token,** as `Authorization: Bearer <token>`: the service's token or the
-  console's, both named by the settings. A missing or wrong token is refused 401 `unauthorized`; an empty
-  token in the settings lets no caller in by it.
+  console's, both named by the settings. A missing or wrong token is refused 401 `unauthorized`. The
+  service's token must be named, and with none the server does not start; an empty console token lets no console in.
 - **The service's token reaches every route but the console face,** which takes the console's token alone.
   The console's token reaches only the console face and what its screens use, under the guard 「The console」
   states.
@@ -148,9 +148,9 @@ lives」).
 |---|---|
 | `id` | the document's number |
 | `kind` | one of the kinds below |
-| `title` | its title |
+| `title` | its title; its question, where it kept no title |
 | `scope` | what it is held under, null where none was given |
-| `actorName` | who filed it |
+| `actorName` | who filed it; the author the row keeps, where it kept no actor name |
 | `owner` | the account key of the account that owns it, as `Owner-Key` named it when it was filed; null for a document an account does not own (docs/artifact.md, 「Owners」) |
 | `ownerUnit` | the number of the organisation unit that owns it, as `Owner-Unit` named it when it was filed; null for a document a unit does not own. A document has at most one of `owner` and `ownerUnit`, and one with neither has no owner |
 | `labels` | the caller's metadata |
@@ -822,7 +822,7 @@ then a line for each file it attached, replaced or removed, naming the attachmen
 | `--replace <id>` | Rewrites that document under its number, which keeps its link and its attachments, in place of filing a new one; a `--file` under a name it keeps replaces that file |
 | `--remove <name>` | With `--replace`, removes the file the document keeps under that name; named again for each file |
 | `--chat <room>` | The room it is held under as its `scope`; it is the owner's own where left out |
-| `--by <name>` | Who files it: the supervisor of the turn the call runs in where left out, then `USER` |
+| `--by <name>` | Who files it: the supervisor of the turn the call runs in where left out, then `USER`; where none of the three names one, the verb refuses |
 
 - **It acts for the owner its environment names:** the account `BMO_OWNER_ACCOUNT` holds, named in `Owner-Key` on
   every call, else the unit `BMO_OWNER_UNIT` holds, named in `Owner-Unit`; a variable unset or empty names nothing,
@@ -927,6 +927,7 @@ after. A page's files and every file that is no picture are attached as handed.
 | `artifact_import` | `POST /imports` | the route's body | the import |
 | `artifact_search` | `GET /documents` | `q`, `kind?`, `scope?` | a page of documents |
 
+- **`artifact_publish`'s `kind`, where absent, is `record`.**
 - **`artifact_publish`'s words come as `body`, or as the `path` of a file on the machine the harness runs
   on,** read whole and refused over the size one call may carry. Its link is absolute to the share address the
   settings name, so the harness hands the reader what the service answered and adds nothing to it.
