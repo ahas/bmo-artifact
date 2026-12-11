@@ -500,3 +500,61 @@ async fn a_supervisors_turn_is_read_from_its_place_and_files_by_its_name() {
 
   assert_eq!(document["actorName"], "agent-a");
 }
+
+// A supervisor of another account stands in a room's own program, whose place is named after the room and not the
+// supervisor: its turn is the agent its `run.json` names, the receiver is asked for that agent, and the answer is
+// judged against the account its program holds. An answer for another account refuses the filing.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_supervisor_of_another_account_in_a_rooms_own_place_is_known_by_its_turns_agent() {
+  const OTHER: &str = "42";
+
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let own = tempfile::tempdir().expect("the account's own folder");
+  let places = tempfile::tempdir().expect("the agent places");
+  let place = places.path().join("own--141_agent-b");
+  let body = file(&own, "note.md", "# Mine\n\nThe other supervisor's words.\n");
+  let answer = |account: &str| json!({ "account": account, "administrator": false, "folders": [own.path().to_string_lossy()] });
+
+  std::fs::create_dir_all(&place).expect("the place stands");
+  std::fs::write(
+    place.join("run.json"),
+    json!({ "person": false, "endedAt": 1, "env": { "BMO_TURN_AGENT": "agent-b" } }).to_string(),
+  )
+  .expect("the turn is recorded");
+
+  let run = |receiver: String| {
+    let env = vec![
+      ("BMO_ARTIFACT_SERVER__LISTEN", address.trim_start_matches("http://").to_owned()),
+      ("BMO_ARTIFACT_SERVER__TOKEN", TOKEN.to_owned()),
+      ("RECEIVER_ADDRESS", receiver),
+      ("RECEIVER_TOKEN", "receiver-token".to_owned()),
+      ("BMO_OWNER_ACCOUNT", OTHER.to_owned()),
+      ("BMO_AGENT_PLACE", place.to_string_lossy().into_owned()),
+    ];
+    let body = body.clone();
+
+    tokio::task::spawn_blocking(move || {
+      cli(&env, &["artifact", "doc", "--title", "A note", "--body", &body], None)
+    })
+  };
+  let (receiver, asked) = crate::ground::receiver(answer(OTHER)).await;
+  let ran = run(receiver).await.expect("the command ran");
+
+  assert!(ran.ok, "{}", ran.err);
+  assert_eq!(*asked.lock().expect("the asks"), ["/acting-account?supervisor=agent-b"]);
+
+  let document: Value = service
+    .call_with(Method::GET, &format!("/documents/{}", number(&ran)), None, &[("owner-key", OTHER)])
+    .await
+    .json();
+
+  assert_eq!(document["actorName"], "agent-b");
+  assert_eq!(document["owner"], OTHER);
+
+  let (receiver, _) = crate::ground::receiver(answer(FILER)).await;
+  let refused = run(receiver).await.expect("the command ran");
+
+  assert!(!refused.ok, "an answer for another account files nothing");
+  assert!(refused.err.contains("other than the 42"), "{}", refused.err);
+}
