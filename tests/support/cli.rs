@@ -28,6 +28,7 @@ pub fn cli(env: &[(&str, String)], args: &[&str], stdin: Option<&str>) -> Ran {
     name.starts_with("BMO_ARTIFACT_")
       || name == "BMO_TURN_AGENT"
       || name == "BMO_TASK_LOCKED"
+      || name == "BMO_AGENT_PLACE"
       || name == "BMO_OWNER_ACCOUNT"
       || name == "BMO_OWNER_UNIT"
       || name == "RECEIVER_ADDRESS"

@@ -452,3 +452,51 @@ async fn a_body_beyond_the_folders_the_receiver_answers_is_refused_without_filin
 async fn no_answer() -> String {
   standing(json!({ "code": "unknown-supervisor", "error": "no such supervisor" })).await
 }
+
+// A supervisor's program carries no turn variable: the turn stands in its agent's place, which names the
+// supervisor the receiver is asked for and the name the document is filed by.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_supervisors_turn_is_read_from_its_place_and_files_by_its_name() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let own = tempfile::tempdir().expect("the account's own folder");
+  let place = tempfile::tempdir().expect("the agent's place");
+  let body = file(&own, "note.md", "# Mine\n\nThe supervisor's words.\n");
+  let (receiver, asked) = crate::ground::receiver(json!({
+    "account": FILER,
+    "administrator": false,
+    "folders": [own.path().to_string_lossy()],
+  }))
+  .await;
+
+  std::fs::write(
+    place.path().join("run.json"),
+    json!({ "person": false, "endedAt": 1, "env": { "BMO_TURN_AGENT": "agent-a" } }).to_string(),
+  )
+  .expect("the turn is recorded");
+
+  let env = vec![
+    ("BMO_ARTIFACT_SERVER__LISTEN", address.trim_start_matches("http://").to_owned()),
+    ("BMO_ARTIFACT_SERVER__TOKEN", TOKEN.to_owned()),
+    ("USER", "tester".to_owned()),
+    ("RECEIVER_ADDRESS", receiver),
+    ("RECEIVER_TOKEN", "receiver-token".to_owned()),
+    ("BMO_OWNER_ACCOUNT", FILER.to_owned()),
+    ("BMO_AGENT_PLACE", place.path().to_string_lossy().into_owned()),
+  ];
+  let ran = tokio::task::spawn_blocking(move || {
+    cli(&env, &["artifact", "doc", "--title", "A note", "--body", &body], None)
+  })
+  .await
+  .expect("the command ran");
+
+  assert!(ran.ok, "{}", ran.err);
+  assert_eq!(*asked.lock().expect("the asks"), ["/acting-account?supervisor=agent-a"]);
+
+  let document: Value = service
+    .call_with(Method::GET, &format!("/documents/{}", number(&ran)), None, &[("owner-key", FILER)])
+    .await
+    .json();
+
+  assert_eq!(document["actorName"], "agent-a");
+}

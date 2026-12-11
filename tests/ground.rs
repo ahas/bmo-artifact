@@ -82,7 +82,7 @@ fn why(failure: ToolFailure) -> String {
 
 /// The receiver standing at an address of the test's own, answering one acting-account body and keeping every
 /// path it was asked for.
-async fn receiver(answer: Value) -> (String, Arc<Mutex<Vec<String>>>) {
+pub(crate) async fn receiver(answer: Value) -> (String, Arc<Mutex<Vec<String>>>) {
   #[derive(Clone)]
   struct Held {
     answer: Value,
@@ -731,4 +731,71 @@ async fn a_run_the_job_runner_holds_and_a_hand_filing_under_a_unit_keep_the_mach
   };
 
   assert_eq!(unit.read(&word(&scratch.private())).unwrap(), PRIVATE.as_bytes());
+}
+
+// The turn a program stands in is the one its agent's place records, and the process's own variables only where
+// no place is named (`docs/api.md`, 「The artifact verb」).
+
+fn place_with(record: &str) -> tempfile::TempDir {
+  let place = tempfile::tempdir().expect("the agent's place");
+
+  std::fs::write(place.path().join("run.json"), record).expect("the run is recorded");
+  place
+}
+
+fn turn_in(place: &tempfile::TempDir, environment: &[(&str, &str)]) -> ground::Turn {
+  let held = place.path().to_string_lossy().into_owned();
+
+  ground::Turn::read(Some(&held), |name| {
+    environment.iter().find(|(held, _)| *held == name).map(|(_, value)| (*value).to_owned())
+  })
+}
+
+#[test]
+fn the_turn_is_read_from_the_places_record_before_the_environment() {
+  let place = place_with(r#"{"person":false,"env":{"BMO_TURN_AGENT":"bmo"}}"#);
+
+  assert_eq!(
+    turn_in(&place, &[("BMO_TURN_AGENT", "other"), ("BMO_TASK_LOCKED", "1")]),
+    ground::Turn {
+      agent: Some("bmo".to_owned()),
+      held: false
+    }
+  );
+
+  let job = place_with(r#"{"person":false,"env":{"BMO_TASK_LOCKED":"1"}}"#);
+
+  assert_eq!(
+    turn_in(&job, &[]),
+    ground::Turn {
+      agent: None,
+      held: true
+    }
+  );
+}
+
+#[test]
+fn a_turn_a_person_typed_and_a_place_that_does_not_read_are_no_turn() {
+  let typed = place_with(r#"{"person":true,"env":{"BMO_TURN_AGENT":"bmo"}}"#);
+  let broken = place_with("not json");
+  let empty = tempfile::tempdir().expect("a place with no record");
+  let blank = place_with(r#"{"person":false,"env":{"BMO_TURN_AGENT":"  "}}"#);
+  let environment = [("BMO_TURN_AGENT", "other"), ("BMO_TASK_LOCKED", "1")];
+
+  for place in [&typed, &broken, &empty, &blank] {
+    assert_eq!(turn_in(place, &environment), ground::Turn::default());
+  }
+}
+
+#[test]
+fn the_process_variables_name_the_turn_where_no_place_is_named() {
+  let turn = ground::Turn::read(None, |name| (name == "BMO_TURN_AGENT").then(|| "agent-a".to_owned()));
+
+  assert_eq!(
+    turn,
+    ground::Turn {
+      agent: Some("agent-a".to_owned()),
+      held: false
+    }
+  );
 }

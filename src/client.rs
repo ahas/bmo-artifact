@@ -96,8 +96,9 @@ pub struct ArtifactClient {
   /// Where the receiver that answers a call's ground is reached; none where the deployment names it nowhere,
   /// which is what keeps a call that opens a file from reaching the whole machine.
   receiver: Option<Boundary>,
-  /// The turn a call runs in, which judges a file path it names; none and not held where nothing names one.
-  turn: Turn,
+  /// The turn a call runs in, which judges a file path it names; none where the client follows the turn its
+  /// program stands in, read at each call.
+  turn: Option<Turn>,
   http: reqwest::Client,
 }
 
@@ -111,31 +112,26 @@ impl ArtifactClient {
       token: token.to_owned(),
       acting_for: ActingFor::Nobody,
       receiver: None,
-      turn: Turn::default(),
+      turn: Some(Turn::default()),
       http: bmo_app_transport::client(address).expect("a client with no TLS and no proxy always builds"),
     }
   }
 
   /// The client of the service as these settings name it, carrying where a call's ground is answered where the
-  /// settings or the environment reach a receiver and nothing where they name none, and the turn the environment
-  /// names.
+  /// settings or the environment reach a receiver and nothing where they name none, and the turn its program
+  /// stands in, read at each call.
   pub fn of_settings(settings: &Settings, address: Option<&str>) -> Self {
     let listening = format!("http://{}", settings.server.listen);
+    let mut client = Self::new(address.unwrap_or(&listening), &settings.server.token)
+      .with_receiver(crate::ground::boundary(settings).ok());
 
-    Self::new(address.unwrap_or(&listening), &settings.server.token)
-      .with_receiver(crate::ground::boundary(settings).ok())
-      .with_turn(Turn::of_environment())
+    client.turn = None;
+    client
   }
 
-  /// The same client, running in `turn`.
-  pub fn with_turn(mut self, turn: Turn) -> Self {
-    self.turn = turn;
-    self
-  }
-
-  /// The turn this client's calls run in.
-  pub fn turn(&self) -> &Turn {
-    &self.turn
+  /// The turn this client's call runs in now.
+  pub fn turn(&self) -> Turn {
+    self.turn.clone().unwrap_or_else(Turn::of_environment)
   }
 
   /// The same client, naming where a call's ground is answered.

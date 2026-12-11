@@ -296,7 +296,7 @@ pub async fn artifact_doc(
   let actor = args
     .by
     .clone()
-    .or_else(|| std::env::var("BMO_TURN_AGENT").ok())
+    .or_else(|| client.turn().agent)
     .or_else(|| std::env::var("USER").ok())
     .unwrap_or_default();
   let published = client

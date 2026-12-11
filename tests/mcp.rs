@@ -21,7 +21,8 @@ struct Server {
 }
 
 impl Server {
-  // Started in a program whose environment names the owner `owner` names, by its variable, and no other.
+  // Started in a program whose environment names the owner `owner` names, by its variable, and no other, and
+  // whose machine holds no receiver but the one `owner` names.
   fn start(address: &str, owner: &[(&str, &str)]) -> Self {
     let mut child = Command::new(env!("CARGO_BIN_EXE_bmo-artifact"))
       .args(["mcp", "--address", address])
@@ -29,6 +30,15 @@ impl Server {
       .env("BMO_ARTIFACT_SERVER__TOKEN", TOKEN)
       .env_remove("BMO_OWNER_ACCOUNT")
       .env_remove("BMO_OWNER_UNIT")
+      .env_remove("BMO_AGENT_PLACE")
+      .env_remove("BMO_TURN_AGENT")
+      .env_remove("BMO_TASK_LOCKED")
+      .env_remove("RECEIVER_ADDRESS")
+      .env_remove("RECEIVER_TOKEN")
+      .env_remove("BMO_RECEIVER_URL")
+      .env_remove("BMO_RECEIVER_TOKEN_FILE")
+      .env("BMO_DATA_DIR", ROOT)
+      .env("HOME", ROOT)
       .envs(owner.iter().copied())
       .stdin(Stdio::piped())
       .stdout(Stdio::piped())
@@ -286,6 +296,83 @@ async fn a_harness_publishes_a_document_from_a_file_and_answers_its_link() {
   assert_eq!(share["expiresAt"], Value::Null, "{published}");
   assert!(share["url"].as_str().is_some_and(|url| url.starts_with("https://")), "{published}");
   assert_eq!(both["isError"], true, "{both}");
+}
+
+// A harness's program outlives its turns: the server reads the turn its agent's place records at each call, so a
+// file named by `path` is judged for the supervisor of the turn the call is made in, and for none before any turn
+// stands.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_path_is_judged_for_the_turn_the_agents_place_records_at_each_call() {
+  let service = Service::new().await;
+  let address = service.listening().await;
+  let folder = tempfile::tempdir().expect("the account's own folder");
+  let place = tempfile::tempdir().expect("the agent's place");
+  let file = folder.path().join("notes.md");
+
+  std::fs::write(&file, "# Notes\n\nWords of the turn.\n").expect("the document's file");
+
+  let (receiver, asked) = crate::ground::receiver(json!({
+    "account": CALLER,
+    "administrator": false,
+    "folders": [folder.path().to_string_lossy()],
+  }))
+  .await;
+  let path = file.display().to_string();
+  let place_path = place.path().to_path_buf();
+  let answers = tokio::task::spawn_blocking(move || {
+    let held = place_path.display().to_string();
+    let (mut server, _) = Server::started_for(
+      &address,
+      &[
+        ("BMO_OWNER_ACCOUNT", CALLER),
+        ("BMO_AGENT_PLACE", &held),
+        ("RECEIVER_ADDRESS", &receiver),
+        ("RECEIVER_TOKEN", "receiver-token"),
+      ],
+    );
+    let mut call = |id: i64| {
+      server.send(json!({
+        "jsonrpc": "2.0", "id": id, "method": "tools/call",
+        "params": {
+          "name": "artifact_publish",
+          "arguments": { "title": "Notes", "path": path, "actorName": "tester" },
+        },
+      }));
+      server.answer(id)["result"].clone()
+    };
+    let turn = |agent: &str| {
+      let record = json!({ "person": false, "endedAt": 1, "env": { "BMO_TURN_AGENT": agent } });
+
+      std::fs::write(place_path.join("run.json"), record.to_string()).expect("the turn is recorded");
+    };
+    let before = call(2);
+
+    turn("agent-a");
+
+    let first = call(3);
+
+    turn("agent-b");
+
+    let second = call(4);
+
+    (before, first, second)
+  })
+  .await
+  .expect("the harness ran");
+  let (before, first, second) = answers;
+
+  assert_eq!(before["isError"], true, "{before}");
+  assert!(before.to_string().contains("ground-unknown"), "{before}");
+  assert!(first["structuredContent"]["document"]["id"].is_i64(), "{first}");
+  assert!(second["structuredContent"]["document"]["id"].is_i64(), "{second}");
+  assert_eq!(
+    *asked.lock().expect("the asks"),
+    [
+      "/acting-account",
+      "/acting-account?supervisor=agent-a",
+      "/acting-account?supervisor=agent-b"
+    ]
+  );
 }
 
 // The structured answer, or the text of a refusal, of one tool call to a server started for `owner`.

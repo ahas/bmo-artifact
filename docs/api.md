@@ -822,7 +822,7 @@ then a line for each file it attached, replaced or removed, naming the attachmen
 | `--replace <id>` | Rewrites that document under its number, which keeps its link and its attachments, in place of filing a new one; a `--file` under a name it keeps replaces that file |
 | `--remove <name>` | With `--replace`, removes the file the document keeps under that name; named again for each file |
 | `--chat <room>` | The room it is held under as its `scope`; it is the owner's own where left out |
-| `--by <name>` | Who files it: `BMO_TURN_AGENT` where left out, then `USER` |
+| `--by <name>` | Who files it: the supervisor of the turn the call runs in where left out, then `USER` |
 
 - **It acts for the owner its environment names:** the account `BMO_OWNER_ACCOUNT` holds, named in `Owner-Key` on
   every call, else the unit `BMO_OWNER_UNIT` holds, named in `Owner-Unit`; a variable unset or empty names nothing,
@@ -844,6 +844,13 @@ then a line for each file it attached, replaced or removed, naming the attachmen
   receiver is asked once a call, before any file is opened. Where no receiver is named anywhere the call reads,
   the service itself answers whether the account holds `admin` on `platform:root` (`GET /ground`, 「The ground」),
   and such an account keeps the whole machine; any other account is refused `ground-unknown`.
+
+- **The turn a call runs in is read where the program records it, at each call.** Where the environment names an
+  agent's place, `BMO_AGENT_PLACE`, the turn is the one that place's `run.json` records: the supervisor in its
+  `env.BMO_TURN_AGENT` and the job runner's marker in its `env.BMO_TASK_LOCKED`. A turn a person typed by hand, and a
+  place whose record does not read, are no turn. Where no place is named, the process's own `BMO_TURN_AGENT` and
+  `BMO_TASK_LOCKED` are the turn. A turn that has ended is still the turn the program stands in: a call a background
+  fork makes after it is made in it.
 
 - **A new document goes through `POST /publications`,** a rewrite through `PATCH /documents/{documentId}` and
   `POST /shares`, which answers the live link that stands.
@@ -928,7 +935,8 @@ after. A page's files and every file that is no picture are attached as handed.
   where a supervisor's program runs and reads a file of that machine for it, so a call acting for an account
   reaches the folders the receiver answers as that account's own and nothing else, and the whole machine is
   reached by an account the receiver answers keeps the machine, a run the job runner holds and a call acting for no
-  owner.
+  owner. The server outlives the turns of its supervisor, so it reads the turn at each call, as 「The artifact verb」
+  states, and the supervisor's own call is judged for the turn it is made in.
   Beyond that ground the call is a failed tool result saying `path-outside: the path is not one of the caller's
   own`; where no unit can answer which folders are the account's own it says `ground-unknown` and names `body` as
   the argument the words go in. Where no receiver is named anywhere the call reads, the service answers whether
@@ -1189,8 +1197,9 @@ worker:
   that supervisor acts for: `BMO_OWNER_ACCOUNT`, its user's account for one of an account and the account agency names
   for the platform's own work for one of no account and no unit, or `BMO_OWNER_UNIT`, the unit's number for one filed under a unit. A job's
   program carries the variables of the supervisor that ordered it. Whatever wraps the start keeps those variables,
-  or the supervisor's calls name no owner and file nothing. A supervisor whose program runs where the service's
-  address and token are not, on a person's PC or an isolation node, is handed the tool host's namespace `artifact`
+  or the supervisor's calls name no owner and file nothing. It keeps `BMO_AGENT_PLACE` too, where the turn a call
+  runs in is recorded, or the supervisor's calls naming a file by path are refused `ground-unknown`. A supervisor
+  whose program runs where the service's address and token are not, on a person's PC or an isolation node, is handed the tool host's namespace `artifact`
   in its place (「The tool a tool host places」), and its session's record names its account in `ownerAccount`, or
   its unit in `labels.unit`, holds `documents.file`, and hands `BMO_DATA_DIR` in its variables.
 - **Every other caller of the service's token** names the owner it files for, an account in `Owner-Key` or a unit in

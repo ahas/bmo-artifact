@@ -30,6 +30,12 @@ const JOB_VARIABLE: &str = "BMO_TASK_LOCKED";
 /// The turn variable naming the supervisor the turn is, which the receiver answers a ground for.
 const AGENT_VARIABLE: &str = "BMO_TURN_AGENT";
 
+/// The variable naming the agent's place, whose `run.json` records the turn the program stands in.
+const PLACE_VARIABLE: &str = "BMO_AGENT_PLACE";
+
+/// The record of a run in an agent's place.
+const RUN_FILE: &str = "run.json";
+
 /// Where a call finds the receiver when its settings name none: the environment names its address and token,
 /// or these stand in this file under the data root (the receiver's `docs/chat-mcp.md`, 「How a call runs」).
 const RECEIVER_ADDRESS: &str = "RECEIVER_ADDRESS";
@@ -63,11 +69,45 @@ pub struct Turn {
 }
 
 impl Turn {
-  /// The turn the process's environment names.
+  /// The turn the program stands in now: the one its agent's place records where the environment names a place,
+  /// and the process's own variables where it names none. It is read at each call, so a program that outlives
+  /// a turn follows the turn it is in.
   pub fn of_environment() -> Self {
+    Self::read(variable(PLACE_VARIABLE).as_deref(), variable)
+  }
+
+  /// The turn `place` records in its `run.json`, or the turn `environment` names where there is no place. A
+  /// place whose record cannot be read, and a turn a person typed by hand, are no turn: nothing names a
+  /// supervisor then, whatever else the environment holds.
+  pub fn read(place: Option<&str>, environment: impl Fn(&str) -> Option<String>) -> Self {
+    let Some(place) = place else {
+      return Self::named(environment);
+    };
+    let Some(record) = std::fs::read_to_string(Path::new(place).join(RUN_FILE))
+      .ok()
+      .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+    else {
+      return Self::default();
+    };
+
+    if record.get("person").and_then(Value::as_bool) == Some(true) {
+      return Self::default();
+    }
+
+    Self::named(|name| {
+      record
+        .get("env")
+        .and_then(|held| held.get(name))
+        .and_then(Value::as_str)
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+    })
+  }
+
+  fn named(environment: impl Fn(&str) -> Option<String>) -> Self {
     Self {
-      agent: variable(AGENT_VARIABLE),
-      held: variable(JOB_VARIABLE).is_some(),
+      agent: environment(AGENT_VARIABLE),
+      held: environment(JOB_VARIABLE).is_some(),
     }
   }
 }
