@@ -116,8 +116,14 @@ fn the_declaration_names_the_callers_the_routes_judge() {
   // Whoever files documents asks by the facet, and no line names a service that does.
   assert!(holds("common/documents:unit", "act_for", "artifact/unit:*"));
   assert!(holds("service:receiver", "viewer", designed::ROOM_HOLDINGS));
-  let named =
-    ["service:web", "service:agency", "service:receiver", "service:testbed", "service:artifact", "service:*"];
+  let named = [
+    "service:web",
+    "service:agency",
+    "service:receiver",
+    "service:testbed",
+    "service:artifact",
+    "service:*",
+  ];
   assert!(
     relations
       .iter()
@@ -404,10 +410,14 @@ async fn a_room_holding_answers_the_rows_naming_the_room_to_the_key_holding_it_a
   }
 
   for (room, rows) in [("-100", 2), ("5", 1), ("6", 0)] {
-    let answered =
-      service.call_by(Some("receiver-key"), Method::GET, &format!("/room-holdings/{room}"), None, &[]).await;
+    let answered = service
+      .call_by(Some("receiver-key"), Method::GET, &format!("/room-holdings/{room}"), None, &[])
+      .await;
 
-    assert_eq!((answered.status, answered.json()), (StatusCode::OK, serde_json::json!({ "rows": rows })));
+    assert_eq!(
+      (answered.status, answered.json()),
+      (StatusCode::OK, serde_json::json!({ "rows": rows }))
+    );
   }
 
   assert_eq!(

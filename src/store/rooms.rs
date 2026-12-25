@@ -4,8 +4,12 @@ use sea_orm::ConnectionTrait;
 
 use crate::{Refusal, one};
 
-const HOLDS: [(&str, &str); 4] =
-  [("searches", "chat_id"), ("searches", "scope"), ("imports", "scope"), ("events", "scope")];
+const HOLDS: [(&str, &str); 4] = [
+  ("searches", "chat_id"),
+  ("searches", "scope"),
+  ("imports", "scope"),
+  ("events", "scope"),
+];
 
 /// How many rows name the room, each column counted on its own.
 pub async fn held<C: ConnectionTrait>(db: &C, room: i64) -> Result<i64, Refusal> {
