@@ -14,6 +14,8 @@ use axum::extract::State;
 use axum::http::{Method, StatusCode};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::post;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::reader::{ABSENT, PageMarkup, Picture, ToolReader};
 use serde_json::{Value, json};
 use support::pictures::png;
@@ -222,7 +224,12 @@ async fn host_call(State(filled): State<Arc<AtomicBool>>, Json(asked): Json<Valu
   let address = asked["input"]["address"].clone();
   let result = match asked["slot"].as_str() {
     Some("common/page") if address == "https://site.example/b" => {
-      json!({ "structuredContent": { "url": address, "type": "text/html", "html": "<h1>Read through</h1><p>Words.</p>" } })
+      json!({ "structuredContent": { "url": address, "type": "text/html", "html": "<h1>Read through</h1><p>Words.</p><img src=\"/pic.png\">" } })
+    }
+    Some("web/raster") if address == "https://site.example/pic.png" => {
+      let data = STANDARD.encode(png(8, 8, [10, 120, 200]));
+
+      json!({ "content": [{ "type": "image", "data": data, "mimeType": "image/png" }] })
     }
     _ => json!({ "isError": true, "content": [{ "type": "text", "text": "ERROR: HTTP 404" }] }),
   };
@@ -261,6 +268,13 @@ async fn an_import_reads_by_what_fills_the_page_slot_and_is_refused_where_nothin
   let read = import().await;
 
   assert_eq!(read["state"], "filed", "{read}");
+
+  let document = service
+    .call(Method::GET, &format!("/documents/{}", read["documentId"]), None)
+    .await
+    .json();
+
+  assert_eq!(document["attachmentCount"], 1, "the picture was kept: {document}");
 
   filled.store(false, Ordering::SeqCst);
 
