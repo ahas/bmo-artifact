@@ -286,6 +286,7 @@ const bodyProps = computed(() => ({
   attachments: held.value?.attachments ?? [],
   address: fileAddress,
   opens: officeAddress,
+  unnamed: true,
   labels: held.value === null ? null : labelsBesideInstruction(held.value.document.labels)
 }));
 

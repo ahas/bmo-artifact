@@ -2,8 +2,8 @@
   <!-- A document's text in the document design (docs/artifact.md, "How a document is drawn"): the
        masthead — its kind over its title, what its translation says of itself, a rule in the ink closing
        it — then the sounds marked to be heard at its head and its body, which holds each other file it
-       keeps where it names it, and after that the files its body names nowhere. The reading width is the
-       text's own, so the gutter stands outside it. -->
+       keeps where it names it, and after that, on the console, the files its body names nowhere. The
+       reading width is the text's own, so the gutter stands outside it. -->
   <div class="w-full min-w-0 p-4 sm:p-6" data-document-pictures @click="onPress">
     <article class="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-8">
       <header class="artifact-masthead flex flex-col gap-4 pb-6">
@@ -98,6 +98,8 @@ interface Props {
   address: (attachment: ArtifactAttachment, download?: boolean) => string;
   // Where an office file opens in the office engine, none where the reader is not offered it.
   opens?: ((attachment: ArtifactAttachment) => string | null) | null;
+  // Whether the files the body names nowhere stand after it; not where it stands for somebody holding its link.
+  unnamed?: boolean;
   // The document's labels, each name and value, shown on the masthead's secondary line; none where it stands for
   // somebody holding its link.
   labels?: Readonly<Record<string, string>> | null;
@@ -114,6 +116,7 @@ const props = withDefaults(defineProps<Props>(), {
   kind: null,
   slugs: () => [],
   attachments: () => [],
+  unnamed: false,
   labels: null,
   references: null,
   reading: null,
@@ -151,6 +154,8 @@ const sounds = computed(() => headSounds(props.attachments));
 // The addresses of the files the drawn body names, none known until it is drawn; an empty body names none.
 const namedInBody = shallowRef<ReadonlySet<string> | null>(null);
 const after = computed(() => {
+  if (!props.unnamed) return [];
+
   const addresses = props.markdown.trim() === "" ? new Set<string>() : namedInBody.value;
 
   return addresses === null ? [] : filesAfterBody(props.attachments, (attachment) => props.address(attachment), addresses);

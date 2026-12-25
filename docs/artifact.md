@@ -730,7 +730,7 @@ A kept picture the body draws smaller than it is kept, and a document's cover, a
 ## A file in the body
 
 A markdown document's files stand in its body, where its words link them, on the console's screen and on a
-share page alike. The files its body names nowhere stand after it.
+share page alike. The files its body names nowhere stand after it on the console's screen alone.
 
 - **Where a card stands:** a link naming a kept file (「Attachments」) stays a link, and the paragraph or list
   item holding it is followed by that file's card, the cards of one block in the order it links them. A file
@@ -739,7 +739,8 @@ share page alike. The files its body names nowhere stand after it.
 - **The files the body names nowhere** stand after it as cards, under the title 「Attachments」
   (`artifact.label.attachments`) with their count, in the order they were kept: every file the body neither draws
   nor links, but for a sound in the listen band. A body with no words names none. Where every file is named, no
-  title stands.
+  title stands. A share page shows none of them and says nothing of them, since its reader was handed the
+  document and not what lies beside it.
 - **Each card shows** its file's kind icon, its name, its size and what it offers — every card its saving,
   a page its opening in a tab of its own, and an office file, on the console, its opening in the office engine
   (「Office files」). A sound's card is the console's own player, which carries its name, its size and its
