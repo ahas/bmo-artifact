@@ -35,6 +35,8 @@ base64 = "0.22.1"
 bmo-app-mcp = { path = "../../base/app-sdk/crates/mcp" }
 bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
 bmo-app-picture = { path = "../../base/app-sdk/crates/picture" }
+# The archive's pools, its statements and the adoption of an earlier record of migrations.
+bmo-app-store = { path = "../../base/app-sdk/crates/store" }
 # The answer ceiling a reading is cut at, and a line's marks filled in.
 bmo-text = { path = "../../base/text" }
 # The client the service states its attachment through.
@@ -94,7 +96,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
 # The document wording file.
 serde-saphyr = { version = "2.0.0", default-features = false, features = ["deserialize"] }
-# PostgreSQL's client under sea-orm, taken by itself for the pool's options and its error codes.
+# PostgreSQL's client under sea-orm, taken by itself for the errors its pool answers.
 sqlx = { version = "0.8.6", default-features = false, features = ["postgres", "runtime-tokio"] }
 # The digest a kept file's name carries.
 sha2 = "0.10.9"
@@ -113,8 +115,8 @@ unicode-normalization = "0.1.25"
 url = "2.5.8"
 
 [dev-dependencies]
-# The base's road checks.
-bmo-app-testing = { path = "../../base/app-sdk/crates/testing" }
+# The base's road checks and scratch databases.
+bmo-app-testing = { path = "../../base/app-sdk/crates/testing", features = ["postgres"] }
 # The repository checks read Rust files and manifests through their own libraries.
 syn = { version = "2.0.119", features = ["full", "visit"] }
 tempfile = "3.27.0"

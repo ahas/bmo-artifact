@@ -22,7 +22,7 @@ use sea_orm::{ConnectionTrait, QueryResult, Value};
 use crate::plumbing::refusal::Refusal;
 use crate::pool;
 
-pub use crate::pool::statement;
+pub use bmo_app_store::statement;
 
 /// The one row a statement answers, or none.
 pub async fn one<C: ConnectionTrait>(

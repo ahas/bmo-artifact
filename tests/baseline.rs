@@ -1,5 +1,5 @@
 //! The schema's starting point (docs/layout.md, "Storage"): a blank database gets the baseline whole, an install holding the
-//! record of the last release before 1.0.0 is taken as it stands, and one holding part of it is refused.
+//! record of the last release before 1.0.0 is taken as it stands.
 
 use bmo_artifact::store::migration::m20261201_000001_owner_units::NAME as OWNER_UNITS;
 use bmo_artifact::store::migration::m20261208_000001_relation_writes::NAME as RELATION_WRITES;
@@ -50,8 +50,8 @@ async fn recorded(db: &DatabaseConnection) -> Vec<String> {
 }
 
 // A blank database holding the baseline's schema and a row, recorded as an install from before 1.0.0 that ran
-// the first `through` migrations of its last release.
-async fn installed(scratch: &Scratch, through: usize) -> DatabaseConnection {
+// every migration of its last release.
+async fn installed(scratch: &Scratch) -> DatabaseConnection {
   let db = scratch.db().clone();
   db.execute_unprepared(SCHEMA).await.unwrap();
   db.execute_unprepared(&format!(
@@ -59,7 +59,7 @@ async fn installed(scratch: &Scratch, through: usize) -> DatabaseConnection {
   ))
   .await
   .unwrap();
-  for version in &BEFORE[..through] {
+  for version in BEFORE {
     db.execute_unprepared(&format!(
       r#"INSERT INTO "{MIGRATIONS_TABLE}" ("version", "applied_at") VALUES ('{version}', 1)"#
     ))
@@ -93,7 +93,7 @@ async fn a_blank_database_gets_the_baseline_whole() {
 #[tokio::test]
 async fn an_install_at_the_last_release_before_the_baseline_only_has_its_record_rewritten() {
   let scratch = Scratch::blank().await;
-  let db = installed(&scratch, BEFORE.len()).await;
+  let db = installed(&scratch).await;
   let laid_scratch = Scratch::blank().await;
   let laid = laid_scratch.db().clone();
   laid.execute_unprepared(SCHEMA).await.unwrap();
@@ -112,14 +112,4 @@ async fn an_install_at_the_last_release_before_the_baseline_only_has_its_record_
   bmo_artifact::store::migration::migrate(&db).await.unwrap();
   assert_eq!(recorded(&db).await, RECORDED);
   assert_eq!(shape(&db).await, after);
-}
-
-#[tokio::test]
-async fn an_install_short_of_the_last_release_before_the_baseline_is_refused() {
-  let scratch = Scratch::blank().await;
-  let db = installed(&scratch, 3).await;
-
-  let refused = bmo_artifact::store::migration::migrate(&db).await.unwrap_err().to_string();
-  assert!(refused.contains(BEFORE[2]), "{refused}");
-  assert_eq!(recorded(&db).await.len(), 3);
 }

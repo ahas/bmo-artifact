@@ -549,13 +549,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "bmo-app-store"
+version = "0.0.0"
+dependencies = [
+ "sea-orm",
+ "sqlx",
+]
+
+[[package]]
 name = "bmo-app-testing"
 version = "0.0.0"
 dependencies = [
  "axum",
  "bmo-app-transport",
  "serde_json",
+ "sqlx",
+ "tempfile",
  "tokio",
+ "toml 0.9.12+spec-1.1.0",
+ "url",
 ]
 
 [[package]]
@@ -580,6 +592,7 @@ dependencies = [
  "bmo-app-mcp",
  "bmo-app-openapi",
  "bmo-app-picture",
+ "bmo-app-store",
  "bmo-app-testing",
  "bmo-app-transport",
  "bmo-chain",

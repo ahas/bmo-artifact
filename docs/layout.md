@@ -27,7 +27,7 @@ src/
     bmo-artifact.rs        the service's binary: its line built from every registered command
   commands/                serve, migrate, health, openapi, mcp, nouns, version, html-read, console-reach, office-engine and drop-settings, each registered beside its run
   settings.rs              every setting (docs/api.md, "Settings")
-  pool.rs                  connection pools and how a statement is bound and run on them
+  pool.rs                  the handle on the archive's database and why work on it stopped
   wire.rs                  the members, bodies and queries the routes answer and take
   openapi.rs               the OpenAPI document, gathered from every route and tool linked in
   client.rs                the service's own Rust client, a method for each route its callers call
@@ -219,7 +219,8 @@ flowchart TD
   `bmo-artifact migrate` brings the database the settings name up to date.
 - **Statements** bind each number at its widest width, so the driver never refuses a statement it has
   prepared because a value comes in a different width; a statement prepared before a table's shape changed
-  under the process is run once more on a fresh connection.
+  under the process is run once more on a fresh connection. The binding, the second run, the pools and the
+  taking of an earlier record are bmo-app-store's.
 - **File root.** The folder holding `searches/<document id>/` and `web-cache/` is a setting; it is the local
   place's (`docs/artifact.md`, 「Places」).
 
@@ -282,13 +283,14 @@ deployment links, enables and restarts it.
     test server, and the test stops with the reason where that server is not there. The first
     test of a binary migrates a template with this repository's migrator, and each test gets
     a copy of it. A template is named `bmo_artifact_test_tmpl_` followed by the binary's process id, a copy
-    `bmo_artifact_test_copy_` followed by the process id and a count.
+    `bmo_artifact_test_copy_` followed by the process id and a count. The databases are made, swept and
+    dropped by bmo-app-testing's.
   - A copy is dropped when its test ends, and the test fails if the drop does: the drop first ends the
     suite role's own sessions on the database and then drops it without forcing, since forcing needs
     the right to end other roles' processes, an autovacuum worker's among them, which the suite's role
     need not hold, while the plain drop stops an autovacuum worker itself.
-  - Before a binary makes its first database it drops every template and copy whose process no longer
-    runs on this machine and that no session is on, so a binary that ended or was killed leaves nothing
+  - Before a binary makes its first database it drops every template and copy the suite's role owns whose
+    process no longer runs on this machine and that no client session is on, so a binary that ended or was killed leaves nothing
     behind past the next run. The sweep reads these two names and no other.
   - A stand-in account service listens on a port of the test's own, answering the reads this service makes of
     it from the users and units the test places, and the settings name it: one the test stands up where the
