@@ -8,7 +8,9 @@ use image::codecs::jpeg::JpegEncoder;
 use image::imageops::FilterType;
 use image::{DynamicImage, Rgb, RgbImage};
 
-use crate::helpers::picture::{inside, upright};
+use bmo_app_picture::inside;
+
+use crate::helpers::picture::upright;
 
 /// The ground a picture is laid on.
 pub const PICTURE_GROUND: Rgb<u8> = Rgb([255, 255, 255]);

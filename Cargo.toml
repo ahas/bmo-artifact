@@ -24,8 +24,6 @@ path = "tools/artifact/main.rs"
 test = false
 
 [dependencies]
-# A kept AVIF picture's container.
-avif-parse = "2.1.0"
 # A share link's password, kept as its argon2id hash.
 argon2 = "0.5.3"
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
@@ -33,6 +31,12 @@ axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 async-trait = "0.1.92"
 # A share link's token, and the bytes a tool or an attachment carries.
 base64 = "0.22.1"
+# The base's thin tools: the MCP server, its schemas, and a picture read into pixels.
+bmo-app-mcp = { path = "../../base/app-sdk/crates/mcp" }
+bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
+bmo-app-picture = { path = "../../base/app-sdk/crates/picture" }
+# The answer ceiling a reading is cut at, and a line's marks filled in.
+bmo-text = { path = "../../base/text" }
 # The client the service states its attachment through.
 bmo-app-attach = { path = "../../base/app-sdk/crates/attach" }
 bmo-chain = { path = "../../base/chat/chain" }
@@ -71,12 +75,8 @@ percent-encoding = "2.3.2"
 pulldown-cmark = { version = "0.13.6", default-features = false }
 # A share link's token's bytes.
 rand = "0.9.2"
-# A kept AVIF picture's AV1 frames decoded.
-rav1d = { version = "1.1.0", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
 # The service's own client.
 reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
-# An SVG picture drawn into pixels before it is kept.
-resvg = "0.48.1"
 # The MCP server on standard input and output.
 rmcp = { version = "3.5.1", default-features = false, features = ["server", "transport-io"] }
 # The office engine's discovery, which is XML.
@@ -111,10 +111,10 @@ unicode-normalization = "0.1.25"
 # Whether a text reads as a web address, as a browser reads one; and a scratch database's address in the
 # tests, which is the test server's with another database in it.
 url = "2.5.8"
-# A decoded AV1 frame's YUV turned into RGB.
-yuv = "0.8.19"
 
 [dev-dependencies]
+# The base's road checks.
+bmo-app-testing = { path = "../../base/app-sdk/crates/testing" }
 # The repository checks read Rust files and manifests through their own libraries.
 syn = { version = "2.0.119", features = ["full", "visit"] }
 tempfile = "3.27.0"

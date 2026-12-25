@@ -4,6 +4,7 @@
 //! `import` whose references are the page itself, the address asked where the page moved, and each outside
 //! page its body links to.
 
+use bmo_text::marks::fill_marks;
 use ego_tree::NodeId;
 use lol_html::{RewriteStrSettings, element, rewrite_str};
 use scraper::node::Text;
@@ -15,7 +16,6 @@ use super::filing::{file_markdown, links_of};
 use super::keeper::{Handed, keep};
 use super::page_reading::collapsed;
 use crate::Refusal;
-use crate::helpers::marks::fill_marks;
 use crate::places::Places;
 use crate::reader::{PageReader, Picture};
 use crate::store::reach::Owner;

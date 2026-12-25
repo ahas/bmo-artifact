@@ -13,7 +13,6 @@ mod documents;
 mod edits;
 mod ground;
 mod hangul;
-mod helpers;
 mod hosted_page;
 mod hosted_tool;
 mod html_read;

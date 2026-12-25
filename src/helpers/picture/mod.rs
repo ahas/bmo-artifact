@@ -1,80 +1,17 @@
-//! A picture's type read off its bytes, and a picture as a document of the archive keeps it. It reads JPEG,
-//! PNG, WebP, GIF, TIFF, AVIF and SVG, and nothing else.
-
-mod avif;
-mod svg;
+//! A picture as a document of the archive keeps it, and drawn small. It reads JPEG,
+//! PNG, WebP, GIF, TIFF, AVIF and SVG through the base's picture crate, and nothing else.
 
 use std::io::Cursor;
 
+use bmo_app_picture::{NotAPicture, decode, inside};
 use image::imageops::FilterType;
-use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
+use image::{DynamicImage, ImageFormat};
 
-/// Why bytes are no picture this module reads.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct NotAPicture(pub String);
-
-fn failed(why: impl std::fmt::Display) -> NotAPicture {
-  NotAPicture(why.to_string())
-}
-
-/// The type a picture's own first bytes say it is, of those a page serves.
-pub fn raster_type(bytes: &[u8]) -> Option<&'static str> {
-  let starts = |values: &[u8]| bytes.starts_with(values);
-  let text = |offset: usize, value: &str| bytes.get(offset..offset + value.len()) == Some(value.as_bytes());
-
-  if starts(&[0xff, 0xd8, 0xff]) {
-    Some("image/jpeg")
-  } else if starts(&[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) {
-    Some("image/png")
-  } else if text(0, "GIF87a") || text(0, "GIF89a") {
-    Some("image/gif")
-  } else if text(0, "RIFF") && text(8, "WEBP") {
-    Some("image/webp")
-  } else if text(4, "ftyp") && (text(8, "avif") || text(8, "avis")) {
-    Some("image/avif")
-  } else if starts(&[0x00, 0x00, 0x01, 0x00]) && bytes.len() > 6 {
-    Some("image/x-icon")
-  } else {
-    None
-  }
-}
+pub use bmo_app_picture::raster_type;
 
 /// The picture bytes hold, turned upright as they ask: a raster picture, an AVIF or an SVG drawing.
 pub fn upright(bytes: &[u8]) -> Result<DynamicImage, NotAPicture> {
-  match image::guess_format(bytes) {
-    Ok(
-      format @ (ImageFormat::Jpeg
-      | ImageFormat::Png
-      | ImageFormat::Gif
-      | ImageFormat::WebP
-      | ImageFormat::Tiff),
-    ) => {
-      let mut decoder =
-        ImageReader::with_format(Cursor::new(bytes), format).into_decoder().map_err(failed)?;
-      let orientation = decoder.orientation().map_err(failed)?;
-      let mut picture = DynamicImage::from_decoder(decoder).map_err(failed)?;
-
-      picture.apply_orientation(orientation);
-
-      Ok(picture)
-    }
-    _ if bytes.get(4..8) == Some(b"ftyp") => avif::decode(bytes),
-    _ if svg::is_svg(bytes) => svg::decode(bytes),
-    _ => Err(failed("unsupported image format")),
-  }
-}
-
-/// The size a picture is brought inside a square of `limit` pixels at, never larger than it stands.
-pub fn inside(width: u32, height: u32, limit: u32) -> (u32, u32) {
-  if width <= limit && height <= limit {
-    return (width, height);
-  }
-
-  let scale = f64::from(limit) / f64::from(width.max(height));
-  let scaled = |side: u32| ((f64::from(side) * scale).round() as u32).clamp(1, limit);
-
-  (scaled(width), scaled(height))
+  decode(bytes, true)
 }
 
 /// How a picture kept beside a document of the archive is written: inside how many pixels, at what AVIF

@@ -506,6 +506,7 @@ dependencies = [
  "reqwest",
  "serde",
  "tokio",
+ "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]
@@ -515,6 +516,46 @@ dependencies = [
  "serde",
  "serde_json",
  "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "bmo-app-mcp"
+version = "0.0.0"
+dependencies = [
+ "bmo-app-openapi",
+ "rmcp",
+ "schemars",
+ "serde_json",
+]
+
+[[package]]
+name = "bmo-app-openapi"
+version = "0.0.0"
+dependencies = [
+ "schemars",
+ "serde_json",
+]
+
+[[package]]
+name = "bmo-app-picture"
+version = "0.0.0"
+dependencies = [
+ "avif-parse",
+ "image",
+ "rav1d",
+ "resvg",
+ "thiserror",
+ "yuv",
+]
+
+[[package]]
+name = "bmo-app-testing"
+version = "0.0.0"
+dependencies = [
+ "axum",
+ "bmo-app-transport",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -533,14 +574,18 @@ version = "0.0.0"
 dependencies = [
  "argon2",
  "async-trait",
- "avif-parse",
  "axum",
  "base64 0.22.1",
  "bmo-app-attach",
+ "bmo-app-mcp",
+ "bmo-app-openapi",
+ "bmo-app-picture",
+ "bmo-app-testing",
  "bmo-app-transport",
  "bmo-chain",
  "bmo-console-face",
  "bmo-pocket-client",
+ "bmo-text",
  "bmo-web-client",
  "chrono",
  "clap",
@@ -557,10 +602,8 @@ dependencies = [
  "percent-encoding",
  "pulldown-cmark",
  "rand 0.9.5",
- "rav1d",
  "regex",
  "reqwest",
- "resvg",
  "rmcp",
  "roxmltree 0.21.1",
  "schemars",
@@ -582,7 +625,6 @@ dependencies = [
  "tower",
  "unicode-normalization",
  "url",
- "yuv",
 ]
 
 [[package]]
@@ -625,6 +667,20 @@ dependencies = [
  "strum 0.28.0",
  "thiserror",
  "tokio",
+ "url",
+]
+
+[[package]]
+name = "bmo-text"
+version = "0.0.0"
+dependencies = [
+ "base64 0.23.1",
+ "fancy-regex",
+ "htmlize",
+ "lol_html",
+ "percent-encoding",
+ "regex",
+ "unicode-normalization",
  "url",
 ]
 
@@ -1783,6 +1839,19 @@ checksum = "1054432bae2f14e0061e33d23402fbaa67a921d319d56adc6bcf887ddad1cbc2"
 dependencies = [
  "log",
  "markup5ever 0.38.0",
+]
+
+[[package]]
+name = "htmlize"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e815d50d9e411ba2690d730e6ec139c08260dddb756df315dbd16d01a587226"
+dependencies = [
+ "memchr",
+ "pastey 0.1.1",
+ "phf",
+ "phf_codegen",
+ "serde_json",
 ]
 
 [[package]]
@@ -4896,9 +4965,9 @@ checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
 
 [[package]]
 name = "unicode-normalization"
-version = "0.1.25"
+version = "0.1.26"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5fd4f6878c9cb28d874b009da9e8d183b5abc80117c40bbd187a1fde336be6e8"
+checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
 dependencies = [
  "tinyvec",
 ]

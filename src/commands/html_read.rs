@@ -9,6 +9,7 @@
 //! filing call names (`docs/api.md`, 「The artifact verb」): a call acting for an account reaches that account's own
 //! folders and nothing else, and a hand keeping the machine whole reads and writes where it stands, as before.
 
+use bmo_text::answer_cap::{Said, cap_items};
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
@@ -18,7 +19,6 @@ use regex::Regex;
 use crate::client::ArtifactClient;
 use crate::documents::page_reading::{PICTURE_STEM, read_html};
 use crate::ground::Ground;
-use crate::helpers::ceiling::{Said, cap_items};
 use crate::plumbing::verb::{Answer, Shell, Verb, VerbError};
 
 /// What `bmo-artifact html-read` is given.
@@ -123,9 +123,9 @@ pub fn html_read(ground: &Ground, asked: &HtmlReadArgs) -> Result<Vec<String>, V
   let capped = cap_items(
     &numbered,
     |kept| [head.as_slice(), kept].concat().join("\n"),
-    Said::new("lines", "Give --from the next line number to read on."),
+    &Said::new("lines", "Give --from the next line number to read on."),
   );
-  let mut lines = [head.as_slice(), capped.kept].concat();
+  let mut lines = [head.as_slice(), &capped.kept].concat();
 
   if let Some(note) = &capped.note {
     lines.push(format!("{note} Next: --from {}", from + capped.kept.len()));

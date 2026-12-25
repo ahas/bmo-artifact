@@ -6,6 +6,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use bmo_app_mcp::ClientFault;
 use schemars::generate::SchemaGenerator;
 use schemars::{JsonSchema, Schema};
 use serde::Serialize;
@@ -17,13 +18,7 @@ use crate::client::{ArtifactClient, ClientFailure};
 pub use inventory;
 
 /// What a tool's call came to short of the route's answer.
-#[derive(Debug, Clone, PartialEq)]
-pub enum ToolFailure {
-  /// The arguments are not the shape the tool takes.
-  Arguments(String),
-  /// The call reached no answer of the route's shape.
-  Client(ClientFailure),
-}
+pub type ToolFailure = bmo_app_mcp::ToolFailure<ClientFailure>;
 
 impl From<ClientFailure> for ToolFailure {
   fn from(failure: ClientFailure) -> Self {
@@ -31,21 +26,13 @@ impl From<ClientFailure> for ToolFailure {
   }
 }
 
-impl ToolFailure {
-  /// The failure as the tool error's content: the route's status with its `code` and `error`, or the
-  /// sentence saying why nothing answered.
-  pub fn content(&self) -> Value {
+impl ClientFault for ClientFailure {
+  fn answered(&self) -> Option<(u16, Option<(Value, &str)>)> {
     match self {
-      Self::Arguments(why) => json!({ "code": "bad-request", "error": why }),
-      Self::Client(ClientFailure::Answered {
-        status,
-        answer: Some(answer),
-        ..
-      }) => json!({ "status": status, "code": answer.code, "error": answer.error }),
-      Self::Client(failure @ ClientFailure::Answered { status, .. }) => {
-        json!({ "status": status, "error": failure.to_string() })
+      Self::Answered { status, answer, .. } => {
+        Some((*status, answer.as_ref().map(|answer| (json!(answer.code), answer.error.as_str()))))
       }
-      Self::Client(failure) => json!({ "error": failure.to_string() }),
+      _ => None,
     }
   }
 }

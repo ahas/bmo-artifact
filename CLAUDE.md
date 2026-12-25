@@ -15,9 +15,11 @@ These rules hold every change to this repository.
   its files. The routes this service serves and every call it makes to another unit are listed in
   `docs/api.md`.
 - **Dependencies:** crates from the registry pinned in `Cargo.toml`, and among other repositories only
-  the base libraries `bmo-app-attach`, `bmo-app-transport`, `bmo-chat`, `bmo-chat-client`, `bmo-chain`, `bmo-console-face` and `bmo-ui`,
-  and the client of each unit `docs/api.md` says this service calls. A call to a unit standing on this
-  machine travels the road that base gives it. The dependency check in `tests/` holds this.
+  the base libraries `bmo-app-attach`, `bmo-app-mcp`, `bmo-app-openapi`, `bmo-app-picture`,
+  `bmo-app-testing`, `bmo-app-transport`, `bmo-chain`, `bmo-chat`, `bmo-chat-client`, `bmo-console-face`,
+  `bmo-text` and `bmo-ui`, and the client of each unit `docs/api.md` says this service calls. A call to a
+  unit standing on this machine travels the road the transport base gives it. The dependency check in
+  `tests/` holds this.
 - **The plumbing knows no command, no route and no tool.** A route registers itself beside its own
   answer and its OpenAPI operation, a harness tool beside its call, and a command takes what it needs
   from the shell. Adding one changes no file but its own.

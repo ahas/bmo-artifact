@@ -4,6 +4,7 @@
 use axum::Json;
 use axum::Router;
 use axum::routing::get;
+use bmo_app_testing::{call_takes_the_address, call_takes_the_socket};
 use bmo_artifact::client::ArtifactClient;
 use bmo_artifact::wire::Health;
 
@@ -21,8 +22,9 @@ fn road(said: &'static str) -> Router {
   )
 }
 
-async fn answered_by(base: &str) -> String {
-  let plain = bmo_app_transport::client(base).expect("a client for the address");
+// The health route asked plainly and through the published client, each naming the road that answered.
+async fn answered_by(base: String) -> Vec<String> {
+  let plain = bmo_app_transport::client(&base).expect("a client for the address");
   let answered: Health = plain
     .get(format!("{base}/health"))
     .send()
@@ -31,52 +33,17 @@ async fn answered_by(base: &str) -> String {
     .json()
     .await
     .expect("the answer reads");
-  answered.version
-}
+  let published = ArtifactClient::new(&base, "a-token").health().await.expect("the service answered");
 
-async fn client_answered_by(base: &str) -> String {
-  ArtifactClient::new(base, "a-token")
-    .health()
-    .await
-    .expect("the service answered")
-    .version
+  vec![answered.version, published.version]
 }
 
 #[tokio::test]
 async fn a_call_to_a_unit_with_a_socket_beside_its_port_is_answered_on_that_socket() {
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port");
-  let base = format!("http://{}", listener.local_addr().expect("an address"));
-  let sockets = bmo_app_transport::beside(&listener);
-  let held = sockets.into_iter().next().expect("the socket beside the port");
-  // The road is answered by the listener, the path kept by its standing: the test serves on the
-  // one and clears the other when its own assertions have run.
-  let (on_socket, standing) = held.into_parts();
-  let over_address = tokio::spawn(async move { axum::serve(listener, road("address")).await });
-  let over_socket = tokio::spawn(async move { axum::serve(on_socket, road("socket")).await });
-
-  let said = answered_by(&base).await;
-  let said_by_client = client_answered_by(&base).await;
-
-  assert_eq!(said, "socket", "the call reached the service by its socket");
-  assert_eq!(said_by_client, "socket", "the published client takes the same road");
-  over_address.abort();
-  over_socket.abort();
-  drop(standing);
+  call_takes_the_socket(road, answered_by).await;
 }
 
 #[tokio::test]
 async fn a_call_to_a_unit_with_no_socket_beside_its_port_is_answered_on_its_address() {
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port");
-  let base = format!("http://{}", listener.local_addr().expect("an address"));
-  if let Some(standing) = bmo_app_transport::path_for(&base) {
-    let _ = std::fs::remove_file(standing);
-  }
-  let over_address = tokio::spawn(async move { axum::serve(listener, road("address")).await });
-
-  let said = answered_by(&base).await;
-  let said_by_client = client_answered_by(&base).await;
-
-  assert_eq!(said, "address", "with no socket the address carries the call");
-  assert_eq!(said_by_client, "address", "the published client keeps the address too");
-  over_address.abort();
+  call_takes_the_address(road, answered_by).await;
 }
