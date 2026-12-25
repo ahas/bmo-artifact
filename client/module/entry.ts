@@ -1,5 +1,6 @@
 import "./bundle.css";
 
+import ArtifactStorage from "../app/components/ArtifactStorage.vue";
 import DocumentScreen from "../app/pages/artifact/[id].vue";
 import OfficeScreen from "../app/pages/artifact/files/[id]/[attachment].vue";
 import ListScreen from "../app/pages/artifact/index.vue";
@@ -12,6 +13,8 @@ import type { ConsoleBundleModule } from "bmo-ui/shared/console-manifest";
 // the screen path `/artifact`. A shared document's screen stands alone, with no frame of the console's
 // around it.
 const bundle: ConsoleBundleModule = {
+  // The organisation screen's storage tab.
+  panels: { storage: ArtifactStorage },
   routes: [
     // The list, one document and one of its office files stand under the console's title bar (bmo-ui's `docs/console-bundles.md`, the
     // title bar).

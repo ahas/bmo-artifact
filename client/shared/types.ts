@@ -6,6 +6,7 @@ import type { components } from "./openapi";
 type Schemas = components["schemas"];
 
 export type ArtifactDocument = Schemas["Document"];
+export type ArtifactStorageView = Schemas["StorageView"];
 export type ArtifactDocumentPage = Schemas["DocumentPage"];
 export type ArtifactDocumentReads = Schemas["DocumentReads"];
 export type ArtifactDocumentReadsPage = Schemas["DocumentReadsPage"];

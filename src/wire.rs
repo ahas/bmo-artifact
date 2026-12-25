@@ -1008,6 +1008,32 @@ pub struct StorageInput {
   pub value: Option<Value>,
 }
 
+/// A link's storage setting as the organisation screen's storage tab reads it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct StorageView {
+  pub places: Vec<StoragePlace>,
+  /// The link's own value, none where it follows above.
+  pub own: Option<Value>,
+  /// What stands for the link, read up its chain; none where nothing says one.
+  pub stands: Option<Value>,
+  /// What the units below may do: `allow`, `lock` or `inherit`.
+  pub delegation: Option<String>,
+  /// Whether the reader may change the link now.
+  pub writable: bool,
+  /// The link above whose lock holds this one, where one does.
+  pub locked_by: Option<String>,
+  /// The name of that unit, where it is one and can be read.
+  pub locker_name: Option<String>,
+}
+
+/// What the units below a link may do with its storage setting, to be written.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct StorageDelegationInput {
+  pub delegation: String,
+}
+
 /// One rule of a link of the delegation chain: whom it names and its value.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]

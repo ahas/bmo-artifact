@@ -565,6 +565,7 @@ dependencies = [
  "base64 0.22.1",
  "bmo-app-attach",
  "bmo-app-transport",
+ "bmo-chain",
  "bmo-console-face",
  "bmo-explorer",
  "bmo-node-client",

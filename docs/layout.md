@@ -238,7 +238,7 @@ flowchart TD
   shared build directory wherever a change marks it, and its change check compiles every crate a change
   marks (bmo-testbed's `docs/checks.md`);
 - the quick checks for the layout, the dependencies and the shared versions, with the base libraries,
-  bmo-console-face, bmo-explorer and bmo-web's client allowed, and bmo-chat's shared versions as the ones held to;
+  bmo-console-face, bmo-chain, bmo-explorer and bmo-web's client allowed, and bmo-chat's shared versions as the ones held to;
 - the test database: the migration files that name its template, and the `migrate` command that makes it;
 - the two executables a release carries: the service's binary and the placed tool's;
 - the build step: the console bundle's module and the player folder built in the build tree with its own
@@ -323,9 +323,9 @@ deployment links, enables and restarts it.
 ## Dependency check
 
 - **Allowed.** `Cargo.toml` and `client/package.json` may name `bmo-app-transport`, `bmo-chat`,
-  `bmo-chat-client`, `bmo-console-face`, `bmo-ui` and `bmo-app-attach` among internal dependencies, and the published clients of
+  `bmo-chat-client`, `bmo-chain`, `bmo-console-face`, `bmo-ui` and `bmo-app-attach` among internal dependencies, and the published clients of
   the units this service calls, `bmo-explorer`, `bmo-node-client` and bmo-web's `bmo-web-client`;
-  `bmo-app-attach`, `bmo-app-transport`, `bmo-console-face`, `bmo-explorer`, `bmo-node-client` and `bmo-web-client` are taken
+  `bmo-app-attach`, `bmo-app-transport`, `bmo-chain`, `bmo-console-face`, `bmo-explorer`, `bmo-node-client` and `bmo-web-client` are taken
   from their checkouts beside this repository's. No other `bmo-*` package.
 - **Enforced.** A test in `tests/` fails the moment any other internal name appears in any `Cargo.toml` or
   `package.json` of the repository, or as the first segment of a path in a Rust file. A manifest's path

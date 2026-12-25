@@ -1727,6 +1727,19 @@
         ],
         "type": "object"
       },
+      "StorageDelegationInput": {
+        "additionalProperties": false,
+        "description": "What the units below a link may do with its storage setting, to be written.",
+        "properties": {
+          "delegation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "delegation"
+        ],
+        "type": "object"
+      },
       "StorageEntry": {
         "description": "A link's entry of the storage setting, as the account service answers it.",
         "properties": {
@@ -1876,6 +1889,58 @@
         "required": [
           "who",
           "value"
+        ],
+        "type": "object"
+      },
+      "StorageView": {
+        "description": "A link's storage setting as the organisation screen's storage tab reads it.",
+        "properties": {
+          "delegation": {
+            "description": "What the units below may do: `allow`, `lock` or `inherit`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lockedBy": {
+            "description": "The link above whose lock holds this one, where one does.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lockerName": {
+            "description": "The name of that unit, where it is one and can be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "own": {
+            "description": "The link's own value, none where it follows above."
+          },
+          "places": {
+            "items": {
+              "$ref": "#/components/schemas/StoragePlace"
+            },
+            "type": "array"
+          },
+          "stands": {
+            "description": "What stands for the link, read up its chain; none where nothing says one."
+          },
+          "writable": {
+            "description": "Whether the reader may change the link now.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "places",
+          "own",
+          "stands",
+          "delegation",
+          "writable",
+          "lockedBy",
+          "lockerName"
         ],
         "type": "object"
       },
@@ -6266,6 +6331,47 @@
       }
     },
     "/storage/{link}": {
+      "get": {
+        "operationId": "readStorageByLink",
+        "parameters": [
+          {
+            "description": "The chain's link: `platform` or `unit:<id>`.",
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageView"
+                }
+              }
+            },
+            "description": "A link's storage setting as the caller stands to it, with the kinds of place it may name."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "A link's storage setting as the caller stands to it, with the kinds of place it may name.",
+        "tags": [
+          "storage"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-link",
+          "forbidden",
+          "not-found",
+          "upstream-failed"
+        ],
+        "x-console": "screen"
+      },
       "put": {
         "operationId": "writeStorageByLink",
         "parameters": [
@@ -6313,6 +6419,54 @@
           "bad-request",
           "bad-link",
           "bad-value",
+          "forbidden",
+          "not-found",
+          "locked",
+          "upstream-failed"
+        ],
+        "x-console": "screen"
+      }
+    },
+    "/storage/{link}/delegation": {
+      "put": {
+        "operationId": "writeStorageDelegationByLink",
+        "parameters": [
+          {
+            "description": "The chain's link: `platform` or `unit:<id>`.",
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StorageDelegationInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Write what the units below a link may do with its storage setting, in the caller's name."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Write what the units below a link may do with its storage setting, in the caller's name.",
+        "tags": [
+          "storage"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "bad-link",
           "forbidden",
           "not-found",
           "locked",

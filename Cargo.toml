@@ -35,6 +35,7 @@ async-trait = "0.1.92"
 base64 = "0.22.1"
 # The client the service states its attachment through.
 bmo-app-attach = { path = "../../base/app-sdk/crates/attach" }
+bmo-chain = { path = "../../base/chat/chain" }
 # The road between units of one machine: the socket beside this service's port, and the socket beside each unit it calls.
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport", features = ["serve"] }
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console contract.

@@ -50,6 +50,8 @@ struct Chain {
   locked: Mutex<bool>,
   /// Each write: the link, the owner key, the unit named as the declaring one, and the value.
   writes: Mutex<Vec<(String, String, String, Value)>>,
+  /// Each delegation written: the link and what it was set to.
+  delegations: Mutex<Vec<(String, Value)>>,
 }
 
 fn admitted(headers: &HeaderMap) -> bool {
@@ -132,6 +134,10 @@ async fn write_value(
   headers: HeaderMap,
   Json(asked): Json<Value>,
 ) -> Response {
+  if said(&headers, "owner-key") != OWNER {
+    return refused(StatusCode::FORBIDDEN, "forbidden");
+  }
+
   if *chain.locked.lock().expect("the lock") {
     return refused(StatusCode::CONFLICT, "locked");
   }
@@ -147,6 +153,34 @@ async fn write_value(
     .into_response()
 }
 
+// The link's entry and its delegation, which the head alone reads and writes.
+async fn read_entry(Path((key, link)): Path<(String, String)>, headers: HeaderMap) -> Response {
+  if said(&headers, "owner-key") != OWNER {
+    return refused(StatusCode::FORBIDDEN, "forbidden");
+  }
+
+  Json(json!({ "kind": key, "link": link, "delegation": "inherit", "writable": true })).into_response()
+}
+
+async fn write_delegation(
+  State(chain): State<Arc<Chain>>,
+  Path((_, link)): Path<(String, String)>,
+  headers: HeaderMap,
+  Json(asked): Json<Value>,
+) -> Response {
+  if said(&headers, "owner-key") != OWNER {
+    return refused(StatusCode::FORBIDDEN, "forbidden");
+  }
+
+  chain
+    .delegations
+    .lock()
+    .expect("the delegations")
+    .push((link, asked["delegation"].clone()));
+
+  Json(json!({})).into_response()
+}
+
 async fn chain_listening(chain: &Arc<Chain>) -> String {
   let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port");
   let address = format!("http://{}", listener.local_addr().expect("an address"));
@@ -156,6 +190,8 @@ async fn chain_listening(chain: &Arc<Chain>) -> String {
     .route("/chain/kinds/{key}", put(declare))
     .route("/chain/kinds/{key}/resolve", get(resolve))
     .route("/chain/kinds/{key}/links/{link}/value", put(write_value))
+    .route("/chain/kinds/{key}/links/{link}", get(read_entry))
+    .route("/chain/kinds/{key}/links/{link}/delegation", put(write_delegation))
     .with_state(Arc::clone(chain))
     .merge(Arc::new(Directory::default()).relation_routes());
 
@@ -688,6 +724,44 @@ async fn a_links_storage_value_is_judged_and_written_in_the_callers_name() {
 
   assert_eq!(locked.status, StatusCode::CONFLICT);
   assert_eq!(locked.json()["code"], "locked");
+}
+
+#[tokio::test]
+async fn the_storage_tabs_routes_read_and_change_a_link_for_its_head_alone() {
+  let (service, chain, _microsoft) = over_a_library().await;
+  let link = format!("/storage/unit:{TEAM}");
+  let delegation = format!("{link}/delegation");
+  let as_member = [("owner-role", "member"), ("owner-key", "999")];
+  let refused = [
+    (Method::GET, &link, None),
+    (Method::PUT, &link, Some(json!({ "value": null }))),
+    (Method::PUT, &delegation, Some(json!({ "delegation": "lock" }))),
+  ];
+
+  for (method, path, body) in refused {
+    let answer = service.call_by(Some(CONSOLE_TOKEN), method.clone(), path, body, &as_member).await;
+
+    assert_eq!(answer.status, StatusCode::FORBIDDEN, "{method} {path}");
+  }
+
+  assert!(chain.writes.lock().expect("the writes").is_empty());
+  assert!(chain.delegations.lock().expect("the delegations").is_empty());
+
+  let read = service.call_with(Method::GET, &link, None, &as_owner()).await;
+
+  assert_eq!(read.status, StatusCode::OK, "{}", read.json());
+  assert_eq!(read.json()["stands"], library_value());
+  assert_eq!(read.json()["writable"], true);
+
+  let written = service
+    .call_with(Method::PUT, &delegation, Some(json!({ "delegation": "lock" })), &as_owner())
+    .await;
+
+  assert_eq!(written.status, StatusCode::NO_CONTENT);
+  assert_eq!(
+    chain.delegations.lock().expect("the delegations")[0],
+    (format!("unit:{TEAM}"), json!("lock"))
+  );
 }
 
 /// The node a synced value names.

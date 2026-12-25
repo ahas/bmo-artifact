@@ -755,10 +755,13 @@ value is written.
 | Route | Takes | Answers |
 |---|---|---|
 | `GET /storage-places` | | 200, `places`: every kind of place, in the catalogue's order, each `name`, `description` and `fields`, each field `key`, `shape` (`text` or `number`) and `required` |
+| `GET /storage/{link}` | `Owner-Key` | 200, `places`, the link's `own` value, what `stands` for it, `delegation`, `writable`, `lockedBy` and `lockerName` |
+| `PUT /storage/{link}/delegation` | `Owner-Key`; `delegation` | 204 |
 | `PUT /storage/{link}` | `Owner-Key`; `value`, an object naming its kind in `place` and its settings beside it, or null to follow the link above | 200, the link's entry as the account service answers it: `kind`, `link`, `value?`, `delegation`, `rules`, `setBy?`, `setAt?`, `lockedBy?`, `writable` |
 
-- **Both are a screen's call** the console's token reaches, as the service's token does: bmo-web's organisation
-  screen calls them for the person signed in.
+- **Each is a screen's call** the console's token reaches, as the service's token does: the storage tab the bundle
+  offers on the console's organisation screen (the panel `storage` at `organization-tab`) calls the `/storage`
+  routes for the person signed in. The attachment's section leaves them open, the delegation chain judging each.
 - **A link** is the chain's: `platform` or `unit:<id>`.
 - **The value is judged by the kind it names** and written as the kind answers it, fields trimmed. A value naming
   no kind, a field the kind does not take, a field missing or out of its shape, is refused 400 `bad-request` with
@@ -768,8 +771,8 @@ value is written.
   its own status and code (「Codes」). A call naming no account, a unit reader among them, is refused 403
   `forbidden`, and one where the
   settings name no account service 502 `upstream-failed`.
-- **The delegation is not written here:** whether the links below may change the setting is written on the
-  account service's chain routes, as any kind's is.
+- **The delegation** of a link, whether the links below may change the setting, is written in the name of the
+  account `Owner-Key` names, the chain judging it.
 
 ## Scopes
 
@@ -1017,6 +1020,11 @@ the files attached after. A page's files and a file attached with the role `head
   the argument the words go in. Where no receiver is named anywhere the call reads, the service answers whether
   the account holds `admin` on `platform:root` (`GET /ground`, 「The ground」), and such an account keeps the whole
   machine. Nothing is opened before that answer has been read.
+
+**The harness server file.** A deployment writes `env/harness-servers/artifact.toml` in the data root (`command`,
+`args`, `held`, `owner`, `[env]`), which the service running agents reads to offer this server to their programs; its removal
+deletes it. The command is the release's `deploy/artifact-mcp.sh`, and the file names the token's file, never the
+token.
 
 ## The tool a tool host places
 

@@ -89,13 +89,3 @@ file = "{{prefix}}/bmo-web/deploy/documents.{{input.artifact.language}}.yaml"
 engine = "http://127.0.0.1:{{port.artifact.office}}"
 address = "{{input.web.public-address}}api/artifact/office/editor"
 """
-
-[[line]]
-file = "env/web-console.env"
-key = "ARTIFACT_ADDRESS"
-value = "http://127.0.0.1:{{port.artifact.server}}"
-
-[[line]]
-file = "env/web-console.env"
-key = "ARTIFACT_TOKEN"
-value = "{{token.artifact.console}}"

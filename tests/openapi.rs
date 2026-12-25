@@ -95,7 +95,9 @@ fn it_states_every_route_and_which_of_them_the_console_reaches() {
     "GET /scopes/{scope}",
     "DELETE /scopes/{scope}",
     "GET /storage-places",
+    "GET /storage/{link}",
     "PUT /storage/{link}",
+    "PUT /storage/{link}/delegation",
     "GET /accounts/{account}/removal",
     "DELETE /accounts/{account}",
     "GET /org-units/{unit}/removal",
@@ -149,6 +151,8 @@ fn it_states_every_route_and_which_of_them_the_console_reaches() {
   assert_eq!(reach("/office/hosted", "post"), "screen");
   assert_eq!(reach("/storage-places", "get"), "screen");
   assert_eq!(reach("/storage/{link}", "put"), "screen");
+  assert_eq!(reach("/storage/{link}", "get"), "screen");
+  assert_eq!(reach("/storage/{link}/delegation", "put"), "screen");
   assert_eq!(document["x-calls"], serde_json::json!(["explorer", "node", "web"]));
   assert_eq!(document["x-harness"]["plugin"], "bmo-artifact");
 }

@@ -4,7 +4,10 @@
 //! delegation chain, declared, resolved and written. Nothing it answers is kept, so a move, a new unit or a changed
 //! setting counts from the next call on.
 
+use std::time::Duration;
+
 use axum::http::StatusCode;
+use bmo_chain::{Answered, Chain};
 use bmo_web_client::{
   AccountClient, CallerCheck, ChainEntry, ChainResolveAsk, ChainValueAsk, ClientFailure, DesignedRelation,
   DesignedRelations, KeptPicture, Relation, RelationChecks, RelationObjects, RelationObjectsAsk,
@@ -20,7 +23,12 @@ use crate::wire::CompanyUnit;
 #[derive(Clone, Debug)]
 pub struct Accounts {
   client: Result<Option<AccountClient>, String>,
+  /// The delegation chain's link routes, which the published client does not reach.
+  chain: Option<Chain>,
 }
+
+/// The longest one call of a chain's link is waited on.
+const CHAIN_WAIT: Duration = Duration::from_secs(10);
 
 /// The status the account service answers a user or a unit that does not stand with.
 const NOT_FOUND: u16 = 404;
@@ -43,6 +51,23 @@ fn failed(why: ClientFailure) -> Refusal {
   Refusal::upstream(why.to_string())
 }
 
+// The body of a chain call that was taken; a refusal of the chain's is answered with its own status and code.
+fn taken(answered: Answered) -> Result<Value, Refused> {
+  if answered.ok() {
+    return Ok(answered.body);
+  }
+
+  if !(400..500).contains(&answered.status) {
+    return Err(Refusal::upstream(format!("the account service answered {}", answered.status)).into());
+  }
+
+  Err(Refused::new(
+    StatusCode::from_u16(answered.status).unwrap_or(StatusCode::BAD_REQUEST),
+    answered.body["code"].as_str().unwrap_or("failed").to_owned(),
+    answered.body["error"].as_str().unwrap_or("the account service refused").to_owned(),
+  ))
+}
+
 impl Accounts {
   /// The service the settings name.
   pub fn of(settings: &settings::Accounts) -> Self {
@@ -52,7 +77,11 @@ impl Accounts {
       address => AccountClient::new(address, settings.token.clone()).map(Some),
     };
 
-    Self { client }
+    let chain = (!address.is_empty()).then(|| {
+      Chain::new(address, &settings.token, DECLARED_BY, CHAIN_WAIT).with_road(bmo_app_transport::apply)
+    });
+
+    Self { client, chain }
   }
 
   /// The same service called under this service's own key, which every call to it then carries, so a relation it
@@ -61,6 +90,7 @@ impl Accounts {
   pub fn with_key(self, key: &str) -> Self {
     Self {
       client: self.client.map(|client| client.map(|client| client.with_caller_key(key))),
+      chain: self.chain.map(|chain| chain.keyed(key.to_owned())),
     }
   }
 
@@ -289,6 +319,50 @@ impl Accounts {
       )),
       Err(why) => Err(failed(why).into()),
     }
+  }
+
+  // The chain, refused where the settings name no account service.
+  fn chain(&self) -> Result<&Chain, Refusal> {
+    self
+      .chain
+      .as_ref()
+      .ok_or_else(|| Refusal::upstream("this service names no account service"))
+  }
+
+  /// A link's entry of the storage setting as `caller` reads it, the setting declared again and asked once more
+  /// where it stood undeclared.
+  pub async fn storage_entry(&self, link: &str, caller: i64) -> Result<Value, Refused> {
+    let chain = self.chain()?;
+    let key = crate::places::SETTING;
+    let mut answered = chain.entry(key, link, caller).await.map_err(Refusal::upstream)?;
+
+    if answered.status == NOT_FOUND && answered.body["code"] == NO_SUCH_KIND {
+      self.declare_storage().await?;
+      answered = chain.entry(key, link, caller).await.map_err(Refusal::upstream)?;
+    }
+
+    taken(answered)
+  }
+
+  /// Writes what the units below a link may do with its storage setting, in the name of `caller`.
+  pub async fn write_storage_delegation(
+    &self,
+    link: &str,
+    caller: i64,
+    delegation: &str,
+  ) -> Result<(), Refused> {
+    let answered = self
+      .chain()?
+      .write_delegation(crate::places::SETTING, link, caller, delegation)
+      .await
+      .map_err(Refusal::upstream)?;
+
+    taken(answered).map(drop)
+  }
+
+  /// A unit's name; none where the account service does not answer it.
+  pub async fn unit_name(&self, unit: i64) -> Option<String> {
+    Some(self.client().ok()?.unit(unit).await.ok()?.name)
   }
 
   /// The bytes of `unit`'s own picture and their type; none where the unit keeps none or does not stand.

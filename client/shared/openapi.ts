@@ -1078,9 +1078,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** A link's storage setting as the caller stands to it, with the kinds of place it may name. */
+        get: operations["readStorageByLink"];
         /** Judge a link's storage value by the place it names and write it on the delegation chain in the caller's name. */
         put: operations["writeStorageByLink"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storage/{link}/delegation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Write what the units below a link may do with its storage setting, in the caller's name. */
+        put: operations["writeStorageDelegationByLink"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1812,6 +1830,10 @@ export interface components {
             /** @description The documents' numbers, as text. */
             refs: string[];
         };
+        /** @description What the units below a link may do with its storage setting, to be written. */
+        StorageDelegationInput: {
+            delegation: string;
+        };
         /** @description A link's entry of the storage setting, as the account service answers it. */
         StorageEntry: {
             /** @description `allow`, `lock` or `inherit`. */
@@ -1866,6 +1888,22 @@ export interface components {
         StorageRule: {
             value: unknown;
             who: string;
+        };
+        /** @description A link's storage setting as the organisation screen's storage tab reads it. */
+        StorageView: {
+            /** @description What the units below may do: `allow`, `lock` or `inherit`. */
+            delegation: string | null;
+            /** @description The link above whose lock holds this one, where one does. */
+            lockedBy: string | null;
+            /** @description The name of that unit, where it is one and can be read. */
+            lockerName: string | null;
+            /** @description The link's own value, none where it follows above. */
+            own: unknown;
+            places: components["schemas"]["StoragePlace"][];
+            /** @description What stands for the link, read up its chain; none where nothing says one. */
+            stands: unknown;
+            /** @description Whether the reader may change the link now. */
+            writable: boolean;
         };
         /** @description What a unit's removal counts and takes. */
         UnitHeld: {
@@ -3995,6 +4033,30 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    readStorageByLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chain's link: `platform` or `unit:<id>`. */
+                link: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A link's storage setting as the caller stands to it, with the kinds of place it may name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageView"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     writeStorageByLink: {
         parameters: {
             query?: never;
@@ -4019,6 +4081,32 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["StorageEntry"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    writeStorageDelegationByLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chain's link: `platform` or `unit:<id>`. */
+                link: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageDelegationInput"];
+            };
+        };
+        responses: {
+            /** @description Write what the units below a link may do with its storage setting, in the caller's name. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

@@ -13,9 +13,10 @@ use syn::visit::{self, Visit};
 use toml::{Table, Value};
 
 /// The only packages of other units this repository may depend on.
-const BASE_LIBRARIES: [&str; 6] = [
+const BASE_LIBRARIES: [&str; 7] = [
   "bmo-app-attach",
   "bmo-app-transport",
+  "bmo-chain",
   "bmo-chat",
   "bmo-chat-client",
   "bmo-console-face",
@@ -27,8 +28,9 @@ const BASE_LIBRARIES: [&str; 6] = [
 const CALLED_UNITS: [&str; 3] = ["bmo-explorer", "bmo-node-client", "bmo-web-client"];
 
 /// The packages taken from their checkouts beside this repository's, each by the path it is taken from: the
-/// called units' clients, bmo-chat's console face and the base's attach and transport crates.
-const FROM_CHECKOUTS: [(&str, &str); 6] = [
+/// called units' clients, bmo-chat's console face and chain client and the base's attach and transport crates.
+const FROM_CHECKOUTS: [(&str, &str); 7] = [
+  ("bmo-chain", "../../base/chat/chain"),
   ("bmo-app-attach", "../../base/app-sdk/crates/attach"),
   ("bmo-app-transport", "../../base/app-sdk/crates/transport"),
   ("bmo-explorer", "../explorer"),

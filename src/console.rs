@@ -42,6 +42,9 @@ pub fn declaration(calls: &[String]) -> Value {
     "shareReads": SHARE_READS,
     "shareHead": SHARE_HEAD,
     "calls": calls,
+    "panels": [
+      { "place": "organization-tab", "name": "storage", "title": "artifact.storage.title", "icon": "i-material-symbols-hard-drive-outline" }
+    ],
   })
 }
 
