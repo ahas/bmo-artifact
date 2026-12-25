@@ -1,7 +1,8 @@
-//! No Hangul in any text file of the repository: code, tests, settings and documents are English. The
-//! console bundle's language pack, the folder the bundle's build reads its words from, holds the words a person
-//! reads in each language; besides it, only the root's READMEs hold another language: the translations, and the
-//! language line every README opens with.
+//! No Hangul in any text file of the repository: code, tests, settings and documents are English. The two
+//! language packs, the folder the console bundle's build reads its words from and `lang/attached/`, whose
+//! sentences the service states in its attachment, hold the words a person reads in each language; besides
+//! them, only the root's READMEs hold another language: the translations, and the language line every README
+//! opens with.
 
 use crate::support;
 
@@ -10,9 +11,9 @@ use std::path::Path;
 
 use support::{ROOT, files_under, shown};
 
-/// The folder of the console bundle's words (`docs/layout.md`, "Root").
-fn language_pack() -> std::path::PathBuf {
-  Path::new(ROOT).join("client/i18n")
+/// The folders of the words a person reads (`docs/layout.md`, "Root").
+fn language_packs() -> [std::path::PathBuf; 2] {
+  ["client/i18n", "lang/attached"].map(|pack| Path::new(ROOT).join(pack))
 }
 
 /// Whether a character is Hangul: a syllable, a jamo or a compatibility jamo.
@@ -30,11 +31,11 @@ fn is_root_readme(path: &Path) -> bool {
 #[test]
 fn no_text_file_holds_hangul() {
   let mut found = Vec::new();
-  let pack = language_pack();
+  let packs = language_packs();
 
   for path in files_under(Path::new(ROOT))
     .into_iter()
-    .filter(|path| !path.starts_with(&pack) && !is_root_readme(path))
+    .filter(|path| !packs.iter().any(|pack| path.starts_with(pack)) && !is_root_readme(path))
   {
     // A file that is not UTF-8 is not text.
     let Ok(text) = fs::read_to_string(&path) else { continue };

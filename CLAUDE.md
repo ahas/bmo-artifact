@@ -34,8 +34,8 @@ These rules hold every change to this repository.
 - Everything in this repository is English: code, comments, strings, tests, documents, commit messages
   and branch names. No Korean in code or tests; the Hangul check in `tests/` holds this.
 - What the service answers is an English sentence for a person, or a status and a kebab-case code for
-  a machine. Words a person reads in another language come from the wording file and the console
-  bundle's language pack. Besides the root's translated READMEs and the code files the language ledger
+  a machine. Words a person reads in another language come from the wording file, the console
+  bundle's language pack and the attachment's (`lang/attached/`). Besides the root's translated READMEs and the code files the language ledger
   names, no other language stands in this repository.
 - A letter outside Latin stands in a code file only where that file cannot do without it, and each such
   file is held to its counted lines by `language-ledger.json`: the Hangul ranges the no-Hangul check

@@ -15,7 +15,7 @@ services only through the slots they fill.
 |---|---|
 | `src/` | The library and `bmo-artifact`, the service's binary: the routes, the store, the client, the MCP server and the commands |
 | `tools/` | The tool a tool host places: its manifest, its schemas, its manuals and its executable, `artifact-tool` |
-| `lang/` | The document wording file's English default |
+| `lang/` | The document wording file's English default, and the attachment's sentences by language |
 | `skills/` | The `bmo-artifact` skill |
 | `client/` | The console bundle |
 | `tests/` | The tests, the repository checks among them |

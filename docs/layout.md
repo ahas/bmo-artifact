@@ -75,6 +75,7 @@ tools/
     main.rs                its executable, `artifact-tool`: one call on standard input answered on standard output
 lang/
   documents.en.yaml        the document wording file's English default
+  attached/                the sentences the attachment states, a language pack per language
 skills/
   bmo-artifact/SKILL.md   the harness plugin's skill
 tests/
@@ -308,7 +309,7 @@ deployment links, enables and restarts it.
   face's own guard is the face's tests'.
 - **The OpenAPI document** committed is held to what the code generates.
 - **Repository checks.** Tests in `tests/` also hold the repository to its rules: no Hangul outside the
-  bundle's language pack and the root's READMEs (the English one and its translations, each opening with
+  language packs (the bundle's and `lang/attached/`) and the root's READMEs (the English one and its translations, each opening with
   a line naming every language), no personal data in any tracked file (`PERSONAL-DATA.md`), no folder named after
   its parent, Cargo's manifest as the only manifest at the root, no test module in `src/`, and the dependency
   check below.
