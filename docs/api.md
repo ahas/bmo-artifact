@@ -695,6 +695,15 @@ and a unit are their ids as the account service names them, positive whole numbe
 - **Every kind is always answered,** zero where nothing stands, and a second removal takes nothing, so a removal
   broken half-way is finished by calling again. A document with no owner is never an account's or a unit's.
 
+## The rooms records name
+
+`GET /room-holdings/{room}` answers `rows`: how many rows of the searches (their chat and their scope), the
+imports and the events (their scope) name the room, each column counted on its own. It is asked before a room is
+given another number, by the service token or by a key holding `viewer` on `artifact/room-holding:root`, which
+`service:receiver` does; no other relation reaches it. The attachment fills `receiver/room-holder`
+(bmo-app-sdk's `docs/slots.md`) and states the sentences the console shows of the service, from the packs under
+`lang/attached/`.
+
 ## Publications
 
 A publication files a document and opens a link with no end to it in one call: what a document is handed to

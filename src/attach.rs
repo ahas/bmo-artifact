@@ -19,6 +19,14 @@ const PACKS: [(&str, &str); 4] = [
   ("zh-CN", include_str!("../client/i18n/zh-CN.json")),
 ];
 
+/// The sentences the console shows of the service, from the packs under `lang/attached/`.
+const WORDS: [(&str, &str); 4] = [
+  ("en", include_str!("../lang/attached/en.toml")),
+  ("ja", include_str!("../lang/attached/ja.toml")),
+  ("ko", include_str!("../lang/attached/ko.toml")),
+  ("zh-CN", include_str!("../lang/attached/zh-CN.toml")),
+];
+
 // The word at `pointer` in every language.
 fn named(pointer: &str) -> Result<BTreeMap<String, String>, String> {
   PACKS
@@ -56,6 +64,10 @@ pub fn offer() -> Result<Offer, String> {
         slot: "common/office".to_owned(),
         settings: Default::default(),
       },
+      Fill {
+        slot: "receiver/room-holder".to_owned(),
+        settings: Default::default(),
+      },
     ],
     section: Some(Section {
       id: "artifact".to_owned(),
@@ -66,8 +78,24 @@ pub fn offer() -> Result<Offer, String> {
       open: vec!["/office".to_owned(), "/storage".to_owned()],
     }),
     removal: Some("/accounts".to_owned()),
-    words: BTreeMap::new(),
+    words: words(),
   })
+}
+
+// The sentences the console shows of this service, by key and then language.
+fn words() -> BTreeMap<String, BTreeMap<String, String>> {
+  let mut words = BTreeMap::<String, BTreeMap<String, String>>::new();
+
+  for (language, text) in WORDS {
+    let mut pack: BTreeMap<String, BTreeMap<String, String>> =
+      toml::from_str(text).expect("the words compiled in read");
+
+    for (key, sentence) in pack.remove("words").unwrap_or_default() {
+      words.entry(key).or_default().insert(language.to_owned(), sentence);
+    }
+  }
+
+  words
 }
 
 /// States the attachment of a service listening at `listening` to the account service `accounts` names, asking

@@ -102,6 +102,7 @@ fn it_states_every_route_and_which_of_them_the_console_reaches() {
     "DELETE /accounts/{account}",
     "GET /org-units/{unit}/removal",
     "DELETE /org-units/{unit}",
+    "GET /room-holdings/{room}",
     "GET /links/find",
     "POST /links/resolve",
     "GET /links/read",

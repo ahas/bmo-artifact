@@ -115,7 +115,9 @@ fn the_declaration_names_the_callers_the_routes_judge() {
   assert!(holds("service:agency", "act_for", &designed::people()));
   // Whoever files documents asks by the facet, and no line names a service that does.
   assert!(holds("common/documents:unit", "act_for", "artifact/unit:*"));
-  let named = ["service:web", "service:agency", "service:testbed", "service:artifact", "service:*"];
+  assert!(holds("service:receiver", "viewer", designed::ROOM_HOLDINGS));
+  let named =
+    ["service:web", "service:agency", "service:receiver", "service:testbed", "service:artifact", "service:*"];
   assert!(
     relations
       .iter()
@@ -379,6 +381,61 @@ async fn a_key_may_not_act_for_an_account_it_holds_no_right_for() {
     call(&service, Some(CALLER_KEY), Method::GET, "/documents", &[("owner-key", "6")]).await,
     StatusCode::FORBIDDEN
   );
+}
+
+#[tokio::test]
+async fn a_room_holding_answers_the_rows_naming_the_room_to_the_key_holding_it_alone() {
+  let directory = directory_with_keys();
+  let service = standing_for(&directory).await;
+
+  directory.key("receiver-key", "receiver");
+  directory.relate("service:receiver", "viewer", designed::ROOM_HOLDINGS);
+  directory.relate("service:agency", "viewer", "artifact/document:*");
+
+  let db = service.standing.db().expect("the database");
+  for scope in ["-100", "-100", "5"] {
+    bmo_artifact::run(
+      db,
+      r#"INSERT INTO "events" ("kind", "at", "scope", "data") VALUES ('made', 0, $1, '{}')"#,
+      vec![scope.into()],
+    )
+    .await
+    .expect("an event");
+  }
+
+  for (room, rows) in [("-100", 2), ("5", 1), ("6", 0)] {
+    let answered =
+      service.call_by(Some("receiver-key"), Method::GET, &format!("/room-holdings/{room}"), None, &[]).await;
+
+    assert_eq!((answered.status, answered.json()), (StatusCode::OK, serde_json::json!({ "rows": rows })));
+  }
+
+  assert_eq!(
+    call(&service, Some(CALLER_KEY), Method::GET, "/room-holdings/5", &[]).await,
+    StatusCode::FORBIDDEN
+  );
+}
+
+#[test]
+fn the_attachment_states_every_removal_kind_in_every_language() {
+  let words = bmo_artifact::attach::offer().expect("the offer").words;
+  let kinds = [
+    serde_json::to_value(bmo_artifact::wire::AccountHeld::default()),
+    serde_json::to_value(bmo_artifact::wire::UnitHeld::default()),
+  ];
+  let mut keys = vec!["removal.unit".to_owned()];
+
+  for counted in kinds {
+    let counted = counted.expect("counts");
+
+    keys.extend(counted.as_object().expect("kinds").keys().map(|kind| format!("removal.kind.{kind}")));
+  }
+
+  for key in keys {
+    let said = words.get(&key).unwrap_or_else(|| panic!("{key} is stated"));
+
+    assert_eq!(said.keys().collect::<Vec<_>>(), ["en", "ja", "ko", "zh-CN"], "{key}");
+  }
 }
 
 #[tokio::test]

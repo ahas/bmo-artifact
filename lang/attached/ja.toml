@@ -1,0 +1,8 @@
+# What the console shows of this service, stated in its attachment (bmo-app-sdk's `docs/attach.md`).
+[words]
+"removal.unit" = "アーティファクト"
+"removal.kind.documents" = "文書"
+"removal.kind.member-shares" = "共有"
+"removal.kind.unit-shares" = "組織共有"
+"removal.kind.imports" = "インポート"
+"removal.kind.reads" = "既読記録"

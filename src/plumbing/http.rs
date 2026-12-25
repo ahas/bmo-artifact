@@ -27,6 +27,7 @@ use crate::designed::{self, relation_for};
 use crate::documents::preview::PreviewCache;
 use crate::events::Publisher;
 use crate::filled::Filled;
+use crate::http::room_holdings;
 use crate::office::{Office, OfficeError};
 use crate::places::Places;
 use crate::player::Player;
@@ -548,6 +549,14 @@ async fn keyed(standing: &Standing, key: &str, asked: Asked) -> Result<Credentia
   let relation = asked.relation;
   let documents = designed::documents();
   let mut classes = Vec::new();
+
+  if asked.path.starts_with(room_holdings::PREFIX) {
+    if !accounts.caller_holds(key, relation, designed::ROOM_HOLDINGS).await? {
+      return Err(forbidden("the key holds no relation that reaches this route"));
+    }
+
+    return Ok(Credential::Service);
+  }
 
   if asked.path == "/health" {
     classes.push((designed::HEALTH, Credential::Service));

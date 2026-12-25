@@ -1095,6 +1095,12 @@ pub struct UnitHeld {
   pub reads: i64,
 }
 
+/// How many of the service's records name a room.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct RoomHeld {
+  pub rows: i64,
+}
+
 /// What a removal would take now.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct RemovalCounts<T> {

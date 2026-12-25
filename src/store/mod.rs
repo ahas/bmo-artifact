@@ -11,6 +11,7 @@ pub mod reach;
 pub mod reads;
 pub mod references;
 pub mod relations;
+pub mod rooms;
 pub mod removal;
 pub mod scopes;
 pub mod shares;

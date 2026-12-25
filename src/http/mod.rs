@@ -21,6 +21,7 @@ pub mod readings;
 pub mod reads;
 pub mod references;
 pub mod removal;
+pub mod room_holdings;
 pub mod scopes;
 pub mod share_head;
 pub mod share_reads;

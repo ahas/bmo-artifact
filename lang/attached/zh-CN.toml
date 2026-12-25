@@ -1,0 +1,8 @@
+# What the console shows of this service, stated in its attachment (bmo-app-sdk's `docs/attach.md`).
+[words]
+"removal.unit" = "制品"
+"removal.kind.documents" = "文档"
+"removal.kind.member-shares" = "共享"
+"removal.kind.unit-shares" = "组织共享"
+"removal.kind.imports" = "导入"
+"removal.kind.reads" = "已读记录"

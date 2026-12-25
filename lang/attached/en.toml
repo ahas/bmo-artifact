@@ -1,0 +1,8 @@
+# What the console shows of this service, stated in its attachment (bmo-app-sdk's `docs/attach.md`).
+[words]
+"removal.unit" = "Artifact"
+"removal.kind.documents" = "Documents"
+"removal.kind.member-shares" = "Shares"
+"removal.kind.unit-shares" = "Organization shares"
+"removal.kind.imports" = "Imports"
+"removal.kind.reads" = "Read marks"

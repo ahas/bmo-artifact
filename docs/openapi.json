@@ -1482,6 +1482,19 @@
         ],
         "type": "object"
       },
+      "RoomHeld": {
+        "description": "How many of the service's records name a room.",
+        "properties": {
+          "rows": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
       "ScopeCounts": {
         "description": "How many members of each resource a scope holds.",
         "properties": {
@@ -5011,6 +5024,47 @@
         "x-console": "open"
       }
     },
+    "/room-holdings/{room}": {
+      "get": {
+        "operationId": "getRoomHoldingsByRoom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "room",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoomHeld"
+                }
+              }
+            },
+            "description": "How many of the service's records name the room."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "How many of the service's records name the room.",
+        "tags": [
+          "rooms"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "forbidden"
+        ],
+        "x-console": "closed"
+      }
+    },
     "/scopes/{scope}": {
       "delete": {
         "operationId": "deleteScopesByScope",
@@ -6578,6 +6632,9 @@
     },
     {
       "name": "removal"
+    },
+    {
+      "name": "rooms"
     },
     {
       "name": "scopes"

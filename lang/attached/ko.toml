@@ -1,0 +1,8 @@
+# What the console shows of this service, stated in its attachment (bmo-app-sdk's `docs/attach.md`).
+[words]
+"removal.unit" = "아티팩트"
+"removal.kind.documents" = "문서"
+"removal.kind.member-shares" = "공유"
+"removal.kind.unit-shares" = "조직 공유"
+"removal.kind.imports" = "가져오기"
+"removal.kind.reads" = "읽음 기록"
