@@ -1,4 +1,4 @@
-# This service's standing line in every agent's brain: when to reach for it. How its tools are called is
+# This service's standing lines in every agent's brain: when to reach for it. How its tools are called is
 # their manuals', handed with a tool's first call in a session.
 held_by = "artifact"
 
@@ -8,3 +8,9 @@ type = "tip"
 text = "File it with artifact_publish and hand over the share link, never the file; change one already filed with artifact_edit, replacing or inserting only the changed part, never filing it again or rewriting it whole."
 situations = ["a document or report for a person, or a change to one already filed"]
 always = true
+
+[[memory]]
+key = "artifact.job-document"
+type = "tip"
+text = "In a job, file a document for a person from the shell with `bmo artifact doc --title '<title>' --body <markdown file>`, or `--html <file>` for a page, and hand over the address it prints: in your question, or at the head of your report. With no `--chat` it is the owner's own; `--replace <id>` rewrites a document a job filed, under its same number."
+situations = ["a job has a document for the owner to read", "filing a design or an investigation from a job", "a long write-up an item hands to a person"]
