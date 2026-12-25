@@ -510,6 +510,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bmo-app-call"
+version = "0.0.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "bmo-app-manifest"
 version = "0.0.0"
 dependencies = [
@@ -701,11 +711,12 @@ dependencies = [
 name = "bmo-tool"
 version = "0.0.0"
 dependencies = [
+ "bmo-app-call",
+ "bmo-text",
  "croner",
  "schemars",
  "serde",
  "serde_json",
- "tokio",
  "toml 0.8.23",
  "url",
 ]
@@ -714,6 +725,7 @@ dependencies = [
 name = "bmo-web-client"
 version = "0.0.0"
 dependencies = [
+ "bmo-app-openapi",
  "bmo-app-transport",
  "reqwest",
  "schemars",
