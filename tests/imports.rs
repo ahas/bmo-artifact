@@ -1,13 +1,20 @@
 //! A page imported as a caller asks for one (`docs/api.md`, "Imports"; `docs/artifact.md`, "A page imported
 //! whole"): answered at once as fetching, read through the page reader, its figures kept or named as not
-//! kept, its links made absolute, and filed with its references; or failed with the reader's sentence.
+//! kept, its links made absolute, and filed with its references; or failed with the reader's sentence. Read
+//! through the tool host: by whatever fills each slot, and refused where nothing does.
 
 use crate::support;
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use axum::Router;
+use axum::extract::State;
 use axum::http::{Method, StatusCode};
-use bmo_artifact::reader::{PageMarkup, Picture};
+use axum::response::{IntoResponse, Json, Response};
+use axum::routing::post;
+use bmo_artifact::reader::{ABSENT, PageMarkup, Picture, ToolReader};
 use serde_json::{Value, json};
 use support::pictures::png;
 use support::service::Service;
@@ -193,4 +200,78 @@ async fn an_import_whose_stored_state_names_no_state_is_refused_naming_its_id_an
   let why = read.json()["error"].as_str().unwrap_or_default().to_owned();
 
   assert!(why.contains(&format!("import {id}")) && why.contains("lost"), "{why}");
+}
+
+// The tool host on a socket of the test's own: a record of slots, and each call answered by what fills its slot
+// while `filled` stands.
+async fn host_session(Json(asked): Json<Value>) -> Response {
+  let fields: Vec<&str> = asked.as_object().expect("a record").keys().map(String::as_str).collect();
+
+  if fields != ["holderName", "slots", "ttlMs"] {
+    return (StatusCode::FORBIDDEN, Json(json!({ "code": "forbidden" }))).into_response();
+  }
+
+  Json(json!({ "token": "record-token" })).into_response()
+}
+
+async fn host_call(State(filled): State<Arc<AtomicBool>>, Json(asked): Json<Value>) -> Response {
+  if !filled.load(Ordering::SeqCst) {
+    return (StatusCode::NOT_FOUND, Json(json!({ "code": "unfilled" }))).into_response();
+  }
+
+  let address = asked["input"]["address"].clone();
+  let result = match asked["slot"].as_str() {
+    Some("common/page") if address == "https://site.example/b" => {
+      json!({ "structuredContent": { "url": address, "type": "text/html", "html": "<h1>Read through</h1><p>Words.</p>" } })
+    }
+    _ => json!({ "isError": true, "content": [{ "type": "text", "text": "ERROR: HTTP 404" }] }),
+  };
+
+  Json(json!({ "result": result })).into_response()
+}
+
+#[tokio::test]
+async fn an_import_reads_by_what_fills_the_page_slot_and_is_refused_where_nothing_does() {
+  let service = Service::new().await;
+  let folder = tempfile::tempdir().expect("a folder");
+  let socket = folder.path().join("host.sock");
+  let listener = tokio::net::UnixListener::bind(&socket).expect("a socket");
+  let filled = Arc::new(AtomicBool::new(true));
+  let router = Router::new()
+    .route("/tool-sessions", post(host_session))
+    .route("/tool-calls", post(host_call))
+    .with_state(Arc::clone(&filled));
+
+  tokio::spawn(async move { axum::serve(listener, router).await });
+  *service.web.through.lock().expect("the reader") =
+    Some(Arc::new(ToolReader::new(&socket.display().to_string(), Some("artifact-key"))));
+
+  let import = async || {
+    let asked = service
+      .call(
+        Method::POST,
+        "/imports",
+        Some(json!({ "url": "https://site.example/b", "actorName": "tester" })),
+      )
+      .await
+      .json();
+
+    settled(&service, asked["id"].as_i64().expect("an id")).await
+  };
+  let read = import().await;
+
+  assert_eq!(read["state"], "filed", "{read}");
+
+  filled.store(false, Ordering::SeqCst);
+
+  let refused = import().await;
+
+  assert_eq!((refused["state"].as_str(), refused["error"].as_str()), (Some("failed"), Some(ABSENT)));
+
+  let kept = service
+    .call(Method::GET, &format!("/documents/{}/content", read["documentId"]), None)
+    .await;
+
+  assert_eq!(kept.status, StatusCode::OK);
+  assert!(String::from_utf8_lossy(&kept.bytes).contains("Words."));
 }

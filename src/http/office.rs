@@ -207,8 +207,10 @@ impl Route for OpenHostedOffice {
     let opening: HostedOfficeOpening = call.json().await?;
     let office = engine(call.standing())?;
 
-    if !office.hosted_source(&opening.source) {
-      return Err(Refused::bad("the source is no WOPI address of a host office.hosts names"));
+    if !office.hosted_source(&opening.source).await {
+      return Err(Refused::bad(
+        "the source is no WOPI address of a host here that serves files to the engine",
+      ));
     }
 
     let discovery = office.discovery().await;
@@ -229,7 +231,7 @@ impl Route for OpenHostedOffice {
     Operation {
       id: "openOfficeHosted",
       tag: "office",
-      summary: "The office engine's page for a file of another WOPI host the settings list, which holds the \
+      summary: "The office engine's page for a file of another WOPI host here, which holds the \
         file's access and token itself.",
       parameters: Vec::new(),
       body: json_body::<HostedOfficeOpening>(generator),
@@ -250,7 +252,7 @@ async fn editor(call: Call) -> Result<Response, Refused> {
 
   let query = call.request.uri().query().map(str::to_owned);
 
-  if !admitted(office, &rest, query.as_deref()) {
+  if !admitted(office, &rest, query.as_deref()).await {
     return Err(Refusal::absent(format!("the office engine's {rest} is not let through")).into());
   }
 

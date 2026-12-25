@@ -37,7 +37,7 @@ flowchart TD
   O -->|shares with| M[A member share]
   O -->|shares with| U[A unit share]
   C -->|imports an address| I[An import]
-  I -->|reads through bmo-explorer| D
+  I -->|reads through the tool host| D
   U -.->|who stands under the unit| W[The account service]
 ```
 
@@ -182,17 +182,19 @@ settings; no other unit reads or writes the database, and no other unit writes a
   what stands at its location; the library makes the folders on the way. A read is the library's content read,
   a range asked passed on, the bytes taken from the address the library sends it to; whether a file stands, its
   size and its version are its item's. Letting a folder go lets go of everything under it.
-- **The token is borrowed for a person** through an optional page-token service's page token road (docs/api.md,
+- **The token is borrowed for a person** from whatever fills `common/person-tokens` (docs/api.md,
   「What this service calls」), for the account the settings name, else the owner, with `Files.ReadWrite.All` or
   `Sites.ReadWrite.All`. It reaches the library as that person, so the person must reach the library and the
-  page-token service must be able to lend their token; otherwise the call is refused as a failed upstream, saying
-  why. The token is kept in memory until a minute before it ends and written nowhere.
+  lender must be able to lend their token; otherwise the call is refused as a failed upstream, saying why. The
+  token is kept in memory until a minute before it ends and written nowhere.
+- **With nothing filling that slot** the kind is not offered and cannot be newly chosen, and a document already
+  kept at such a place alone is refused, saying why.
 
 ### The synced place
 
 - **The kind `sync` keeps a document's files in a folder on one person's node,** which that person's own
   sync client carries to the library; nothing of this platform's reaches Microsoft. Its settings:
-  - `node`, the node's name as the node service lists it;
+  - `node`, the node's name as `agency/machines` lists it;
   - `folder`, where a document's folder stands on that node: the whole path of the synced folder, from a
     drive or the root and written with `/` whatever the node's host, and below it a path whose `{login}` is
     the owner's login and whose `{document}` is the document's number, which it names at least once, as
@@ -202,18 +204,18 @@ settings; no other unit reads or writes the database, and no other unit writes a
 - **A document's folder** is the folder its settings lay out, the owner's login asked of the account service as
   the document is filed and its `/` within made a `_`; its file and every attachment stand in it as they do in
   a local folder.
-- **Every call goes through the node service** (docs/api.md, 「What this service calls」), made as the
-  document's owner. A file is written whole in one transfer: its bytes stream to the node's hub, the node's
-  agent weighs them and checks their digest and renames them into place only whole, replacing what stood; the
-  folders along the way are opened by one command in the node host's own shell before it. A read takes the
-  file's bytes back over the same road and cuts the stretch a range asks from them. Whether a file stands, with
-  its size and the moment it was written as its version, is one stat command; letting a folder go is one
-  removal command that takes everything under it, whether it stood or not.
-- **The node must be the document owner's own** and must let this service's caller: the node service judges
-  the caller's token, the node's callers and whose node it is, as it does for any command. A document with no
-  owner files nowhere at a synced place: every call names the person it is made for. Where the settings name no
-  node service, or the service or the node fails to answer, the call is refused as a failed upstream, saying
-  why.
+- **Every call goes through what fills `agency/machines`** (docs/api.md, 「What this service calls」), made as
+  the document's owner. A file is written whole in one transfer, renamed into place only whole, replacing what
+  stood; the folders along the way are opened by one command in the node host's own shell before it. A read
+  takes the file's bytes back over the same road and cuts the stretch a range asks from them. Whether a file
+  stands, with its size and the moment it was written as its version, is one stat command; letting a folder go
+  is one removal command that takes everything under it, whether it stood or not.
+- **The node must be the document owner's own** and must let this service's caller, which the filler judges as
+  it does for any command. A document with no owner files nowhere at a synced place: every call names the person
+  it is made for. Where the filler or the node fails to answer, the call is refused as a failed upstream,
+  saying why.
+- **With nothing filling the slot** the kind is not offered and cannot be newly chosen, and a document already
+  kept at such a place alone is refused, saying why.
 
 ## Filing a document
 
@@ -279,7 +281,7 @@ settings; no other unit reads or writes the database, and no other unit writes a
 
 - **A reference is a page a document refers to,** kept as a row with its address and title.
 - **A preview** is what the page declares for a link's card: its title, its description and its picture.
-  It is read through bmo-explorer's client, which checks the address and paces each host, for a caller who
+  It is read through what fills `web/link-preview`, for a caller who
   is not to reach the outside server itself.
 - **What is read is kept** under the file root: a preview for a week, a picture for a month, a failure for
   a day, and a read that ran out of time not at all. One read of an address runs at a time; a second
@@ -474,8 +476,8 @@ researched, summarised or reordered.
 - **The page is read after the caller is answered.** The import is `fetching` until it is `filed` with its
   document or `failed` with why; an import a stopped process left `fetching` is `failed` when the service
   starts again.
-- **The page is read as served,** through bmo-explorer's client: its markup, at most 512 KiB of it, after
-  every redirect. No script runs, so a page that draws itself with a script is read as its markup stands.
+- **The page is read as served,** through what fills `common/page`: its markup after every redirect. With the
+  slot empty an import is refused, and a document imported before reads as it did. No script runs, so a page that draws itself with a script is read as its markup stands.
 - **What is read:**
   - every link and picture address made absolute against the address the page was read at;
   - the title asked for, else the page's first `h1`, else its `title`, else its host;
@@ -770,10 +772,10 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
   to the document, the file's name and its download.
 - **The engine stands behind the service:** a browser reaches the engine's pages and the socket a file is worked
   over only through the service, as the console relays the service, and only the editor's own files and a file
-  of this service or of a listed host pass; the engine's administration does not. The engine fetches and saves the
+  of this service or of a filling host pass; the engine's administration does not. The engine fetches and saves the
   bytes on the service's own address, under the token alone.
-- **The engine serves other WOPI hosts:** the settings list each by name and address, and the service answers the
-  engine's page for a listed host's file, whose access, token and bytes stay with that host.
+- **The engine serves other WOPI hosts:** the services filling `common/office-files`, and the service answers the
+  engine's page for such a host's file, whose access, token and bytes stay with that host.
 - **An agent changes it the way a second person would:** its changes go through the engine as one more window on
   the file, at a cursor named for it, paced so each lands in sight, so a reader with the file open watches the
   cells, the words and the slides change as they are made, and the engine saves them as it saves a person's.
@@ -940,7 +942,7 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
   - A document without the label stands with no category badge, and is listed only while no category narrows
     the list.
 - **A document that lacks a part** is one carrying the label `pending`: what its filer has not yet given it,
-  its words separated by commas, such as the research unit's `korean`, `narration-ko`, `narration-en`, `review`
+  its words separated by commas, such as a research filer's `korean`, `narration-ko`, `narration-en`, `review`
   and `review-fixes` for a page it has not finished. The filer sets the label and takes it away once the part is
   given, so a document whole carries none. The label says what is missing and nothing of whether anybody is still
   at work on it, so the screens never show it as work going on.

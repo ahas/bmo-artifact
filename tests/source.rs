@@ -27,22 +27,13 @@ async fn a_reader_finds_resolves_and_reads_their_own_documents_and_nothing_of_an
     .call_with(Method::GET, "/links/find?kind=artifact&q=launch", None, &reader)
     .await;
   let resolved = service
-    .call_with(
-      Method::POST,
-      "/links/resolve",
-      Some(json!({ "refs": [mine, theirs] })),
-      &reader,
-    )
+    .call_with(Method::POST, "/links/resolve", Some(json!({ "refs": [mine, theirs] })), &reader)
     .await;
-  let read = service
-    .call_with(Method::GET, &format!("/links/read?ref={mine}"), None, &reader)
-    .await;
+  let read = service.call_with(Method::GET, &format!("/links/read?ref={mine}"), None, &reader).await;
   let unread = service
     .call_with(Method::GET, &format!("/links/read?ref={theirs}"), None, &reader)
     .await;
-  let nobody = service
-    .call_naming_no_owner(Method::GET, "/links/find?kind=artifact", None)
-    .await;
+  let nobody = service.call_naming_no_owner(Method::GET, "/links/find?kind=artifact", None).await;
 
   let refs: Vec<String> = found.json()["items"]
     .as_array()

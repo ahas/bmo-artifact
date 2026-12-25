@@ -767,7 +767,7 @@
             "type": "string"
           },
           "source": {
-            "description": "The file's WOPI address at a host `office.hosts` names.",
+            "description": "The file's WOPI address at a host filling `common/office-files`.",
             "type": "string"
           }
         },
@@ -2058,7 +2058,7 @@
     }
   },
   "info": {
-    "description": "Documents kept, searched and shared: records, learning books, imports and pages, each with its body, attachments, references and cover picture; share links that open a document for whoever holds the token; page imports read through bmo-explorer's client. The paths carry no prefix; whatever serves the service to a browser mounts it under its own.",
+    "description": "Documents kept, searched and shared: records, learning books, imports and pages, each with its body, attachments, references and cover picture; share links that open a document for whoever holds the token; page imports read through the tool host. The paths carry no prefix; whatever serves the service to a browser mounts it under its own.",
     "title": "bmo-artifact",
     "version": "0.0.0"
   },
@@ -4275,13 +4275,13 @@
                 }
               }
             },
-            "description": "Import a page: fetched through the explorer client and filed as a document."
+            "description": "Import a page: read by whatever fills common/page and filed as a document."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "Import a page: fetched through the explorer client and filed as a document.",
+        "summary": "Import a page: read by whatever fills common/page and filed as a document.",
         "tags": [
           "imports"
         ],
@@ -4680,13 +4680,13 @@
                 }
               }
             },
-            "description": "The office engine's page for a file of another WOPI host the settings list, which holds the file's access and token itself."
+            "description": "The office engine's page for a file of another WOPI host here, which holds the file's access and token itself."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The office engine's page for a file of another WOPI host the settings list, which holds the file's access and token itself.",
+        "summary": "The office engine's page for a file of another WOPI host here, which holds the file's access and token itself.",
         "tags": [
           "office"
         ],
@@ -4843,157 +4843,6 @@
           "not-found"
         ],
         "x-console": "open"
-      }
-    },
-    "/project-source/find": {
-      "get": {
-        "operationId": "findProjectSource",
-        "parameters": [
-          {
-            "description": "The kind of thing asked, `artifact`; any other finds nothing.",
-            "in": "query",
-            "name": "kind",
-            "required": false,
-            "schema": {
-              "description": "The kind of thing asked, `artifact`; any other finds nothing.",
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          },
-          {
-            "description": "The most answered, 1 to 50.",
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "description": "The most answered, 1 to 50.",
-              "format": "int64",
-              "type": [
-                "integer",
-                "null"
-              ]
-            }
-          },
-          {
-            "description": "The words a document's title, labels or body says.",
-            "in": "query",
-            "name": "q",
-            "required": false,
-            "schema": {
-              "description": "The words a document's title, labels or body says.",
-              "type": [
-                "string",
-                "null"
-              ]
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": true
-              }
-            },
-            "description": "The reader's documents saying the words, for a picker of links."
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "The reader's documents saying the words, for a picker of links.",
-        "tags": [
-          "project-source"
-        ],
-        "x-codes": [
-          "unauthorized",
-          "forbidden",
-          "bad-request",
-          "upstream-failed"
-        ],
-        "x-console": "closed"
-      }
-    },
-    "/project-source/read": {
-      "get": {
-        "operationId": "readProjectSource",
-        "parameters": [
-          {
-            "description": "The document's number, as text.",
-            "in": "query",
-            "name": "ref",
-            "required": false,
-            "schema": {
-              "description": "The document's number, as text.",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": true
-              }
-            },
-            "description": "A document's words as plain text, for an agent working from a link."
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "A document's words as plain text, for an agent working from a link.",
-        "tags": [
-          "project-source"
-        ],
-        "x-codes": [
-          "unauthorized",
-          "forbidden",
-          "not-found",
-          "upstream-failed"
-        ],
-        "x-console": "closed"
-      }
-    },
-    "/project-source/resolve": {
-      "post": {
-        "operationId": "resolveProjectSource",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SourceResolving"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": true
-              }
-            },
-            "description": "Each document as the reader may see it, for the items that link it."
-          },
-          "default": {
-            "$ref": "#/components/responses/Error"
-          }
-        },
-        "summary": "Each document as the reader may see it, for the items that link it.",
-        "tags": [
-          "project-source"
-        ],
-        "x-codes": [
-          "unauthorized",
-          "forbidden",
-          "bad-request",
-          "upstream-failed"
-        ],
-        "x-console": "closed"
       }
     },
     "/publications": {
@@ -6722,9 +6571,6 @@
       "name": "office"
     },
     {
-      "name": "project-source"
-    },
-    {
       "name": "publications"
     },
     {
@@ -6747,8 +6593,7 @@
     }
   ],
   "x-calls": [
-    "explorer",
-    "node",
+    "pocket",
     "web"
   ],
   "x-events": [

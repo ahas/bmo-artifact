@@ -61,8 +61,8 @@ pub fn offer() -> Result<Offer, String> {
       id: "artifact".to_owned(),
       default: SectionDefault::Read,
       writes: false,
-      // The drive's screen opens office files through here for a reader of files, and the organisation
-      // screen's storage tab is judged by the delegation chain alone.
+      // Another screen opens office files through here for a reader of files, and the organisation screen's
+      // storage tab is judged by the delegation chain alone.
       open: vec!["/office".to_owned(), "/storage".to_owned()],
     }),
     removal: Some("/accounts".to_owned()),

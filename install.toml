@@ -32,7 +32,7 @@ number = 3230
 name = "artifact.office"
 number = 3231
 
-# The service's token, kept at env/artifact.token, the file research and other callers read it from.
+# The service's token, kept at env/artifact.token, the file its callers read it from.
 [[token]]
 name = "artifact.service"
 file = "env/artifact.token"
@@ -53,8 +53,7 @@ default = "en"
 name = "bmo_artifact"
 
 # The release's settings.local.toml. The account service is bmo-web's server; a share link stands under the
-# console's public address, at the bundle's share page. `[office]` stays the last table of the text: another
-# unit appends `hosts.<name>` to it with a `[[line]]`, which lands at the file's end.
+# console's public address, at the bundle's share page.
 [[settings]]
 file = "env/artifact.toml"
 text = """
@@ -71,9 +70,6 @@ url = "postgres:///bmo_artifact?host={{postgres.host}}&port={{postgres.port}}"
 
 [files]
 root = "{{data_root}}/artifact/files"
-
-[explorer]
-data_root = "{{data_root}}"
 
 [accounts]
 address = "{{value.web.address}}"

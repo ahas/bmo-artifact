@@ -4,8 +4,8 @@
 
 用于保存、搜索和共享文档的单一服务，带有自己的 API。它管理记录、学习书、导入的网页和 HTML 页面，每份文档都有其文件、
 所引用的页面、共享链接，以及与之共享以供阅读的读者所在公司的成员。harness 通过 MCP 服务器 `bmo-artifact mcp` 和
-`bmo-artifact` 技能访问它，其他调用方则通过 HTTP API 和 Rust 客户端访问。它通过 bmo-explorer 的客户端读取网页，
-不调用其他任何单元。
+`bmo-artifact` 技能访问它，其他调用方则通过 HTTP API 和 Rust 客户端访问。它通过工具主机读取网页，
+仅通过其他服务所填补的插槽调用它们。
 
 ## 目录结构
 
@@ -27,7 +27,7 @@
 
 | 文档 | 内容 |
 |---|---|
-| `docs/api.md` | API：路由、事件、命令、客户端、MCP 工具以及对 bmo-explorer 的调用 |
+| `docs/api.md` | API：路由、事件、命令、客户端、MCP 工具以及它调用的对象 |
 | `docs/openapi.json` | 由代码生成的 OpenAPI 3.1 文档形式的 API |
 | `docs/artifact.md` | 文档的设计，由 API 访问、由布局安排 |
 | `docs/layout.md` | 布局、管道、控制台包、存储、版本、声明和检查 |

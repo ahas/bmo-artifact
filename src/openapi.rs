@@ -18,7 +18,7 @@ const SCHEMAS: &str = "/components/schemas";
 
 const DESCRIPTION: &str = "Documents kept, searched and shared: records, learning books, imports and pages, \
   each with its body, attachments, references and cover picture; share links that open a document for whoever \
-  holds the token; page imports read through bmo-explorer's client. The paths carry no prefix; whatever serves \
+  holds the token; page imports read through the tool host. The paths carry no prefix; whatever serves \
   the service to a browser mounts it under its own.";
 
 /// The service's OpenAPI document.
@@ -92,7 +92,7 @@ pub fn openapi() -> Value {
     "security": [{ "bearer": [] }],
     "x-layer": "upstream",
     "x-stage": 3,
-    "x-calls": ["explorer", "node", "web"],
+    "x-calls": ["pocket", "web"],
     "x-harness": { "plugin": "bmo-artifact", "mcp": "bmo-artifact mcp", "entry": ENTRY },
     "tags": tags.iter().map(|tag| json!({ "name": tag })).collect::<Vec<_>>(),
     "paths": paths,

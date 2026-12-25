@@ -2,9 +2,10 @@
 //! synced place"; `docs/api.md`, "Storage places"): the local place written, read in a range and let go of; a
 //! storage value judged by the kind it names; a document of an owner whose chain names a SharePoint library
 //! filed, read, attached to in one call and through an upload session, read in a range and let go of there,
-//! through stand-ins of the account service, the page token road and Microsoft Graph; a document of an owner
+//! through stand-ins of the account service, the filler of the person tokens' slot and Microsoft Graph; a document of an owner
 //! whose chain names a synced folder on a node filed, written whole by one transfer, read in a range, replaced
-//! and let go of there, through a stand-in of the node service; a filing refused whole where no token is lent;
+//! and let go of there, through a stand-in of the filler of the machines' slot; a filing refused whole where no token is lent; a kind of
+//! place whose slot nothing fills, which is not offered and takes no document;
 //! and a link's storage value judged and written on the chain in the caller's name.
 
 use crate::support;
@@ -14,13 +15,13 @@ use std::sync::{Arc, Mutex};
 
 use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
-use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{any, get, post, put};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use bmo_artifact::filled::{MACHINES, PERSON_TOKENS};
 use bmo_artifact::places::local::LocalPlace;
 use bmo_artifact::places::{Place, judged, range_of};
 use serde_json::{Value, json};
@@ -33,10 +34,8 @@ const LOGIN: &str = "kim";
 /// The company the owner stands in, and the unit under it they stand in.
 const COMPANY: i64 = 10;
 const TEAM: i64 = 11;
-/// The key the service calls under, where a test gives it one.
+/// The key the service calls under.
 const SERVICE_KEY: &str = "artifact-key";
-/// The caller token the service presents on the page token road.
-const CALLER: &str = "artifact-caller";
 
 fn library_value() -> Value {
   json!({ "place": "sharepoint", "site": "site-1", "drive": "drive-1", "folder": "04. BMO_ARTIFACT/{login}/{document}" })
@@ -52,6 +51,8 @@ struct Chain {
   writes: Mutex<Vec<(String, String, String, Value)>>,
   /// Each delegation written: the link and what it was set to.
   delegations: Mutex<Vec<(String, Value)>>,
+  /// The keys and the attached services the stand-in answers beside the setting.
+  directory: Arc<Directory>,
 }
 
 fn admitted(headers: &HeaderMap) -> bool {
@@ -193,13 +194,13 @@ async fn chain_listening(chain: &Arc<Chain>) -> String {
     .route("/chain/kinds/{key}/links/{link}", get(read_entry))
     .route("/chain/kinds/{key}/links/{link}/delegation", put(write_delegation))
     .with_state(Arc::clone(chain))
-    .merge(Arc::new(Directory::default()).relation_routes());
+    .merge(chain.directory.relation_routes());
 
   tokio::spawn(async move { axum::serve(listener, router).await });
   address
 }
 
-/// What the stand-in of Microsoft Graph and the page token road holds: the library's files by their path in it,
+/// What the stand-in of Microsoft Graph and the token lender holds: the library's files by their path in it,
 /// the upload sessions open, the tokens lent and the parts uploaded.
 #[derive(Default)]
 struct Microsoft {
@@ -208,10 +209,6 @@ struct Microsoft {
   lent: Mutex<Vec<i64>>,
   parts: Mutex<usize>,
   down: Mutex<bool>,
-  /// The bearer of each call made on the page token road.
-  borrowed_with: Mutex<Vec<String>>,
-  /// The unit key the page token road admits beside the caller token; none where it takes no key.
-  admits_key: Mutex<Option<String>>,
   /// Where the stand-in listens, which an upload session's address stands under.
   address: Mutex<String>,
 }
@@ -221,16 +218,13 @@ async fn page_token(
   headers: HeaderMap,
   Json(asked): Json<Value>,
 ) -> Response {
-  let bearer = said(&headers, "authorization");
-  let key = microsoft.admits_key.lock().expect("the key").clone();
+  assert_eq!(
+    said(&headers, "authorization"),
+    format!("Bearer {SERVICE_KEY}"),
+    "a token is asked under the service's key"
+  );
 
-  microsoft.borrowed_with.lock().expect("the bearers").push(bearer.clone());
-
-  if bearer != format!("Bearer {CALLER}") && key.is_none_or(|key| bearer != format!("Bearer {key}")) {
-    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
-  }
-
-  if *microsoft.down.lock().expect("the road") {
+  if *microsoft.down.lock().expect("the lender") {
     return refused(StatusCode::SERVICE_UNAVAILABLE, "not-ready");
   }
 
@@ -385,28 +379,27 @@ async fn microsoft_listening(microsoft: &Arc<Microsoft>) -> String {
   address
 }
 
-// The service over the stand-ins, its chain naming the library for the owner.
-async fn over_a_library() -> (Service, Arc<Chain>, Arc<Microsoft>) {
-  over_a_library_under(None).await
+// The service over the stand-ins under its key, its chain naming this setting for the owner.
+async fn over_the_stand_ins(chain: &Arc<Chain>, settings: &[(&str, String)]) -> Service {
+  let accounts = chain_listening(chain).await;
+
+  chain.directory.key(SERVICE_KEY, "artifact");
+  Service::with_settings_under(&accounts, settings, SERVICE_KEY).await
 }
 
-async fn over_a_library_under(key: Option<&str>) -> (Service, Arc<Chain>, Arc<Microsoft>) {
+// The service over the stand-ins, its chain naming the library for the owner.
+async fn over_a_library() -> (Service, Arc<Chain>, Arc<Microsoft>) {
   let chain = Arc::new(Chain::default());
 
   *chain.value.lock().expect("the value") = Some(library_value());
 
-  let accounts = chain_listening(&chain).await;
   let microsoft = Arc::new(Microsoft::default());
   let graph = microsoft_listening(&microsoft).await;
-  let settings = [
-    ("BMO_ARTIFACT_SHAREPOINT__GRAPH", graph.clone()),
-    ("BMO_ARTIFACT_SHAREPOINT__TOKENS", graph),
-    ("BMO_ARTIFACT_SHAREPOINT__TOKEN", CALLER.to_owned()),
-  ];
-  let service = match key {
-    Some(key) => Service::with_settings_under(&accounts, &settings, key).await,
-    None => Service::with_settings(&accounts, &settings).await,
-  };
+
+  chain.directory.fill("tester", &graph, PERSON_TOKENS);
+  chain.directory.fill("tester", &graph, MACHINES);
+
+  let service = over_the_stand_ins(&chain, &[("BMO_ARTIFACT_SHAREPOINT__GRAPH", graph)]).await;
 
   (service, chain, microsoft)
 }
@@ -594,39 +587,10 @@ async fn a_document_of_an_owner_whose_chain_names_a_library_is_kept_and_read_the
 }
 
 #[tokio::test]
-async fn a_page_token_is_asked_under_the_service_s_key_and_under_the_caller_token_where_refused() {
-  let keyed = format!("Bearer {SERVICE_KEY}");
-  let caller = format!("Bearer {CALLER}");
-
-  for (admits_key, asked) in [(true, vec![keyed.clone()]), (false, vec![keyed.clone(), caller.clone()])] {
-    let (service, _chain, microsoft) = over_a_library_under(Some(SERVICE_KEY)).await;
-
-    *microsoft.admits_key.lock().expect("the key") = admits_key.then(|| SERVICE_KEY.to_owned());
-
-    let made = service
-      .call_with(
-        Method::POST,
-        "/documents",
-        Some(json!({ "kind": "record", "title": "Keyed", "body": "Words.", "actorName": "tester", "labels": {} })),
-        &as_owner(),
-      )
-      .await;
-
-    assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
-    assert_eq!(
-      *microsoft.borrowed_with.lock().expect("the bearers"),
-      asked,
-      "admits the key: {admits_key}"
-    );
-    assert_eq!(*microsoft.lent.lock().expect("the tokens"), vec![7]);
-  }
-}
-
-#[tokio::test]
 async fn a_filing_no_token_is_lent_for_leaves_nothing() {
   let (service, _chain, microsoft) = over_a_library().await;
 
-  *microsoft.down.lock().expect("the road") = true;
+  *microsoft.down.lock().expect("the lender") = true;
 
   let made = service
     .call_with(
@@ -766,14 +730,12 @@ async fn the_storage_tabs_routes_read_and_change_a_link_for_its_head_alone() {
 
 /// The node a synced value names.
 const NODE: &str = "node-a";
-/// The token the node service's own reads are asked with on the stand-in.
-const NODE_TOKEN: &str = "node-service";
 
 fn synced_value() -> Value {
   json!({ "place": "sync", "node": NODE, "folder": "/OneDrive/Docs/{login}/{document}" })
 }
 
-/// What the stand-in of the node service holds: the files on the node by their path, the commands it was
+/// What the stand-in of the machines' slot holds: the files on the node by their path, the commands it was
 /// made, the transfers it carried, and the moment each file was last written.
 #[derive(Default)]
 struct Machine {
@@ -784,23 +746,11 @@ struct Machine {
   uploads: Mutex<Vec<(String, u64, String)>>,
   /// Where set, the node answers a folder opening as ended otherwise.
   refuses: Mutex<bool>,
-  /// The path of each call made under the service's key, which the stand-in takes none of.
-  keyed: Mutex<Vec<String>>,
 }
 
-async fn refusing_keys(State(machine): State<Arc<Machine>>, request: Request, next: Next) -> Response {
-  if admitted_node(request.headers(), SERVICE_KEY) {
-    machine.keyed.lock().expect("the keyed calls").push(request.uri().path().to_owned());
-
-    return refused(StatusCode::FORBIDDEN, "forbidden");
-  }
-
-  next.run(request).await
-}
-
-fn admitted_node(headers: &HeaderMap, token: &str) -> bool {
+fn admitted_node(headers: &HeaderMap) -> bool {
   headers.get(header::AUTHORIZATION).and_then(|value| value.to_str().ok())
-    == Some(format!("Bearer {token}").as_str())
+    == Some(format!("Bearer {SERVICE_KEY}").as_str())
 }
 
 // The path a command between single quotes acts on, as the synced place writes them.
@@ -811,27 +761,14 @@ fn quoted(command: &str) -> String {
   )
 }
 
-async fn node_target(
-  State(machine): State<Arc<Machine>>,
-  headers: HeaderMap,
-  Path(name): Path<String>,
-) -> Response {
-  assert!(admitted_node(&headers, NODE_TOKEN), "whose host a node is is its service's own read");
+async fn node_target(headers: HeaderMap, Path(name): Path<String>) -> Response {
+  assert!(admitted_node(&headers), "a target is read under the service's key");
 
   if name != NODE {
     return refused(StatusCode::NOT_FOUND, "not-found");
   }
 
-  let _ = machine;
-
-  Json(json!({
-    "nodeName": NODE,
-    "kind": "hub",
-    "shell": "posix",
-    "sshOptions": [],
-    "sshArgs": [],
-  }))
-  .into_response()
+  Json(json!({ "nodeName": NODE, "kind": "hub", "shell": "posix" })).into_response()
 }
 
 async fn node_run(
@@ -840,7 +777,7 @@ async fn node_run(
   headers: HeaderMap,
   Json(asked): Json<Value>,
 ) -> Response {
-  assert!(admitted_node(&headers, CALLER), "a run is made with the caller's own token");
+  assert!(admitted_node(&headers), "a run is made under the service's key");
   assert_eq!(name, NODE);
   assert_eq!(asked["account"], OWNER, "every command is made as the document's owner");
 
@@ -902,7 +839,7 @@ async fn node_upload(
   Query(asked): Query<HashMap<String, String>>,
   body: Bytes,
 ) -> Response {
-  assert!(admitted_node(&headers, CALLER), "a transfer is made with the caller's own token");
+  assert!(admitted_node(&headers), "a transfer is made under the service's key");
   assert_eq!(name, NODE);
   assert_eq!(asked.get("account").map(String::as_str), Some(OWNER));
 
@@ -942,7 +879,7 @@ async fn node_download(
   headers: HeaderMap,
   Query(asked): Query<HashMap<String, String>>,
 ) -> Response {
-  assert!(admitted_node(&headers, CALLER));
+  assert!(admitted_node(&headers));
   assert_eq!(name, NODE);
   assert_eq!(asked.get("account").map(String::as_str), Some(OWNER));
 
@@ -962,7 +899,6 @@ async fn node_listening(machine: &Arc<Machine>) -> String {
     .route("/nodes/{nodeName}/runs", post(node_run))
     .route("/nodes/{nodeName}/file", post(node_upload).get(node_download))
     .layer(DefaultBodyLimit::disable())
-    .layer(from_fn_with_state(Arc::clone(machine), refusing_keys))
     .with_state(Arc::clone(machine));
 
   tokio::spawn(async move { axum::serve(listener, router).await });
@@ -971,57 +907,17 @@ async fn node_listening(machine: &Arc<Machine>) -> String {
 
 // The service over the stand-ins, its chain naming the synced folder for the owner.
 async fn over_a_node() -> (Service, Arc<Chain>, Arc<Machine>) {
-  over_a_node_under(None).await
-}
-
-async fn over_a_node_under(key: Option<&str>) -> (Service, Arc<Chain>, Arc<Machine>) {
   let chain = Arc::new(Chain::default());
 
   *chain.value.lock().expect("the value") = Some(synced_value());
 
-  let accounts = chain_listening(&chain).await;
   let machine = Arc::new(Machine::default());
-  let node = node_listening(&machine).await;
-  let settings = [
-    ("BMO_ARTIFACT_NODE__ADDRESS", node.clone()),
-    ("BMO_ARTIFACT_NODE__TOKEN", NODE_TOKEN.to_owned()),
-    ("BMO_ARTIFACT_NODE__CALLER_TOKEN", CALLER.to_owned()),
-  ];
-  let service = match key {
-    Some(key) => Service::with_settings_under(&accounts, &settings, key).await,
-    None => Service::with_settings(&accounts, &settings).await,
-  };
+
+  chain.directory.fill("tester", &node_listening(&machine).await, MACHINES);
+
+  let service = over_the_stand_ins(&chain, &[]).await;
 
   (service, chain, machine)
-}
-
-#[tokio::test]
-async fn a_synced_place_asks_the_node_under_the_service_s_key_and_under_the_old_tokens_where_refused() {
-  let (service, _chain, machine) = over_a_node_under(Some(SERVICE_KEY)).await;
-  let made = service
-    .call_with(
-      Method::POST,
-      "/documents",
-      Some(json!({ "kind": "record", "title": "Keyed", "body": "Words kept on the node.", "actorName": "tester", "labels": {} })),
-      &as_owner(),
-    )
-    .await;
-
-  assert_eq!(made.status, StatusCode::CREATED, "{}", made.json());
-  assert_eq!(
-    machine.uploads.lock().expect("the uploads").len(),
-    1,
-    "the file went under the old token"
-  );
-
-  let keyed = machine.keyed.lock().expect("the keyed calls");
-
-  for path in ["target", "runs", "file"] {
-    assert!(
-      keyed.iter().any(|call| call.ends_with(path)),
-      "{path} was asked under the key: {keyed:?}"
-    );
-  }
 }
 
 #[test]
@@ -1244,4 +1140,50 @@ async fn a_units_document_is_placed_by_the_setting_resolved_at_the_unit() {
     microsoft.files.lock().expect("the files").is_empty(),
     "nothing was written to the library"
   );
+}
+
+#[tokio::test]
+async fn with_no_slot_filled_the_default_place_keeps_documents_and_a_library_takes_none() {
+  let chain = Arc::new(Chain::default());
+
+  *chain.value.lock().expect("the value") = Some(library_value());
+
+  let service = over_the_stand_ins(&chain, &[]).await;
+  let filed =
+    json!({ "kind": "record", "title": "Here", "body": "Words.", "actorName": "tester", "labels": {} });
+  let kept = service
+    .call_with(Method::POST, "/documents", Some(filed.clone()), &[("owner-key", "8")])
+    .await;
+
+  assert_eq!(kept.status, StatusCode::CREATED, "{}", kept.json());
+
+  let id = kept.json()["id"].as_i64().expect("an id");
+  let content = service
+    .call_with(Method::GET, &format!("/documents/{id}/content"), None, &[("owner-key", "8")])
+    .await;
+
+  assert_eq!((content.status, content.bytes.as_slice()), (StatusCode::OK, b"Words.".as_slice()));
+
+  let refused = service.call_with(Method::POST, "/documents", Some(filed), &as_owner()).await;
+
+  assert_eq!(refused.status, StatusCode::BAD_GATEWAY, "{}", refused.json());
+
+  let places = service.call(Method::GET, "/storage-places", None).await;
+
+  assert_eq!(places.json()["places"].as_array().map(Vec::len), Some(1), "{}", places.json());
+
+  for value in [library_value(), synced_value()] {
+    let written = service
+      .call_with(
+        Method::PUT,
+        &format!("/storage/unit:{COMPANY}"),
+        Some(json!({ "value": value })),
+        &as_owner(),
+      )
+      .await;
+
+    assert_eq!(written.status, StatusCode::BAD_REQUEST, "{}", written.json());
+  }
+
+  assert!(chain.writes.lock().expect("the writes").is_empty());
 }

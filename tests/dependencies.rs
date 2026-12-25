@@ -25,16 +25,15 @@ const BASE_LIBRARIES: [&str; 7] = [
 
 /// The units this service calls, each reached through its published client crate taken from its checkout
 /// beside this one (`docs/api.md`, "What this service calls").
-const CALLED_UNITS: [&str; 3] = ["bmo-explorer", "bmo-node-client", "bmo-web-client"];
+const CALLED_UNITS: [&str; 2] = ["bmo-pocket-client", "bmo-web-client"];
 
 /// The packages taken from their checkouts beside this repository's, each by the path it is taken from: the
 /// called units' clients, bmo-chat's console face and chain client and the base's attach and transport crates.
-const FROM_CHECKOUTS: [(&str, &str); 7] = [
+const FROM_CHECKOUTS: [(&str, &str); 6] = [
   ("bmo-chain", "../../base/chat/chain"),
   ("bmo-app-attach", "../../base/app-sdk/crates/attach"),
   ("bmo-app-transport", "../../base/app-sdk/crates/transport"),
-  ("bmo-explorer", "../explorer"),
-  ("bmo-node-client", "../node/crates/client"),
+  ("bmo-pocket-client", "../pocket/client"),
   ("bmo-web-client", "../web/server/client"),
   ("bmo-console-face", "../../base/chat/console-face"),
 ];

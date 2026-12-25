@@ -119,7 +119,7 @@ impl Route for MakeImport {
     Operation {
       id: "createImports",
       tag: "imports",
-      summary: "Import a page: fetched through the explorer client and filed as a document.",
+      summary: "Import a page: read by whatever fills common/page and filed as a document.",
       parameters: Vec::new(),
       body: json_body::<ImportInput>(generator),
       answers: vec![(201, json_answer::<Import>(generator))],

@@ -40,10 +40,8 @@ bmo-chain = { path = "../../base/chat/chain" }
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport", features = ["serve"] }
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console contract.
 bmo-console-face = { path = "../../base/chat/console-face" }
-# The page reader an import and a reference's preview read through: bmo-explorer's published client.
-bmo-explorer = { path = "../explorer" }
-# The node service a synced place commands and carries files through: bmo-node's published client.
-bmo-node-client = { path = "../node/crates/client" }
+# The tool host's control socket, which an import and a reference's preview read the web through.
+bmo-pocket-client = { path = "../pocket/client" }
 # The account service a reader's unit and a share's company are asked of: bmo-web's published client.
 bmo-web-client = { path = "../web/server/client" }
 chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
@@ -104,6 +102,8 @@ thiserror = "2.0.21"
 tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
 # The office engine's socket a browser's is handed on to.
 tokio-tungstenite = "0.29.0"
+# A settings file rewritten without the keys a release no longer reads, its comments as they stood.
+toml_edit = { version = "0.22.27", default-features = false, features = ["parse", "display"] }
 # The relations this service declares, read from `relations.toml`.
 toml = { version = "0.8.23", default-features = false, features = ["parse"] }
 # A kept file's name in its composed form.

@@ -1,7 +1,7 @@
 //! How the office engine is started (`docs/artifact.md`, "Office files"): its pinned container on the host's
 //! network, listening on the loopback address at the port the settings' engine address names, answering under the
 //! path the settings' office address names, framed only by that address's origin, and reading files only from this
-//! service and the other hosts the settings list.
+//! service and the hosts filling `common/office-files`.
 
 use url::Url;
 
@@ -13,7 +13,7 @@ pub const CONTAINER: &str = "bmo-artifact-office";
 
 /// The port the engine listens on where its address names none.
 /// The `docker` arguments that run the engine the settings name, or why they name none.
-pub fn arguments(settings: &Settings) -> Result<Vec<String>, String> {
+pub fn arguments(settings: &Settings, hosts: &[String]) -> Result<Vec<String>, String> {
   let office = &settings.office;
   let engine = Url::parse(office.engine.trim())
     .map_err(|why| format!("office.engine is no address ({why}); the settings name no office engine"))?;
@@ -43,7 +43,7 @@ pub fn arguments(settings: &Settings) -> Result<Vec<String>, String> {
     format!("aliasgroup1={callback}"),
   ];
 
-  for (group, host) in (2..).zip(office.host_addresses()) {
+  for (group, host) in (2..).zip(hosts) {
     arguments.extend(["--env".into(), format!("aliasgroup{group}={host}")]);
   }
 

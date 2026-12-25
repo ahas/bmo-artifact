@@ -498,7 +498,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import a page: fetched through the explorer client and filed as a document. */
+        /** Import a page: read by whatever fills common/page and filed as a document. */
         post: operations["createImports"];
         delete?: never;
         options?: never;
@@ -635,7 +635,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The office engine's page for a file of another WOPI host the settings list, which holds the file's access and token itself. */
+        /** The office engine's page for a file of another WOPI host here, which holds the file's access and token itself. */
         post: operations["openOfficeHosted"];
         delete?: never;
         options?: never;
@@ -688,57 +688,6 @@ export interface paths {
         get: operations["readPlayer"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-source/find": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The reader's documents saying the words, for a picker of links. */
-        get: operations["findProjectSource"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-source/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** A document's words as plain text, for an agent working from a link. */
-        get: operations["readProjectSource"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/project-source/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Each document as the reader may see it, for the items that link it. */
-        post: operations["resolveProjectSource"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1456,7 +1405,7 @@ export interface components {
             language?: string | null;
             /** @description The file's name, whose extension says which of the engine's pages opens it. */
             name: string;
-            /** @description The file's WOPI address at a host `office.hosts` names. */
+            /** @description The file's WOPI address at a host filling `common/office-files`. */
             source: string;
         };
         /** @description The engine's page for another host's file, which a browser posts that host's token to. */
@@ -2995,7 +2944,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Import a page: fetched through the explorer client and filed as a document. */
+            /** @description Import a page: read by whatever fills common/page and filed as a document. */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -3215,7 +3164,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The office engine's page for a file of another WOPI host the settings list, which holds the file's access and token itself. */
+            /** @description The office engine's page for a file of another WOPI host here, which holds the file's access and token itself. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -3296,83 +3245,6 @@ export interface operations {
                 };
                 content: {
                     "text/javascript": string;
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    findProjectSource: {
-        parameters: {
-            query?: {
-                /** @description The kind of thing asked, `artifact`; any other finds nothing. */
-                kind?: string | null;
-                /** @description The most answered, 1 to 50. */
-                limit?: number | null;
-                /** @description The words a document's title, labels or body says. */
-                q?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The reader's documents saying the words, for a picker of links. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    readProjectSource: {
-        parameters: {
-            query?: {
-                /** @description The document's number, as text. */
-                ref?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A document's words as plain text, for an agent working from a link. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            default: components["responses"]["Error"];
-        };
-    };
-    resolveProjectSource: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SourceResolving"];
-            };
-        };
-        responses: {
-            /** @description Each document as the reader may see it, for the items that link it. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             default: components["responses"]["Error"];

@@ -14,6 +14,7 @@ use axum::extract::ws::{self, WebSocket, WebSocketUpgrade};
 use axum::http::{Method, StatusCode};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use bmo_artifact::filled::{Filled, OFFICE_FILES};
 use bmo_artifact::links;
 use bmo_artifact::office::access::{Access, AccessKey};
 use bmo_artifact::office::discovery::Discovery;
@@ -21,10 +22,10 @@ use bmo_artifact::office::editor::{admitted, socket_file};
 use bmo_artifact::office::steps::{Cell, checked};
 use bmo_artifact::office::{Office, engine, modified_time};
 use bmo_artifact::readings::now_seconds;
-use bmo_artifact::settings::Settings;
+use bmo_artifact::settings::{Accounts, Settings};
 use bmo_artifact::wire::OfficeStep;
 use serde_json::{Value, json};
-use support::accounts::Directory;
+use support::accounts::{ACCOUNTS_TOKEN, Directory};
 use support::service::{CALLER, COMPANY, Service};
 use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 
@@ -32,7 +33,7 @@ use tokio_tungstenite::tungstenite::client::IntoClientRequest;
 const ROOT: &str = "/bmo/api/artifact/office/editor";
 const PUBLIC: &str = "https://console.invalid/bmo/api/artifact/office/editor";
 const CALLBACK: &str = "http://127.0.0.1:3230";
-// Another WOPI host the settings list.
+// Another WOPI host filling the slot of office files.
 const HOST: &str = "http://127.0.0.1:3290";
 
 // What an engine offers: a word processor's file changed in place, an old presentation shown alone, and a text
@@ -47,20 +48,12 @@ const DISCOVERY: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 </net-zone></wopi-discovery>"#;
 
 fn settings(engine: &str, address: &str) -> Settings {
-  settings_listing(engine, address, &[])
-}
-
-fn settings_listing(engine: &str, address: &str, hosts: &[(&str, &str)]) -> Settings {
-  let mut environment = HashMap::from([
+  let environment = HashMap::from([
     ("BMO_ARTIFACT_OFFICE__ENGINE".to_owned(), engine.to_owned()),
     ("BMO_ARTIFACT_OFFICE__ADDRESS".to_owned(), address.to_owned()),
     ("BMO_ARTIFACT_OFFICE__CALLBACK".to_owned(), CALLBACK.to_owned()),
     ("BMO_ARTIFACT_SERVER__TOKEN".to_owned(), support::service::TOKEN.to_owned()),
   ]);
-
-  for (name, host) in hosts {
-    environment.insert(format!("BMO_ARTIFACT_OFFICE__HOSTS__{name}"), (*host).to_owned());
-  }
 
   Settings::read(Path::new(support::ROOT), Some(environment)).expect("the settings read")
 }
@@ -111,37 +104,55 @@ fn a_token_opens_its_file_until_it_ends_and_nothing_once_forged() {
   assert_eq!(key.opened(&String::from_utf8(forged).expect("text"), 999), None);
 }
 
-#[test]
-fn only_the_editor_and_this_services_own_files_are_let_through() {
-  let office = Office::new(&settings("http://127.0.0.1:9980", PUBLIC)).expect("the office stands");
+// The office over these settings with `HOST` filling the slot of office files, where `filled`.
+async fn office(settings: &Settings, filled: bool) -> Office {
+  let directory = Arc::new(Directory::default());
+
+  if filled {
+    directory.fill("tester", &format!("{HOST}/"), OFFICE_FILES);
+  }
+
+  let accounts = Accounts {
+    address: directory.listening().await,
+    token: ACCOUNTS_TOKEN.to_owned(),
+  };
+
+  Office::new(settings, Filled::new(&accounts, Some("artifact-key"))).expect("the office stands")
+}
+
+#[tokio::test]
+async fn only_the_editor_and_this_services_own_files_are_let_through() {
+  let office = office(&settings("http://127.0.0.1:9980", PUBLIC), false).await;
   let own = urlencoding(&format!("{CALLBACK}/wopi/documents/4/attachments/9"));
   let foreign = urlencoding("http://elsewhere.invalid/wopi/documents/4/attachments/9");
 
-  assert!(admitted(&office, "browser/abc/cool.html", None));
-  assert!(!admitted(&office, "browser/abc/admin/admin.html", None));
-  assert!(!admitted(&office, "browser/abc/%2e%2e/etc", None));
-  assert!(!admitted(&office, "browser", None));
-  assert!(!admitted(&office, "hosting/discovery", None));
-  assert!(admitted(&office, &format!("cool/{own}/ws"), None));
-  assert!(!admitted(&office, &format!("cool/{foreign}/ws"), None));
+  assert!(admitted(&office, "browser/abc/cool.html", None).await);
+  assert!(!admitted(&office, "browser/abc/admin/admin.html", None).await);
+  assert!(!admitted(&office, "browser/abc/%2e%2e/etc", None).await);
+  assert!(!admitted(&office, "browser", None).await);
+  assert!(!admitted(&office, "hosting/discovery", None).await);
+  assert!(admitted(&office, &format!("cool/{own}/ws"), None).await);
+  assert!(!admitted(&office, &format!("cool/{foreign}/ws"), None).await);
   // The engine's first socket and its clipboard name the file in the query.
-  assert!(admitted(&office, "cool/ws", Some(&format!("WOPISrc={own}&compat="))));
-  assert!(admitted(&office, "cool/clipboard", Some(&format!("WOPISrc={own}"))));
-  assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={foreign}"))));
-  assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={own}&WOPISrc={foreign}"))));
-  assert!(!admitted(&office, "cool/ws", None));
-  assert!(!admitted(&office, "cool/adminws", Some(&format!("WOPISrc={own}"))));
-  assert!(!admitted(&office, "cool/convert-to", Some(&format!("WOPISrc={own}"))));
+  assert!(admitted(&office, "cool/ws", Some(&format!("WOPISrc={own}&compat="))).await);
+  assert!(admitted(&office, "cool/clipboard", Some(&format!("WOPISrc={own}"))).await);
+  assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={foreign}"))).await);
+  assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={own}&WOPISrc={foreign}"))).await);
+  assert!(!admitted(&office, "cool/ws", None).await);
+  assert!(!admitted(&office, "cool/adminws", Some(&format!("WOPISrc={own}"))).await);
+  assert!(!admitted(&office, "cool/convert-to", Some(&format!("WOPISrc={own}"))).await);
 }
 
-#[test]
-fn a_listed_hosts_files_are_let_through_and_counted_as_no_window_of_this_service() {
-  let listing = settings_listing("http://127.0.0.1:9980", PUBLIC, &[("TESTER", &format!("{HOST}/"))]);
-  let office = Office::new(&listing).expect("the office stands");
+#[tokio::test]
+async fn a_filling_hosts_files_are_let_through_and_an_unfilled_address_is_refused() {
+  let listing = settings("http://127.0.0.1:9980", PUBLIC);
+  let unfilled = office(&listing, false).await;
+  let office = office(&listing, true).await;
   let listed = urlencoding(&format!("{HOST}/wopi/files/abc"));
 
-  assert!(admitted(&office, &format!("cool/{listed}/ws"), None));
-  assert!(admitted(&office, "cool/ws", Some(&format!("WOPISrc={listed}"))));
+  assert!(admitted(&office, &format!("cool/{listed}/ws"), None).await);
+  assert!(admitted(&office, "cool/ws", Some(&format!("WOPISrc={listed}"))).await);
+  assert!(!admitted(&unfilled, &format!("cool/{listed}/ws"), None).await);
   assert!(socket_file(&office, &format!("cool/{listed}/ws"), None).is_none());
 
   for unlisted in [
@@ -151,11 +162,11 @@ fn a_listed_hosts_files_are_let_through_and_counted_as_no_window_of_this_service
   ] {
     let source = urlencoding(&unlisted);
 
-    assert!(!admitted(&office, &format!("cool/{source}/ws"), None), "{unlisted}");
-    assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={source}"))), "{unlisted}");
+    assert!(!admitted(&office, &format!("cool/{source}/ws"), None).await, "{unlisted}");
+    assert!(!admitted(&office, "cool/ws", Some(&format!("WOPISrc={source}"))).await, "{unlisted}");
   }
 
-  let arguments = engine::arguments(&listing).expect("arguments");
+  let arguments = engine::arguments(&listing, &[HOST.to_owned()]).expect("arguments");
 
   assert!(arguments.contains(&format!("aliasgroup1={CALLBACK}")), "{arguments:?}");
   assert!(arguments.contains(&format!("aliasgroup2={HOST}")), "{arguments:?}");
@@ -167,7 +178,7 @@ fn urlencoding(text: &str) -> String {
 
 #[test]
 fn the_engine_runs_under_the_public_path_framed_by_its_origin_and_reading_only_this_service() {
-  let arguments = engine::arguments(&settings("http://127.0.0.1:3231", PUBLIC)).expect("arguments");
+  let arguments = engine::arguments(&settings("http://127.0.0.1:3231", PUBLIC), &[]).expect("arguments");
 
   for expected in [
     "--network",
@@ -183,16 +194,17 @@ fn the_engine_runs_under_the_public_path_framed_by_its_origin_and_reading_only_t
   }
 
   assert!(arguments.contains(&format!("aliasgroup1={CALLBACK}")));
-  assert!(engine::arguments(&settings("http://127.0.0.1:3231", "")).is_err());
+  assert!(engine::arguments(&settings("http://127.0.0.1:3231", ""), &[]).is_err());
 }
 
 #[test]
 fn an_engine_address_with_no_port_and_no_known_scheme_is_refused_naming_it() {
-  let refused = engine::arguments(&settings("engine://tester", PUBLIC)).expect_err("no port to run on");
+  let refused =
+    engine::arguments(&settings("engine://tester", PUBLIC), &[]).expect_err("no port to run on");
 
   assert!(refused.contains("engine://tester"), "{refused}");
   assert!(
-    engine::arguments(&settings("http://tester", PUBLIC))
+    engine::arguments(&settings("http://tester", PUBLIC), &[])
       .expect("http has a port")
       .contains(&"--port=80".to_owned())
   );
@@ -200,7 +212,7 @@ fn an_engine_address_with_no_port_and_no_known_scheme_is_refused_naming_it() {
 
 #[test]
 fn an_engine_named_with_no_public_address_does_not_stand() {
-  assert!(Office::new(&settings("http://127.0.0.1:9980", "")).is_err());
+  assert!(Office::new(&settings("http://127.0.0.1:9980", ""), Filled::default()).is_err());
 }
 
 // A stand-in engine answering its discovery and its editor's page under the root, every path it is asked written
@@ -251,14 +263,17 @@ async fn service_naming(engine: &str, full_name: Option<&str>) -> Service {
     directory.full_name(CALLER, name);
   }
 
-  Service::with_settings(
+  directory.key("artifact-key", "artifact");
+  directory.fill("tester", HOST, OFFICE_FILES);
+
+  Service::with_settings_under(
     &directory.listening().await,
     &[
       ("BMO_ARTIFACT_OFFICE__ENGINE", engine.to_owned()),
       ("BMO_ARTIFACT_OFFICE__ADDRESS", PUBLIC.to_owned()),
       ("BMO_ARTIFACT_OFFICE__CALLBACK", CALLBACK.to_owned()),
-      ("BMO_ARTIFACT_OFFICE__HOSTS__TESTER", HOST.to_owned()),
     ],
+    "artifact-key",
   )
   .await
 }
@@ -439,7 +454,7 @@ async fn a_file_opened_in_the_engine_is_read_and_saved_over_wopi_under_its_token
 }
 
 #[tokio::test]
-async fn a_listed_hosts_file_is_answered_the_engines_page_and_no_others() {
+async fn a_filling_hosts_file_is_answered_the_engines_page_and_no_others() {
   let service = service_with_engine(&stand_in_engine(Arc::default()).await).await;
   let source = format!("{HOST}/wopi/files/abc");
   let ask = async |source: &str, name: &str| {

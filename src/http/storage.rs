@@ -8,7 +8,7 @@ use schemars::generate::SchemaGenerator;
 
 use super::readers::Reader;
 use crate::Refusal;
-use crate::places::{catalogue, judged};
+use crate::places::judged;
 use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, answer};
 use crate::plumbing::openapi::{Operation, json_answer, json_body, text_parameter};
 use crate::wire::{
@@ -50,11 +50,11 @@ impl Route for ListStoragePlaces {
   const PATH: &'static str = "/storage-places";
   const CONSOLE: ConsoleReach = ConsoleReach::Screen;
 
-  async fn answer(&self, _: Call) -> Result<Response, Refused> {
+  async fn answer(&self, call: Call) -> Result<Response, Refused> {
     Ok(answer(
       StatusCode::OK,
       &StoragePlaces {
-        places: catalogue(),
+        places: call.standing().places.catalogue().await,
       },
     ))
   }
@@ -89,6 +89,12 @@ impl Route for WriteStorage {
       Some(value) => Some(judged(value).map_err(Refusal::bad)?),
       None => None,
     };
+
+    if let Some(value) = &value
+      && !call.standing().places.serves(value).await
+    {
+      return Err(Refusal::bad("nothing here serves that kind of place").into());
+    }
     let entry = call.standing().accounts.write_storage(&link, value, &owner).await?;
 
     Ok(answer(
@@ -167,7 +173,7 @@ impl Route for ReadStorage {
     Ok(answer(
       StatusCode::OK,
       &StorageView {
-        places: catalogue(),
+        places: call.standing().places.catalogue().await,
         own,
         stands,
         delegation: entry["delegation"].as_str().map(str::to_owned),

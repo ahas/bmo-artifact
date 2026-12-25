@@ -3,6 +3,7 @@
 //! server, the nouns it declares, a document filed from a shell, an HTML file read and the version.
 
 pub mod artifact_doc;
+pub mod drop_settings;
 pub mod html_read;
 pub mod office_engine;
 

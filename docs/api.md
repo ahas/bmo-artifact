@@ -17,12 +17,12 @@ flowchart TD
   A -->|the client| S
   S --> D[(The document tables)]
   S --> F[A document's place: the file root, a SharePoint library, or a synced folder on a node]
-  S -->|bmo-explorer's client| E[Page reading]
+  S -->|the tool host| E[What fills the slots of page reading]
   S -->|bmo-web's client| W[The account service]
-  S -->|its page token road| T[An optional page-token service]
+  S -->|common/person-tokens| T[A lender of a person's token]
   S -->|Microsoft Graph| F
-  S -->|bmo-node's client| N[The node service]
-  N -->|its hub's transfer, and one command| F
+  S -->|agency/machines| N[What reaches the machines]
+  N -->|a transfer, and one command| F
 ```
 
 ## Versioning
@@ -75,7 +75,7 @@ flowchart TD
 | 422 | `read-only` | a member share asked with a permission other than `read` (「Member shares」) |
 | 422 | `other-company` | a member or a unit outside the company the document's owner stands in (「Member shares」, 「Unit shares」) |
 | 500 | `failed` | the service failed: its store or its file root; the sentence is the failure |
-| 502 | `upstream-failed` | the account service, the page token road or a document's place failed, or the settings name none, where a call needs it (「What this service calls」) |
+| 502 | `upstream-failed` | the account service, a slot's filler or a document's place failed, or the settings name none, where a call needs it (「What this service calls」) |
 | 4xx | the account service's | a storage write the delegation chain refused, with the status and the code it answered: 400 `bad-link` or `bad-value`, 403 `forbidden`, 404 `not-found`, 409 `locked` (「Storage places」) |
 
 
@@ -148,7 +148,7 @@ key holding one on the screens (「Callers」).
   account service does not answer, 502 `upstream-failed`.
 - **The console face answers a key as it answers its token:** a bearer it does not admit, an unknown key among
   them, is refused 401 `unauthorized` there.
-- **The relation asked is the route's:** `viewer` for `GET`, `HEAD`, `OPTIONS`, `POST /project-source/resolve` and
+- **The relation asked is the route's:** `viewer` for `GET`, `HEAD`, `OPTIONS`, and
   `POST /links/resolve`, which only read, `editor` for any other call, on
   `artifact/screen:*` for the console's screens, which makes the call the console's under the face's guard, and on
   `artifact/document:*` for every other unit, which makes it the service's. `GET /health` is also open to a unit
@@ -371,7 +371,7 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
 |---|---|---|
 | `GET /office/formats` | nothing | 200, `edit` and `view`, the extensions the engine edits and those it only shows; both empty where no engine stands or it does not answer |
 | `POST /documents/{documentId}/attachments/{attachmentId}/office` | `name?`, the name the engine shows beside the reader's changes, the reader's own full name or login at the account service where none is given; `language?`, the language of the engine's words | 200, `action`, the engine's page for the file, `accessToken` and `accessTokenTtl`, the moment it ends in epoch milliseconds, which a form posts to `action`, and `editable` |
-| `POST /office/hosted` | `source`, a file's WOPI address at a host `office.hosts` names; `name`, the file's name; `language?` | 200, `action`, the engine's page for that file, and `edits`, whether the engine changes its extension |
+| `POST /office/hosted` | `source`, a file's WOPI address at a host filling `common/office-files`; `name`, the file's name; `language?` | 200, `action`, the engine's page for that file, and `edits`, whether the engine changes its extension |
 | `GET`, `POST /office/editor/{rest}` | the engine's own path and query | the engine's answer, relayed as it comes; a socket asked for is relayed frame by frame |
 | `GET /wopi/documents/{documentId}/attachments/{attachmentId}` | query `access_token` | 200, the file's WOPI CheckFileInfo |
 | `GET /wopi/documents/{documentId}/attachments/{attachmentId}/contents` | query `access_token` | 200, the bytes, under `X-WOPI-ItemVersion` |
@@ -381,10 +381,10 @@ bytes on the WOPI routes, which stand outside the bearer and read a token of the
 - **A session** is answered for a file whose extension the engine names, to a reader the document reaches;
   `editable` is true for a reader who reaches it wholly and the engine edits the extension. A file the engine
   does not read is `bad-request`; where no engine is set, `not-ready`.
-- **Another WOPI host's file** is opened by that host, which the settings list under `office.hosts`: it keeps
+- **Another WOPI host's file** is opened by that host, a service filling `common/office-files`: it keeps
   the file's access, issues its own token and answers the engine's WOPI calls at `<host>/wopi/…`. `POST
   /office/hosted` asks no document's access and answers the engine's page alone, to which the host's token is
-  posted. A source outside the listed hosts, or a name whose extension the engine does not read, is
+  posted. A source outside those hosts, or a name whose extension the engine does not read, is
   `bad-request`; where no engine is set, `not-ready`.
 - **The token** names the document, the file, the reader and whether it writes, signed with a key drawn from the
   service's token, so it outlives a restart. A WOPI call whose token does not open, has ended or names another
@@ -431,10 +431,10 @@ work that page cites.
 | `GET /documents/{documentId}/references/{referenceId}` | | 200, the reference, its preview read |
 | `GET /documents/{documentId}/references/{referenceId}/image` | | 200, the page's preview picture |
 
-- **A preview is read through bmo-explorer's client** (「What this service calls」) and kept under the file
-  root: a preview for a week, a picture for a month, a failure for a day. The list answers what is kept; one
-  reference read alone reads its preview where none is kept fresh, and waits for bmo-explorer's answer however
-  long it takes.
+- **A preview is read through what fills `web/link-preview`,** its picture through what fills `web/raster`
+  (「What this service calls」), and kept under the file root: a preview for a week, a picture for a month, a
+  failure for a day, and nothing where the slot is empty. The list answers what is kept; one reference read
+  alone reads its preview where none is kept fresh, and waits for the answer however long it takes.
 - **The image** goes out as the type its bytes are, not sniffed and sandboxed; 404 `not-found` where the
   page declares none or it could not be fetched.
 
@@ -654,8 +654,7 @@ The units a document may be shared with are its owner's company's tree, read fro
 
 The service is attached to the account service as bmo-app-sdk's `docs/attach.md`, "What attaches", states:
 as it serves, under its own key and after its relations are declared, it states its attachment, the one kind
-`artifact`, which asks for a tab. Others link a document through the three reads under `/links`, and bmo-project
-through the same three under `/project-source` (bmo-project's `docs/api.md`, 「The source contract」). Each read is
+`artifact`, which asks for a tab. Others link a document through the three reads under `/links`. Each read is
 for the account reader the call names in `Owner-Key` (「Readers」), over the documents that reader reaches and
 nothing else; a call naming no account, a unit reader among them, is refused. A document's reference is its
 number as text.
@@ -853,10 +852,15 @@ person runs.
   reaches the service the settings name: `address`, the address its routes answer at, with an unspecified
   listen address read as the loopback one; `consoleToken`, the console's token; and `token`, the service's.
 - **`bmo-artifact office-engine [--dry-run]`** runs the office engine the settings' `office` table names in its
-  container in place of itself, on the host's network, answering on the loopback address under the path of
-  `office.address`, calling back `office.callback` and `office.hosts`, until it is stopped; `--dry-run` prints
+  container, on the host's network, answering on the loopback address under the path of
+  `office.address`, reading files from
+  `office.callback` and the hosts filling `common/office-files`, until it is stopped, and starting it again where
+  those hosts, read once a minute, have changed; `--dry-run` prints
   the docker command and runs nothing (「Office files」). Settings naming neither an engine nor an address run
   none: it says so and ends with success, so its unit stands stopped until they are set.
+- **`bmo-artifact drop-settings [--file <path>] <key>…`** takes tables and `table.key`s a release no longer reads
+  out of a settings file, `settings.local.toml` unless another is named, keeping the file as it stood beside it as
+  `*.toml.before-drop` (docs/layout.md, 「The deploy declaration」).
 - **`bmo-artifact mcp [--address <url>]`** serves the harness tools (「The harness plugin」).
 - **`bmo-artifact html-read <file> [--pictures <dir>] [--stem <name>] [--from <line>]`** reads an HTML file
   for its words in order, cut at the answer ceiling (docs/artifact.md, 「An HTML page」). The page it names and
@@ -1129,22 +1133,26 @@ flowchart TD
 
 | Unit | Through | For |
 |---|---|---|
-| bmo-explorer | its published client crate, `bmo_explorer::client` | an import's page and figures; a reference's preview and picture |
+| what fills `common/page`, `web/raster` and `web/link-preview` | the tool host's control socket, `POST /tool-sessions` and `POST /tool-calls` | an import's page and figures; a reference's preview and picture |
 | the account service, bmo-web's server | its published client crate, `bmo_web_client` | the relations that decide which documents a reader reaches, checked, listed, written and removed; the company a member, a unit and a document's owner stand in; the units of an owner's company and their pictures; the setting `artifact.storage`, declared, resolved for a document's owner and written for a link; an owner's login; the name an office file's reader goes by |
-| an optional page-token service | its page token road, `POST /page-tokens` | the Graph token it lends for a person, for the SharePoint place |
+| what fills `common/person-tokens` | `POST /page-tokens` | the Graph token it lends for a person, for the SharePoint place |
 | Microsoft Graph | HTTPS, with that token | a SharePoint place's files written, read, asked after and let go of |
 | the office engine, Collabora Online | HTTP and its socket at the settings' `office.engine`, as WOPI and the engine's discovery define them | the extensions it edits and shows and the page each opens at; its editor's pages and sockets, relayed to a browser; a file's socket of the service's own, for the changes the edit route makes |
-| bmo-node | its published client crate, `bmo_node_client` | a synced place's one read of the node's host; one command each to open a folder, to state a file and to let one go; a file's bytes written to the node and read back |
+| what fills `agency/machines` | the routes under `/nodes/{nodeName}` | a synced place's one read of the node's host; one command each to open a folder, to state a file and to let one go; a file's bytes written to the node and read back |
 
-- **The client is opened over the data root the settings name,** where bmo-explorer keeps its own folder
-  (bmo-explorer's `docs/api.md`, 「The client」). It checks every address before it connects and paces each
-  host.
+- **A slot is filled by whatever services attach to the account service saying so** (bmo-app-sdk's
+  `docs/slots.md`), read again each minute, and each is called under this service's key alone. An empty slot
+  is not called: what stands on it is absent, and nothing is tried again for it.
+- **A web read is a call the tool host makes for this service:** under its key a record naming the three slots
+  is issued, and each read is one call of a slot with the address and `bmo-artifact` as the name the read is
+  paced under. The host is reached at the settings' `tool_host.socket`. An empty slot is answered `unfilled`,
+  which fails an import saying so.
 - **The office engine is no unit of this set:** it is a container this service's `office-engine` verb runs, so
   no client crate of it is a dependency. Its discovery, `GET /hosting/discovery`, is read and kept for ten
   minutes; its pages and sockets under its root are relayed as they come; it calls back the WOPI routes
   (「Office files」).
-- **An import** reads the page's markup with `fetch_page` and each of its pictures with `fetch_raster`.
-- **A reference's preview** is `link_preview`, and its picture `fetch_raster`.
+- **An import** reads the page's markup from `common/page` and each of its pictures from `web/raster`.
+- **A reference's preview** is read from `web/link-preview`, and its picture from `web/raster`.
 - **The account service is reached at the settings' `accounts.address` with `accounts.token`,** its server's
   token (bmo-web's `docs/boundary.md`, 「Wire conventions」), through the relation routes, its attachment and four reads, and nothing
 else:
@@ -1178,28 +1186,23 @@ else:
     document keeps; a person or a unit that does not stand is answered with the local place;
   - `PUT /chain/kinds/artifact.storage/links/{link}/value` with `Owner-Key` and `Declared-By` `artifact`, for
     `PUT /storage/{link}`.
-- **The optional page-token service's page token road** is reached at the settings' `sharepoint.tokens`, under
-  this service's key where it has one, and once more under `sharepoint.token`, the caller token of this service's
-  own the deployment gives it there, where the key is refused 401 or 403; its body `account` and `scopes` `Files.ReadWrite.All` and `Sites.ReadWrite.All`, its answer
-  `token` and `expiresAt` read and nothing else. The page-token service is no unit of this set, so no client crate of it is a
-  dependency this repository can name: the route is called as this document fixes it. A refusal is said back as
-  502 `upstream-failed` with its sentence.
+- **A person's token is borrowed from the first filler by name of `common/person-tokens`,** `POST
+  /page-tokens` under this service's key, its body `account` and `scopes` `Files.ReadWrite.All` and
+  `Sites.ReadWrite.All`, its answer `token` and `expiresAt` read and nothing else. A refusal is said back as 502
+  `upstream-failed` with its sentence.
 - **Microsoft Graph** is reached at the settings' `sharepoint.graph`, under `/sites/{site}/drives/{drive}/root:/
   {path}`: `PUT …:/content` and `POST …:/createUploadSession` to write, `GET …:/content` with `Range` to read,
   `GET` of the item to ask after a file and `DELETE` of the item to let a folder go.
-- **The node service is reached at the settings' `node.address`,** every call under this service's key
-  and once more under the old token where the key is refused: `node.token` for the reads, `node.caller_token` for
-  the runs and file transfers (bmo-node's `docs/api.md`, 「Runs」 and 「File transfer」). The calls are for the
-  document's owner and nothing else:
+- **A machine is reached through the first filler by name of `agency/machines`,** every call under this
+  service's key and for the document's owner alone:
   - `GET /nodes/{nodeName}/target`, the language the node's host takes a command in;
   - `POST /nodes/{nodeName}/runs`, one command in that language: opening the folders along a path, stating a
     file's size and the moment it was written, letting a folder go;
-  - `POST /nodes/{nodeName}/file`, a file's whole bytes with their count and sha256 declared, which the
-    node's hub carries to the node and its agent renames into place only whole;
-  - `GET /nodes/{nodeName}/file`, a file's whole bytes back, whose count the `Content-Length` names.
-  The node service judges every one of them (a file the node does not hold is its own 404, answered here as
-  absent); any other refusal is said back as 502 `upstream-failed` with its sentence. The node service is a
-  unit of this set, so its client crate stands among the dependencies this repository's check holds.
+  - `POST /nodes/{nodeName}/file`, a file's whole bytes with their count and sha256 declared, renamed into
+    place only whole;
+  - `GET /nodes/{nodeName}/file`, a file's whole bytes back.
+  The filler judges every one of them (a file the node does not hold is its own 404 `not-found`, answered here
+  as absent); any other refusal is said back as 502 `upstream-failed` with its sentence.
 
 The console bundle makes two calls of its own, through the console rather than through this service:
 
@@ -1243,18 +1246,15 @@ data root's `env/artifact.toml` (「The tool a tool host places」).
 | `player` | `folder` | the folder the build of `client/` writes bmo-ui's audio player script and its words into (「Readings」); `client/player` where none is named |
 | `database` | `url` | the PostgreSQL database the document tables stand in |
 | `files` | `root` | the folder each document's folder stands under |
-| `explorer` | `data_root` | the data root bmo-explorer's client is opened over |
+| `tool_host` | `socket` | the tool host's control socket; its default under the user's runtime directory where none is named |
 | `accounts` | `address` | the account service's base address (「What this service calls」); none where none is named, and then no owner reaches any document, the events, the scopes and the removals refuse every caller, and a unit share and a member share of an owned document are refused |
 | `accounts` | `token` | the account service's server token, presented as its bearer |
 | `sharepoint` | `graph` | Microsoft Graph's base address; `https://graph.microsoft.com/v1.0` where none is named |
-| `sharepoint` | `tokens` | the optional page-token service's base address, where the page token road answers; none where none is named, and then a SharePoint place is refused 502 `upstream-failed` |
-| `sharepoint` | `token` | this service's own caller token on the page token road |
 | `share` | `address` | the address a link's `url` stands under |
 | `office` | `engine` | the office engine's own address on this machine (「Office files」); none where none is named, and then no file opens in it |
 | `office` | `address` | the address a browser reaches the engine's pages at, the console's public address with the path the console relays this service's `/office/editor` under; the engine is started to answer under its path; with an engine named and no address here, the server does not start |
 | `office` | `callback` | the address the engine reaches the WOPI routes at; the server's own where none is named |
 | `office` | `image` | the engine's container image, pinned by its digest; the one the service was checked against where none is named |
-| `office` | `hosts` | the other WOPI hosts the engine reads files from (「Office files」), each a name with the address the engine reaches it at; none where none is listed; read by the engine as it starts |
 | `office` | `pace` | how long, in milliseconds, the edit route waits after each change it shows, so a window open on the file watches them land; 150 where none is named |
 | `wording` | `file` | the document wording file; the English default in `lang/` where none is named |
 | `receiver` | `address` | the receiver's base address, asked whose account a call acts as and which folders are that account's own (「The artifact verb」); none where none is named, and then the environment names the receiver, or its `env/receiver.env` under the data root does, and where none of these name one the service answers whether the account holds `admin` on `platform:root` (`GET /ground`, 「The ground」), and any other account is refused `ground-unknown` |
@@ -1285,9 +1285,6 @@ worker:
   the scopes or removes an account or a unit.
 - **bmo-web's client crate** carries `PUT /chain/kinds/{key}/links/{link}/value` with `Owner-Key` and
   `Declared-By`, which `PUT /storage/{link}` writes through; this service is built against a bmo-web that has it.
-- **The page-token service's configuration**, where a deployment has one, admits this service's key on its page
-  token road, or names this service among the road's callers with the token the deployment's `sharepoint.token`
-  holds, before a document is filed at a SharePoint place.
 - **Agency's chat line** starts `bmo-artifact mcp` in the supervisor's program, whose environment carries the owner
   that supervisor acts for: `BMO_OWNER_ACCOUNT`, its user's account for one of an account and the account agency names
   for the platform's own work for one of no account and no unit, or `BMO_OWNER_UNIT`, the unit's number for one filed under a unit. A job's

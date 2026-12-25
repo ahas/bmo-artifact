@@ -1,24 +1,21 @@
 //! The synced place (`docs/artifact.md`, "The synced place"): a document's files in a folder on a person's
-//! node which their own sync client carries to a library. A file's bytes go and come on the node service's
-//! file transfer, relayed to the node's hub under the same judgement as a run; the folders along a path, the
+//! node which their own sync client carries to a library. A file's bytes go and come on the file transfer of
+//! whatever fills `agency/machines`, under the same judgement as a run; the folders along a path, the
 //! stat of a file and a removal are each one command on the same road. A location is the whole path of the
 //! file on the node.
 
-use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axum::body::Bytes;
-use bmo_node_client::CallError;
-use bmo_node_client::NodeClient;
-use bmo_node_client::files::{DownloadQuery, UploadQuery};
-use bmo_node_client::runs::{Run, RunAsk, RunShell};
 use futures_util::StreamExt as _;
 use serde_json::{Map, Value};
 use sha2::{Digest as _, Sha256};
 
+use super::machines::{Machines, Missed, Run, RunAsk, Shell};
 use super::{Grounds, Kept, Pending, Place, PlaceKind, Reading, field, range_of, text, unknown_field};
 use crate::Refusal;
 use crate::accounts::Accounts;
+use crate::filled::{Filled, MACHINES};
 use crate::helpers::encoding::hex;
 use crate::wire::{StorageField, StorageFieldShape};
 
@@ -80,6 +77,10 @@ impl PlaceKind for Sync {
     ]
   }
 
+  fn slot(&self) -> Option<&'static str> {
+    Some(MACHINES)
+  }
+
   fn judge(&self, settings: &Map<String, Value>) -> Result<Map<String, Value>, String> {
     unknown_field(settings, &self.fields())?;
 
@@ -118,23 +119,8 @@ impl PlaceKind for Sync {
       folder: said("folder"),
       owner: owner.map(str::to_owned),
       accounts: grounds.accounts.clone(),
-      client: asking(grounds, &grounds.settings.node.caller_token),
-      service: asking(grounds, &grounds.settings.node.token),
-      node_settings: grounds.settings.node.clone(),
+      filled: grounds.filled.clone(),
     }))
-  }
-}
-
-// The node service asked under this service's key, and once more under `token` where it refuses the key; under
-// `token` alone where the service holds no key.
-fn asking(grounds: &Grounds, token: &str) -> Option<NodeClient> {
-  let address = &grounds.settings.node.address;
-
-  match &grounds.key {
-    Some(key) => NodeClient::new(address, key.clone())
-      .ok()
-      .map(|node| node.with_fallback(Some(token.to_owned()))),
-    None => NodeClient::new(address, token).ok(),
   }
 }
 
@@ -145,23 +131,17 @@ pub struct Synced {
   /// The account the commands and transfers are made for; the node must be their own.
   owner: Option<String>,
   accounts: Accounts,
-  /// The node service asked for runs and transfers, its caller token the old one.
-  client: Option<NodeClient>,
-  /// The same service asked for the one read of whose host the node is, its own token the old one.
-  service: Option<NodeClient>,
-  node_settings: crate::settings::Node,
+  filled: Filled,
 }
 
 impl Synced {
-  fn road(&self) -> Result<(&NodeClient, &NodeClient), Refusal> {
-    if self.node_settings.address.trim().is_empty() {
-      return Err(Refusal::upstream("this service names no node service for a synced place"));
-    }
+  /// The service filling the machines' slot, under this service's key.
+  async fn machines(&self) -> Result<Machines, Refusal> {
+    let empty = || Refusal::upstream("nothing here reaches a machine, so a synced place cannot be used");
+    let address = self.filled.first(MACHINES).await.map_err(Refusal::upstream)?.ok_or_else(empty)?;
+    let key = self.filled.key().ok_or_else(empty)?;
 
-    match (&self.client, &self.service) {
-      (Some(client), Some(service)) => Ok((client, service)),
-      _ => Err(Refusal::upstream("the node service's address is no address")),
-    }
+    Machines::new(&address, key).map_err(Refusal::upstream)
   }
 
   fn person(&self) -> Result<&str, Refusal> {
@@ -171,63 +151,50 @@ impl Synced {
       .ok_or_else(|| Refusal::conflict("a document with no owner has no person whose node it is"))
   }
 
-  /// The language the node's host takes a command in, read from the node service.
-  async fn host(&self) -> Result<RunShell, Refusal> {
-    let (_, service) = self.road()?;
-    let target = service
-      .target(&self.node)
-      .await
-      .map_err(|why| Refusal::upstream(format!("the node was not reached: {why}")))?;
-
-    Ok(RunShell::of_host(target.shell))
+  /// The language the node's host takes a command in.
+  async fn host(&self, machines: &Machines) -> Result<Shell, Refusal> {
+    machines.shell(&self.node).await.map_err(unreached)
   }
 
   /// One command on the node, as its person.
-  async fn command(&self, shell: RunShell, text: String) -> Result<Run, Refusal> {
-    let (client, _) = self.road()?;
+  async fn command(&self, machines: &Machines, shell: Shell, text: String) -> Result<Run, Refusal> {
     let asked = RunAsk {
       account: self.person()?.to_owned(),
       command: text,
-      shell: Some(shell),
-      cwd: None,
-      env: BTreeMap::new(),
-      distro: None,
+      shell,
     };
 
-    client
-      .run(&self.node, &asked)
-      .await
-      .map_err(|why| Refusal::upstream(format!("the node was not reached: {why}")))
+    machines.run(&self.node, &asked).await.map_err(unreached)
   }
 
   // The command that lays a folder, and every folder above it, open on the node.
-  fn making(shell: RunShell, folder: &str) -> String {
+  fn making(shell: Shell, folder: &str) -> String {
     match shell {
-      RunShell::Powershell => {
+      Shell::Powershell => {
         format!("New-Item -ItemType Directory -Force -Path '{folder}' | Out-Null")
       }
-      RunShell::Wsl | RunShell::Linux => format!("mkdir -p -- '{folder}'"),
+      Shell::Linux => format!("mkdir -p -- '{folder}'"),
     }
   }
 
   // The command that says a file's size and the moment it was written, ending otherwise.
-  fn stating(shell: RunShell, path: &str) -> String {
+  fn stating(shell: Shell, path: &str) -> String {
     match shell {
-      RunShell::Powershell => format!(
+      Shell::Powershell => format!(
         "if (Test-Path -LiteralPath '{path}' -PathType Leaf) {{ $i = Get-Item -LiteralPath '{path}'; \
          '{{0}} {{1}}' -f $i.Length, $i.LastWriteTimeUtc.Ticks }} else {{ exit 1 }}",
       ),
-      RunShell::Wsl | RunShell::Linux => format!("stat -c '%s %Y.%9N' -- '{path}'"),
+      Shell::Linux => format!("stat -c '%s %Y.%9N' -- '{path}'"),
     }
   }
 
   // The command that lets a folder go with everything under it, whether it stood or not.
-  fn removing(shell: RunShell, path: &str) -> String {
+  fn removing(shell: Shell, path: &str) -> String {
     match shell {
-      RunShell::Powershell => {
+      Shell::Powershell => {
         format!("Remove-Item -LiteralPath '{path}' -Recurse -Force -ErrorAction SilentlyContinue")
       }
-      RunShell::Wsl | RunShell::Linux => format!("rm -rf -- '{path}'"),
+      Shell::Linux => format!("rm -rf -- '{path}'"),
     }
   }
 }
@@ -237,10 +204,14 @@ fn digest(bytes: &[u8]) -> String {
   hex(&Sha256::digest(bytes))
 }
 
-fn missed(why: CallError) -> Refusal {
+fn unreached(why: Missed) -> Refusal {
+  Refusal::upstream(format!("the node was not reached: {why}"))
+}
+
+fn missed(why: Missed) -> Refusal {
   match why {
-    CallError::Answered { status: 404, .. } => Refusal::absent("the file is not in its folder"),
-    why => Refusal::upstream(format!("the node was not reached: {why}")),
+    Missed::Absent => Refusal::absent("the file is not in its folder"),
+    why => unreached(why),
   }
 }
 
@@ -272,11 +243,11 @@ impl Place for Synced {
   fn write<'a>(&'a self, at: &'a str, bytes: Vec<u8>) -> Pending<'a, ()> {
     Box::pin(async move {
       self.person()?;
-      let (client, _) = self.road()?;
-      let shell = self.host().await?;
+      let machines = self.machines().await?;
+      let shell = self.host(&machines).await?;
 
       if let Some((parent, _)) = at.rsplit_once('/') {
-        let made = self.command(shell, Self::making(shell, parent)).await?;
+        let made = self.command(&machines, shell, Self::making(shell, parent)).await?;
 
         if made.exit_code != Some(0) {
           return Err(Refusal::upstream(format!(
@@ -286,30 +257,20 @@ impl Place for Synced {
         }
       }
 
-      let asked = UploadQuery {
-        account: self.person()?.to_owned(),
-        path: at.to_owned(),
-        total: bytes.len() as u64,
-        checksum: digest(&bytes),
-      };
+      let checksum = digest(&bytes);
 
-      client
-        .upload_file(&self.node, &asked, Bytes::from(bytes))
+      machines
+        .upload(&self.node, self.person()?, at, &checksum, bytes)
         .await
-        .map(|_| ())
         .map_err(|why| Refusal::upstream(format!("the file was not written on the node: {why}")))
     })
   }
 
   fn read<'a>(&'a self, at: &'a str, range: Option<&'a str>) -> Pending<'a, Reading> {
     Box::pin(async move {
-      let (client, _) = self.road()?;
-      let asked = DownloadQuery {
-        account: self.person()?.to_owned(),
-        path: at.to_owned(),
-      };
-      let (total, mut body) = client.download_file(&self.node, &asked).await.map_err(missed)?;
-      let mut bytes = Vec::with_capacity(usize::try_from(total).unwrap_or_default());
+      let machines = self.machines().await?;
+      let mut body = machines.download(&self.node, self.person()?, at).await.map_err(missed)?;
+      let mut bytes = Vec::new();
 
       while let Some(part) = body.next().await {
         let part = part.map_err(|why| Refusal::upstream(format!("the file was not read: {why}")))?;
@@ -330,8 +291,9 @@ impl Place for Synced {
   fn exists<'a>(&'a self, at: &'a str) -> Pending<'a, Option<Kept>> {
     Box::pin(async move {
       self.person()?;
-      let shell = self.host().await?;
-      let said = self.command(shell, Self::stating(shell, at)).await?;
+      let machines = self.machines().await?;
+      let shell = self.host(&machines).await?;
+      let said = self.command(&machines, shell, Self::stating(shell, at)).await?;
 
       if said.exit_code != Some(0) {
         return Ok(None);
@@ -357,9 +319,10 @@ impl Place for Synced {
   fn delete<'a>(&'a self, at: &'a str) -> Pending<'a, ()> {
     Box::pin(async move {
       self.person()?;
-      let shell = self.host().await?;
+      let machines = self.machines().await?;
+      let shell = self.host(&machines).await?;
 
-      self.command(shell, Self::removing(shell, at)).await.map(|_| ())
+      self.command(&machines, shell, Self::removing(shell, at)).await.map(|_| ())
     })
   }
 }

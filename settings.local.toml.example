@@ -16,9 +16,6 @@ url = "postgres://artifact:secret@localhost:5432/bmo_artifact"
 [files]
 root = "/srv/bmo-artifact/files"
 
-[explorer]
-data_root = "/srv/bmo-artifact/data"
-
 [accounts]
 address = "http://127.0.0.1:3200"
 token = "account-service-token"
@@ -28,12 +25,3 @@ address = "https://documents.example.com/share"
 
 [wording]
 file = "/srv/bmo-artifact/documents.yaml"
-
-[sharepoint]
-tokens = "http://127.0.0.1:3240"
-token = "artifact-page-token-caller"
-
-[node]
-address = "http://127.0.0.1:3210"
-token = "node-service-token"
-caller_token = "artifact-node-caller"

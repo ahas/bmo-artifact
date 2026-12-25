@@ -15,7 +15,7 @@ use tokio::sync::Mutex;
 use crate::helpers::encoding::hex;
 use crate::helpers::picture::raster_type;
 use crate::now_ms;
-use crate::reader::{PageReader, Picture, Preview};
+use crate::reader::{ABSENT, PageReader, Picture, Preview};
 
 /// How long a preview is kept.
 pub const PREVIEW_TTL_MS: i64 = 7 * 24 * 60 * 60 * 1000;
@@ -117,7 +117,11 @@ impl PreviewCache {
       return held;
     }
 
-    let preview = self.reader.preview(url).await.ok();
+    let preview = match self.reader.preview(url).await {
+      Ok(preview) => Some(preview),
+      Err(why) if why == ABSENT => return None,
+      Err(_) => None,
+    };
     let entry = PreviewEntry {
       fetched_at: (self.now)(),
       preview: preview.clone(),
@@ -159,7 +163,11 @@ impl PreviewCache {
       return held;
     }
 
-    let image = self.reader.picture(url).await.ok().and_then(|picture| {
+    let read = match self.reader.picture(url).await {
+      Err(why) if why == ABSENT => return None,
+      read => read,
+    };
+    let image = read.ok().and_then(|picture| {
       let media_type = raster_type(&picture.bytes)?;
 
       Some(Picture {

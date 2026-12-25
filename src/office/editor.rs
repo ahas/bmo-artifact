@@ -41,9 +41,9 @@ const DROPPED: [HeaderName; 5] = [
 ];
 
 /// Whether a path under the editor's prefix, with its query, is one a browser is let through to: the editor's own
-/// files, and a socket, a clipboard or a file of a document whose WOPI address is this service's or a listed
-/// host's, named in the path or in the query's `WOPISrc`.
-pub fn admitted(office: &Office, rest: &str, query: Option<&str>) -> bool {
+/// files, and a socket, a clipboard or a file of a document whose WOPI address is this service's or a host's
+/// filling `common/office-files`, named in the path or in the query's `WOPISrc`.
+pub async fn admitted(office: &Office, rest: &str, query: Option<&str>) -> bool {
   let segments: Vec<&str> = rest.split('/').collect();
 
   if segments.iter().any(|segment| {
@@ -58,7 +58,10 @@ pub fn admitted(office: &Office, rest: &str, query: Option<&str>) -> bool {
     return !tail.is_empty() && !tail.iter().any(|segment| segment.eq_ignore_ascii_case("admin"));
   }
 
-  named_source(&segments, query).is_some_and(|source| office.admits_source(&source))
+  match named_source(&segments, query) {
+    Some(source) => office.admits_source(&source).await,
+    None => false,
+  }
 }
 
 /// The kept file a browser's socket works over, where the path is the socket of one of this service's files.

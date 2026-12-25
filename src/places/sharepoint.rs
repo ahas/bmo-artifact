@@ -1,6 +1,6 @@
 //! The SharePoint place (`docs/artifact.md`, "The SharePoint place"): a document's files in a SharePoint document
-//! library, reached through Microsoft Graph with a person's Graph token, borrowed through
-//! an optional page-token service's page token road. A location is `<site>/<drive>/<path in the library>`.
+//! library, reached through Microsoft Graph with a person's Graph token, borrowed from whatever fills
+//! `common/person-tokens`. A location is `<site>/<drive>/<path in the library>`.
 
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
@@ -14,7 +14,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Grounds, Kept, Pending, Place, PlaceKind, Reading, field, text, unknown_field};
 use crate::Refusal;
-use crate::client::sent_under;
+use crate::filled::PERSON_TOKENS;
 use crate::now_ms;
 use crate::wire::{StorageField, StorageFieldShape};
 
@@ -75,7 +75,7 @@ impl PlaceKind for SharePoint {
 
   fn description(&self) -> &'static str {
     "The files are kept in a SharePoint document library through Microsoft Graph, with a person's \
-     token lent by a page-token service."
+     token lent for them."
   }
 
   fn fields(&self) -> Vec<StorageField> {
@@ -85,6 +85,10 @@ impl PlaceKind for SharePoint {
       field("folder", StorageFieldShape::Text, true),
       field("account", StorageFieldShape::Number, false),
     ]
+  }
+
+  fn slot(&self) -> Option<&'static str> {
+    Some(PERSON_TOKENS)
   }
 
   fn judge(&self, settings: &Map<String, Value>) -> Result<Map<String, Value>, String> {
@@ -144,7 +148,7 @@ pub struct Library {
   grounds: Grounds,
 }
 
-/// What the page token road answers: the token and the moment it ends.
+/// What the lender answers: the token and the moment it ends.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PageToken {
@@ -152,21 +156,21 @@ struct PageToken {
   expires_at: i64,
 }
 
-/// What the page token road takes.
+/// What the lender takes.
 #[derive(Serialize)]
 struct PageTokenAsk<'a> {
   account: i64,
   scopes: &'a [&'a str],
 }
 
-/// The road's refusal, as its wire carries it.
+/// The lender's refusal, as its wire carries it.
 #[derive(Deserialize)]
-struct RoadRefusal {
+struct LenderRefusal {
   #[serde(default)]
   error: String,
 }
 
-/// Whom a token was lent for: the road it came from and the account.
+/// Whom a token was lent for: the lender it came from and the account.
 type Lender = (String, i64);
 
 /// A token lent, and the moment it ends.
@@ -255,16 +259,15 @@ impl Library {
 
   // A live token for the account the place borrows from, borrowed afresh a minute before the kept one ends.
   async fn token(&self) -> Result<String, Refusal> {
-    let road = self.sharepoint();
     let account = self
       .account
       .ok_or_else(|| Refusal::upstream("the SharePoint place names no account a token is lent for"))?;
-
-    if road.tokens.trim().is_empty() {
-      return Err(Refusal::upstream("this service names no page token road for a SharePoint place"));
-    }
-
-    let key = (road.tokens.clone(), account);
+    let empty =
+      || Refusal::upstream("nothing here lends a person's token, so a SharePoint place cannot be used");
+    let filled = &self.grounds.filled;
+    let lender = filled.first(PERSON_TOKENS).await.map_err(Refusal::upstream)?.ok_or_else(empty)?;
+    let bearer = filled.key().ok_or_else(empty)?;
+    let key = (lender.clone(), account);
     let now = now_ms();
 
     if let Some((token, ends)) = TOKENS.lock().ok().and_then(|tokens| tokens.get(&key).cloned())
@@ -273,27 +276,24 @@ impl Library {
       return Ok(token);
     }
 
-    let address = format!("{}/page-tokens", road.tokens.trim_end_matches('/'));
-    // Under this service's own key where it holds one, and once more under the road's caller token where the key is
-    // refused.
-    let (bearer, old) = match &self.grounds.key {
-      Some(key) => (key.as_str(), Some(road.token.as_str()).filter(|old| !old.is_empty())),
-      None => (road.token.as_str(), None),
-    };
-    let asked = self.grounds.page_tokens.post(address).bearer_auth(bearer).json(&PageTokenAsk {
-      account,
-      scopes: &SCOPES,
-    });
-    let answer = sent_under(asked, old)
+    let client = bmo_app_transport::client(&lender).map_err(|why| Refusal::upstream(why.to_string()))?;
+    let answer = client
+      .post(format!("{lender}/page-tokens"))
+      .bearer_auth(bearer)
+      .json(&PageTokenAsk {
+        account,
+        scopes: &SCOPES,
+      })
+      .send()
       .await
-      .map_err(|why| Refusal::upstream(format!("the page token road was not reached: {why}")))?;
+      .map_err(|why| Refusal::upstream(format!("the token's lender was not reached: {why}")))?;
 
     if !answer.status().is_success() {
       let status = answer.status();
-      let refusal: Option<RoadRefusal> = answer.json().await.ok();
+      let refusal: Option<LenderRefusal> = answer.json().await.ok();
 
       return Err(Refusal::upstream(format!(
-        "the page token road refused a token for account {account} with {status}: {}",
+        "no token was lent for account {account}: {status}: {}",
         refusal.map(|refusal| refusal.error).unwrap_or_default()
       )));
     }
@@ -301,7 +301,7 @@ impl Library {
     let lent: PageToken = answer
       .json()
       .await
-      .map_err(|why| Refusal::upstream(format!("the page token road's answer does not read: {why}")))?;
+      .map_err(|why| Refusal::upstream(format!("the lender's answer does not read: {why}")))?;
 
     if let Ok(mut tokens) = TOKENS.lock() {
       tokens.insert(key, (lent.token.clone(), lent.expires_at));
@@ -310,10 +310,10 @@ impl Library {
     Ok(lent.token)
   }
 
-  // The token borrowed for this place let go of, so the next call borrows a fresh one.
+  // The tokens borrowed for this place's account let go of, so the next call borrows a fresh one.
   fn forget(&self) {
     if let (Some(account), Ok(mut tokens)) = (self.account, TOKENS.lock()) {
-      tokens.remove(&(self.sharepoint().tokens.clone(), account));
+      tokens.retain(|(_, lent_for), _| *lent_for != account);
     }
   }
 

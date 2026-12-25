@@ -54,6 +54,8 @@ pub struct Directory {
   declaring: Mutex<VecDeque<u16>>,
   /// The declarations accepted, each under the namespace of its key.
   declared: Mutex<Vec<(String, Vec<DesignedRelation>)>>,
+  /// The services attached that fill a slot, each (service, address, slot).
+  attached: Mutex<Vec<(String, String, String)>>,
   /// Every key a call carried in `Caller-Key`, in order.
   carried: Mutex<Vec<String>>,
   /// Whether the checks of relations are answered 503, as by an account service that is down.
@@ -130,6 +132,13 @@ impl Directory {
   /// A key the account service knows as the unit `namespace`'s own.
   pub fn key(&self, key: &str, namespace: &str) {
     self.keys.lock().expect("the keys").insert(key.to_owned(), namespace.to_owned());
+  }
+
+  /// `service`, attached at `address`, fills `slot`.
+  pub fn fill(&self, service: &str, address: &str, slot: &str) {
+    let filled = (service.to_owned(), address.to_owned(), slot.to_owned());
+
+    self.attached.lock().expect("the attached").push(filled);
   }
 
   /// The statuses the next declarations are answered with, in order.
@@ -293,6 +302,7 @@ impl Directory {
       .route("/relations/designed", put(declare_relations))
       .route("/callers/check", post(check_caller))
       .route("/relations/objects", post(relation_objects))
+      .route("/attachments", get(attachments))
       .with_state(Arc::clone(self))
   }
 }
@@ -304,6 +314,22 @@ fn refused(status: StatusCode, code: &str) -> Response {
 fn admitted(headers: &HeaderMap) -> bool {
   headers.get("authorization").and_then(|value| value.to_str().ok())
     == Some(format!("Bearer {ACCOUNTS_TOKEN}").as_str())
+}
+
+async fn attachments(State(directory): State<Arc<Directory>>, headers: HeaderMap) -> Response {
+  if !admitted(&headers) {
+    return refused(StatusCode::UNAUTHORIZED, "unauthorized");
+  }
+
+  let attached = directory.attached.lock().expect("the attached");
+  let listed: Vec<_> = attached
+    .iter()
+    .map(|(service, address, slot)| {
+      json!({ "service": service, "address": address, "name": {}, "icon": "tester", "fills": [{ "slot": slot }] })
+    })
+    .collect();
+
+  Json(json!({ "attachments": listed })).into_response()
 }
 
 async fn user_unit(

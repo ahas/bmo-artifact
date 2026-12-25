@@ -595,7 +595,7 @@ pub struct OfficeSession {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct HostedOfficeOpening {
-  /// The file's WOPI address at a host `office.hosts` names.
+  /// The file's WOPI address at a host filling `common/office-files`.
   pub source: String,
   /// The file's name, whose extension says which of the engine's pages opens it.
   pub name: String,

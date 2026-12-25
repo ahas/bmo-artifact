@@ -156,3 +156,28 @@ fn a_missing_settings_file_is_refused() {
 
   assert!(Settings::read(dir.path(), Some(HashMap::new())).is_err());
 }
+
+#[test]
+fn retired_keys_are_taken_out_and_the_rest_of_the_file_stands_in_its_mode() {
+  use std::os::unix::fs::PermissionsExt;
+
+  let held = "[server]\ntoken = \"tester\" # kept\n\n[explorer]\ndata_root = \"data\"\n\n[sharepoint]\ngraph = \"g\"\ntoken = \"old\"\n\n[office]\nengine = \"e\"\nhosts.other = \"http://127.0.0.1:1\"\n";
+  let root = release(held);
+  let file = root.path().join(LOCAL_SETTINGS_FILE);
+
+  fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("the mode");
+
+  let dropped = Command::new(root.path().join("bin/bmo-artifact"))
+    .args(["drop-settings", "explorer", "node", "sharepoint.token", "office.hosts"])
+    .current_dir(root.path())
+    .stdin(Stdio::null())
+    .output()
+    .expect("the binary runs");
+
+  assert!(dropped.status.success(), "{}", String::from_utf8_lossy(&dropped.stderr));
+  assert_eq!(
+    fs::read_to_string(&file).expect("the file"),
+    "[server]\ntoken = \"tester\" # kept\n\n[sharepoint]\ngraph = \"g\"\n\n[office]\nengine = \"e\"\n"
+  );
+  assert_eq!(fs::metadata(&file).expect("the file").permissions().mode() & 0o777, 0o600);
+}

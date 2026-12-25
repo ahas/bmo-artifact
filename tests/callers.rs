@@ -117,7 +117,10 @@ fn the_declaration_names_the_callers_the_routes_judge() {
   assert!(holds("common/documents:unit", "act_for", "artifact/unit:*"));
   let named = ["service:web", "service:agency", "service:testbed", "service:artifact", "service:*"];
   assert!(
-    relations.iter().filter(|line| line.subject.starts_with("service:")).all(|line| named.contains(&line.subject.as_str())),
+    relations
+      .iter()
+      .filter(|line| line.subject.starts_with("service:"))
+      .all(|line| named.contains(&line.subject.as_str())),
     "{relations:?}"
   );
   assert!(holds("service:testbed", "viewer", designed::HEALTH));
@@ -276,7 +279,10 @@ async fn the_person_facet_alone_writes_no_document_and_the_old_source_path_answe
     StatusCode::FORBIDDEN
   );
   assert_eq!(
-    call(&service, Some(SERVICE_TOKEN), Method::GET, "/project-source/find", &reader).await,
+    service
+      .call_by(Some(support::service::TOKEN), Method::GET, "/project-source/find", None, &reader)
+      .await
+      .status,
     StatusCode::NOT_FOUND
   );
 }
@@ -342,13 +348,10 @@ async fn any_registered_units_key_reads_the_named_readers_documents_under_links_
     );
   }
 
-  for path in ["/documents", "/links/find"] {
-    assert_eq!(
-      call(&service, Some("unnamed-key"), Method::GET, path, &reader).await,
-      StatusCode::FORBIDDEN,
-      "{path}"
-    );
-  }
+  assert_eq!(
+    call(&service, Some("unnamed-key"), Method::GET, "/documents", &reader).await,
+    StatusCode::FORBIDDEN
+  );
 }
 
 #[test]

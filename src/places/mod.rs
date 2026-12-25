@@ -3,6 +3,7 @@
 //! document is filed at, chosen by the delegation chain's storage setting.
 
 pub mod local;
+mod machines;
 pub mod sharepoint;
 pub mod sync;
 
@@ -20,6 +21,7 @@ use serde_json::{Map, Value};
 
 use crate::Refusal;
 use crate::accounts::{Accounts, DECLARED_BY};
+use crate::filled::Filled;
 use crate::settings::Settings;
 use crate::store::reach::Owner;
 use crate::wire::{StorageField, StorageFieldShape, StoragePlace};
@@ -81,20 +83,16 @@ pub trait Place: Send + Sync {
   fn delete<'a>(&'a self, at: &'a str) -> Pending<'a, ()>;
 }
 
-/// What a place opens over: the service's settings, the account service, and the two HTTP clients it
-/// calls out with, one per road.
+/// What a place opens over: the service's settings, the account service, the fillers of slots and the HTTP
+/// client it calls out with.
 #[derive(Clone)]
 pub struct Grounds {
   pub settings: Arc<Settings>,
   pub accounts: Accounts,
-  /// The key this service calls under, where it holds one.
-  pub key: Option<String>,
+  pub filled: Filled,
   /// Services outside the machine: Microsoft Graph and the upload sessions it hands back, which the
   /// address alone carries.
   pub http: reqwest::Client,
-  /// The page token road's unit: the machine's socket where one answers beside the road's port, its
-  /// address everywhere else (`docs/transport.md` of bmo-app-sdk).
-  pub page_tokens: reqwest::Client,
 }
 
 /// One kind of place (`docs/artifact.md`, "Places"): what it is, the settings it takes, how it judges them and how
@@ -105,6 +103,10 @@ pub trait PlaceKind: Sync {
   fn description(&self) -> &'static str;
   /// The settings it takes beside its name.
   fn fields(&self) -> Vec<StorageField>;
+  /// The slot it reaches through, none for one that needs no other service.
+  fn slot(&self) -> Option<&'static str> {
+    None
+  }
   /// The settings a value names judged, trimmed as they are kept, or why they are refused.
   fn judge(&self, settings: &Map<String, Value>) -> Result<Map<String, Value>, String>;
   /// The place opened over settings it judged, for a document of `owner`.
@@ -125,16 +127,12 @@ pub fn kind_named(name: &str) -> Option<&'static dyn PlaceKind> {
   PLACES.iter().copied().find(|kind| kind.name() == name)
 }
 
-/// Every kind of place as the screens are told of it.
-pub fn catalogue() -> Vec<StoragePlace> {
-  PLACES
-    .iter()
-    .map(|kind| StoragePlace {
-      name: kind.name().to_owned(),
-      description: kind.description().to_owned(),
-      fields: kind.fields(),
-    })
-    .collect()
+// Whether a kind of place can be used here: it needs no slot, or something fills the one it needs.
+async fn served(kind: &dyn PlaceKind, filled: &Filled) -> bool {
+  match kind.slot() {
+    None => true,
+    Some(slot) => matches!(filled.first(slot).await, Ok(Some(_))),
+  }
 }
 
 /// The setting as this service declares it on the account service's delegation chain.
@@ -280,20 +278,41 @@ pub struct Places {
 }
 
 impl Places {
-  pub fn new(settings: &Settings, accounts: &Accounts, key: Option<&str>) -> Self {
+  pub fn new(settings: &Settings, accounts: &Accounts, filled: Filled) -> Self {
     let grounds = Grounds {
       settings: Arc::new(settings.clone()),
       accounts: accounts.clone(),
-      key: key.map(str::to_owned),
+      filled,
       http: reqwest::Client::new(),
-      // The road the base's transport gives the page token service: its socket where one answers
-      // beside the configured road's port on this machine, the address everywhere else.
-      page_tokens: bmo_app_transport::client(&settings.sharepoint.tokens)
-        .expect("a client with no TLS and no proxy always builds"),
     };
     let local = Arc::new(local::LocalPlace::new(&settings.files.root));
 
     Self { grounds, local }
+  }
+
+  /// The kinds of place that can be used here, as the screens are told of them.
+  pub async fn catalogue(&self) -> Vec<StoragePlace> {
+    let mut places = Vec::new();
+
+    for kind in PLACES {
+      if served(kind, &self.grounds.filled).await {
+        places.push(StoragePlace {
+          name: kind.name().to_owned(),
+          description: kind.description().to_owned(),
+          fields: kind.fields(),
+        });
+      }
+    }
+
+    places
+  }
+
+  /// Whether a value of the setting, already judged, names a kind of place that can be used here.
+  pub async fn serves(&self, value: &Value) -> bool {
+    match value.get(KIND_FIELD).and_then(Value::as_str).and_then(kind_named) {
+      Some(kind) => served(kind, &self.grounds.filled).await,
+      None => false,
+    }
   }
 
   /// The place on this machine, which a document no value placed elsewhere stands at.

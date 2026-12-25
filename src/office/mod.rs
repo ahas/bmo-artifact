@@ -2,7 +2,7 @@
 //! and changed in place in the office engine, a Collabora Online server this service starts beside itself. The
 //! engine reads and writes the file over WOPI through this service's own routes, under a token that opens that one
 //! file, and a browser reaches the engine's pages through this service, under the path the settings' office address
-//! names. The other WOPI hosts the settings list share the engine and these pages.
+//! names. The hosts filling `common/office-files` share the engine and these pages.
 
 pub mod access;
 pub mod discovery;
@@ -20,6 +20,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::{Mutex, watch};
 use url::Url;
 
+use crate::filled::{Filled, OFFICE_FILES};
 use crate::settings::Settings;
 use crate::signing::NoServiceToken;
 use access::AccessKey;
@@ -51,8 +52,8 @@ pub struct Office {
   origin: String,
   /// The address the engine reaches this service at, with no closing slash.
   callback: String,
-  /// The other WOPI hosts' addresses, with no closing slash.
-  hosts: Vec<String>,
+  /// The other WOPI hosts, the fillers of their slot.
+  filled: Filled,
   /// The key the engine's tokens are signed with.
   pub key: AccessKey,
   client: reqwest::Client,
@@ -142,7 +143,7 @@ pub fn public_parts(address: &str) -> Option<(String, String)> {
 impl Office {
   /// The engine the settings name; none with no service token to sign its tokens with, or with an engine named
   /// and no public address it is reached at.
-  pub fn new(settings: &Settings) -> Result<Self, OfficeError> {
+  pub fn new(settings: &Settings, filled: Filled) -> Result<Self, OfficeError> {
     let office = &settings.office;
     let engine = office.engine.trim().trim_end_matches('/');
     let (origin, root) = match public_parts(&office.address) {
@@ -156,7 +157,7 @@ impl Office {
       root,
       origin,
       callback: callback(settings),
-      hosts: office.host_addresses().map(str::to_owned).collect(),
+      filled,
       key: AccessKey::of(&settings.server.token)?,
       // The engine's answers are handed on as they come, so none is asked for encoded: its encoded files do not
       // decode whole, and the console's relay asks for none either.
@@ -261,21 +262,24 @@ impl Office {
     format!("{}{}", self.callback, wopi_path(document, attachment))
   }
 
-  /// Whether a WOPI address names a file of one of the other hosts the settings list.
-  pub fn hosted_source(&self, source: &str) -> bool {
+  /// Whether a WOPI address names a file of one of the hosts filling `common/office-files`.
+  pub async fn hosted_source(&self, source: &str) -> bool {
     self
-      .hosts
+      .filled
+      .all(OFFICE_FILES)
+      .await
+      .unwrap_or_default()
       .iter()
       .any(|host| source.strip_prefix(host.as_str()).is_some_and(|rest| rest.starts_with("/wopi/")))
   }
 
-  /// Whether a browser is let through to a WOPI address the engine names: one of this service's or a listed host's.
-  pub fn admits_source(&self, source: &str) -> bool {
+  /// Whether a browser is let through to a WOPI address the engine names: one of this service's or a filler's.
+  pub async fn admits_source(&self, source: &str) -> bool {
     let own = source
       .strip_prefix(&self.callback)
       .is_some_and(|rest| rest.starts_with("/wopi/documents/"));
 
-    own || self.hosted_source(source)
+    own || self.hosted_source(source).await
   }
 
   /// The kept file one of this service's WOPI addresses names, by document and attachment.

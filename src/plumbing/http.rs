@@ -26,13 +26,14 @@ use crate::console;
 use crate::designed::{self, relation_for};
 use crate::documents::preview::PreviewCache;
 use crate::events::Publisher;
+use crate::filled::Filled;
 use crate::office::{Office, OfficeError};
 use crate::places::Places;
 use crate::player::Player;
 use crate::plumbing::openapi::Operation;
 use crate::plumbing::refusal::Refusal;
 use crate::pool::Archive;
-use crate::reader::{ExplorerReader, PageReader};
+use crate::reader::{PageReader, ToolReader};
 use crate::readings::ReadingKey;
 use crate::settings::Settings;
 use crate::share_passes::{Attempts, PassKey};
@@ -233,7 +234,7 @@ pub struct Standing {
   pub archive: Archive,
   /// The document wording the settings name, read when the server starts.
   pub wording: Wording,
-  /// Where the web is read: bmo-explorer's client; a test hands a reader of its own.
+  /// Where the web is read: through the tool host; a test hands a reader of its own.
   pub reader: Arc<dyn PageReader>,
   /// The account service the settings name, where a reader's units and a share's company are asked.
   pub accounts: Accounts,
@@ -284,10 +285,10 @@ pub enum StandingError {
 }
 
 impl Standing {
-  /// What the settings name, the web read through bmo-explorer's client, the account service called under `key`
+  /// What the settings name, the web read through the tool host, the account service called under `key`
   /// where one is given.
   pub fn new(settings: Settings, key: Option<&str>) -> Result<Self, StandingError> {
-    let reader = Arc::new(ExplorerReader::open(&settings.explorer.data_root));
+    let reader = Arc::new(ToolReader::new(&settings.tool_host.socket, key));
 
     Self::build(settings, reader, key)
   }
@@ -305,14 +306,15 @@ impl Standing {
     let player = Arc::new(Player::read(&settings.player.folder));
     let readings = ReadingKey::of(&settings.server.token)?;
     let passes = PassKey::of(&settings.server.token)?;
-    let office = Arc::new(Office::new(&settings)?);
+    let filled = Filled::new(&settings.accounts, key);
+    let office = Arc::new(Office::new(&settings, filled.clone())?);
     let accounts = match key {
       Some(key) => Accounts::of(&settings.accounts).with_key(key),
       None => Accounts::of(&settings.accounts),
     };
     let console =
       console::face(&settings.console, &accounts, &settings.server.token).map_err(|why| why.to_string());
-    let places = Places::new(&settings, &accounts, key);
+    let places = Places::new(&settings, &accounts, filled);
 
     Ok(Self {
       settings,

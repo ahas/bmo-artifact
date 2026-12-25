@@ -1,7 +1,7 @@
 //! The settings: `settings.toml`, overridden by `settings.local.toml` and then by the environment
 //! (`docs/api.md`, "Settings").
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
@@ -27,7 +27,9 @@ pub struct Settings {
   pub player: Player,
   pub database: Database,
   pub files: Files,
-  pub explorer: Explorer,
+  /// Nothing set here asks the tool host at its default socket.
+  #[serde(default)]
+  pub tool_host: ToolHost,
   /// Nothing set here names no account service: no reader stands in any unit.
   #[serde(default)]
   pub accounts: Accounts,
@@ -36,12 +38,9 @@ pub struct Settings {
   /// Nothing set here reads the English default.
   #[serde(default)]
   pub wording: WordingFile,
-  /// Nothing set here reaches Graph at its own address and names no page token road.
+  /// Nothing set here reaches Graph at its own address.
   #[serde(default)]
   pub sharepoint: SharePoint,
-  /// Nothing set here names no node service: a synced place reaches nothing.
-  #[serde(default)]
-  pub node: Node,
   /// Nothing set here leaves the receiver to be found from the environment or from the data root's own
   /// `env/receiver.env`, which is where a call placed by the tool host finds it.
   #[serde(default)]
@@ -71,9 +70,6 @@ pub struct Office {
   /// word typed, a place found, so a person watching the file sees it made.
   #[serde(default = "Office::default_pace")]
   pub pace: u64,
-  /// The other WOPI hosts the engine reads files from, each by name with the address the engine reaches it at.
-  #[serde(default)]
-  pub hosts: BTreeMap<String, String>,
 }
 
 /// The office engine's image the service was checked against.
@@ -91,15 +87,6 @@ impl Office {
   fn default_pace() -> u64 {
     OFFICE_PACE
   }
-
-  /// The other WOPI hosts' addresses, with no closing slash; a name with an empty one names none.
-  pub fn host_addresses(&self) -> impl Iterator<Item = &str> {
-    self
-      .hosts
-      .values()
-      .map(|address| address.trim().trim_end_matches('/'))
-      .filter(|address| !address.is_empty())
-  }
 }
 
 impl Default for Office {
@@ -110,7 +97,6 @@ impl Default for Office {
       callback: String::new(),
       image: Self::default_image(),
       pace: Self::default_pace(),
-      hosts: BTreeMap::new(),
     }
   }
 }
@@ -206,11 +192,12 @@ pub struct Files {
   pub root: PathBuf,
 }
 
-/// The page reader, bmo-explorer's client.
-#[derive(Clone, Debug, Deserialize)]
-pub struct Explorer {
-  /// The data root the client is opened over, where bmo-explorer keeps its own folder.
-  pub data_root: PathBuf,
+/// The tool host the web is read through.
+#[derive(Clone, Debug, Default, Deserialize)]
+pub struct ToolHost {
+  /// Its control socket; an empty one is the host's default under the user's runtime directory.
+  #[serde(default)]
+  pub socket: String,
 }
 
 /// The account service a reader's unit and a share's company are asked of (`docs/api.md`, "What this service
@@ -244,47 +231,21 @@ pub struct WordingFile {
 /// Microsoft Graph's own address.
 pub const GRAPH: &str = "https://graph.microsoft.com/v1.0";
 
-/// What the SharePoint place reaches (`docs/artifact.md`, "The SharePoint place"): Microsoft Graph, and
-/// The optional page-token service's page token road a person's Graph token is borrowed through.
+/// What the SharePoint place reaches (`docs/artifact.md`, "The SharePoint place"): Microsoft Graph.
 #[derive(Clone, Debug, Deserialize)]
 pub struct SharePoint {
   /// Graph's base address.
   #[serde(default = "graph")]
   pub graph: String,
-  /// The page token road's base address; an empty one names none.
-  #[serde(default)]
-  pub tokens: String,
-  /// This service's own caller token on the page token road.
-  #[serde(default)]
-  pub token: String,
 }
 
 fn graph() -> String {
   GRAPH.to_owned()
 }
 
-/// The node service a synced place goes through (`docs/artifact.md`, "The synced place"): where it answers,
-/// with what token its reads are asked, and with what caller token its runs and file transfers are made.
-#[derive(Clone, Debug, Default, Deserialize)]
-pub struct Node {
-  /// The node service's base address; an empty one names none.
-  #[serde(default)]
-  pub address: String,
-  /// The node service's own token, for the one read of whose host a node is.
-  #[serde(default)]
-  pub token: String,
-  /// This service's own caller token, which makes runs and carries files.
-  #[serde(default)]
-  pub caller_token: String,
-}
-
 impl Default for SharePoint {
   fn default() -> Self {
-    Self {
-      graph: graph(),
-      tokens: String::new(),
-      token: String::new(),
-    }
+    Self { graph: graph() }
   }
 }
 
@@ -355,7 +316,6 @@ impl Settings {
     anchor(dir, &mut self.console.bundle);
     anchor(dir, &mut self.player.folder);
     anchor(dir, &mut self.files.root);
-    anchor(dir, &mut self.explorer.data_root);
 
     if let Some(file) = self.wording.file.as_mut() {
       anchor(dir, file);

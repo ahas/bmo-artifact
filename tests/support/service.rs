@@ -16,7 +16,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use bmo_artifact::documents::filing;
 use bmo_artifact::plumbing::http::{Standing, router};
-use bmo_artifact::reader::{PageMarkup, PageReader, Picture, Preview, Reading};
+use bmo_artifact::reader::{PageMarkup, PageReader, Picture, Preview, Reading, ToolReader};
 use bmo_artifact::settings::Settings;
 use bmo_artifact::store::documents;
 use bmo_artifact::wire::DocumentInput;
@@ -141,25 +141,51 @@ pub struct Web {
   pub pages: Mutex<HashMap<String, PageMarkup>>,
   pub pictures: Mutex<HashMap<String, Picture>>,
   pub previews: Mutex<HashMap<String, Preview>>,
+  /// The service's own reader, which every read goes to once a test puts it here.
+  pub through: Mutex<Option<Arc<ToolReader>>>,
+}
+
+impl Web {
+  fn through(&self) -> Option<Arc<ToolReader>> {
+    self.through.lock().expect("the reader").clone()
+  }
 }
 
 impl PageReader for Web {
   fn page<'a>(&'a self, url: &'a str) -> Reading<'a, PageMarkup> {
+    let through = self.through();
     let found = self.pages.lock().expect("the book").get(url).cloned();
 
-    Box::pin(async move { found.ok_or_else(|| format!("{url} answered 404")) })
+    Box::pin(async move {
+      match through {
+        Some(reader) => reader.page(url).await,
+        None => found.ok_or_else(|| format!("{url} answered 404")),
+      }
+    })
   }
 
   fn picture<'a>(&'a self, url: &'a str) -> Reading<'a, Picture> {
+    let through = self.through();
     let found = self.pictures.lock().expect("the book").get(url).cloned();
 
-    Box::pin(async move { found.ok_or_else(|| format!("{url} answered 404")) })
+    Box::pin(async move {
+      match through {
+        Some(reader) => reader.picture(url).await,
+        None => found.ok_or_else(|| format!("{url} answered 404")),
+      }
+    })
   }
 
   fn preview<'a>(&'a self, url: &'a str) -> Reading<'a, Preview> {
+    let through = self.through();
     let found = self.previews.lock().expect("the book").get(url).cloned();
 
-    Box::pin(async move { found.ok_or_else(|| format!("{url} answered 404")) })
+    Box::pin(async move {
+      match through {
+        Some(reader) => reader.preview(url).await,
+        None => found.ok_or_else(|| format!("{url} answered 404")),
+      }
+    })
   }
 }
 

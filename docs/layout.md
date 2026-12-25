@@ -25,14 +25,15 @@ src/
   lib.rs
   bin/
     bmo-artifact.rs        the service's binary: its line built from every registered command
-  commands/                serve, migrate, health, openapi, mcp, nouns, version, html-read, console-reach and office-engine, each registered beside its run
+  commands/                serve, migrate, health, openapi, mcp, nouns, version, html-read, console-reach, office-engine and drop-settings, each registered beside its run
   settings.rs              every setting (docs/api.md, "Settings")
   pool.rs                  connection pools and how a statement is bound and run on them
   wire.rs                  the members, bodies and queries the routes answer and take
   openapi.rs               the OpenAPI document, gathered from every route and tool linked in
   client.rs                the service's own Rust client, a method for each route its callers call
   events.rs                the event kinds and the publisher every change goes through
-  reader.rs                the page reader, over bmo-explorer's client
+  reader.rs                the page reader, through the tool host
+  filled.rs                the services filling the slots it uses
   accounts.rs              the account service, over bmo-web's client: the units a reader stands under, a company and its tree, the storage setting, a caller's key asked, the design declared
   attach.rs                the attachment the service states: what others may link to it, and its words in each language
   designed.rs              the relations of `relations.toml`, compiled in and declared, and the key the service calls under
@@ -49,7 +50,7 @@ src/
   store/                   the statements on the document tables, by resource, and the clock their columns keep
     migration/             the migrations and the migrator
   kinds/                   the catalogue, and the five kinds: search, record, learning, import, page
-  places/                  the place interface, the catalogue, and the three kinds: local, sharepoint, sync
+  places/                  the place interface, the catalogue, and the three kinds: local, sharepoint, sync; the calls of `agency/machines`
   documents/
     filing.rs              a document filed, rewritten and edited: its row, body, references and file
     editing.rs             the edits that change part of a document's words in place
@@ -238,13 +239,14 @@ flowchart TD
   shared build directory wherever a change marks it, and its change check compiles every crate a change
   marks (bmo-testbed's `docs/checks.md`);
 - the quick checks for the layout, the dependencies and the shared versions, with the base libraries,
-  bmo-console-face, bmo-chain, bmo-explorer and bmo-web's client allowed, and bmo-chat's shared versions as the ones held to;
+  bmo-console-face, bmo-chain, bmo-pocket-client and bmo-web's client allowed, and bmo-chat's shared versions as the ones held to;
 - the test database: the migration files that name its template, and the `migrate` command that makes it;
 - the two executables a release carries: the service's binary and the placed tool's;
 - the build step: the console bundle's module and the player folder built in the build tree with its own
   packages and written into the release, into the folders the settings name by default, so a release, and an
   artifact packed from one (bmo-testbed's `docs/artifacts.md`), carries them built;
-- the steps before the flip: the document tables brought to the schema the release carries; and the tool a tool host places, laid into one folder with the release's `settings.toml` and registered with
+- the steps before the flip: the settings tables an earlier release wrote and this one does not read, taken out
+  with `bmo-artifact drop-settings`; the document tables brought to the schema the release carries; and the tool a tool host places, laid into one folder with the release's `settings.toml` and registered with
   `bmo pocket put --placed --service bmo-artifact --allow documents.file` (docs/api.md, 「The tool a tool host
   places」);
 - the console probe a deployment runs once the service answers (bmo-testbed's `docs/deploy.md`, 「The console
@@ -324,8 +326,8 @@ deployment links, enables and restarts it.
 
 - **Allowed.** `Cargo.toml` and `client/package.json` may name `bmo-app-transport`, `bmo-chat`,
   `bmo-chat-client`, `bmo-chain`, `bmo-console-face`, `bmo-ui` and `bmo-app-attach` among internal dependencies, and the published clients of
-  the units this service calls, `bmo-explorer`, `bmo-node-client` and bmo-web's `bmo-web-client`;
-  `bmo-app-attach`, `bmo-app-transport`, `bmo-chain`, `bmo-console-face`, `bmo-explorer`, `bmo-node-client` and `bmo-web-client` are taken
+  the units this service calls, `bmo-pocket-client` and bmo-web's `bmo-web-client`;
+  `bmo-app-attach`, `bmo-app-transport`, `bmo-chain`, `bmo-console-face`, `bmo-pocket-client` and `bmo-web-client` are taken
   from their checkouts beside this repository's. No other `bmo-*` package.
 - **Enforced.** A test in `tests/` fails the moment any other internal name appears in any `Cargo.toml` or
   `package.json` of the repository, or as the first segment of a path in a Rust file. A manifest's path
