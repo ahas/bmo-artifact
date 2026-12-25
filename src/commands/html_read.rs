@@ -9,10 +9,10 @@
 //! filing call names (`docs/api.md`, 「The artifact verb」): a call acting for an account reaches that account's own
 //! folders and nothing else, and a hand keeping the machine whole reads and writes where it stands, as before.
 
-use bmo_text::answer_cap::{Said, cap_items};
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
+use bmo_text::answer_cap::{Said, cap_items};
 use clap::Args;
 use regex::Regex;
 
