@@ -1,5 +1,5 @@
 //! The service's linked reads (`docs/api.md`, "Linked documents"): find, resolve and read, each for the account
-//! reader `Owner-Key` names, over the documents that reader reaches, under `/links` and under `/project-source`.
+//! reader `Owner-Key` names, over the documents that reader reaches, under `/links`.
 
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
@@ -24,7 +24,7 @@ const FIND_MOST: i64 = 50;
 /// The most characters a read answers.
 const READ_MOST: usize = 100_000;
 
-/// The account reader a source call names; a call naming none reads for nobody here.
+/// The account reader a linked read names; a call naming none reads for nobody here.
 fn reader(call: &Call) -> Result<Reader, Refused> {
   match Reader::of(call)? {
     Reader::Account(account) if !account.key.is_empty() => Ok(Reader::Account(account)),
@@ -43,12 +43,12 @@ pub struct SourceFindQuery {
   pub limit: Option<i64>,
 }
 
-pub struct SourceFind<const LINKED: bool>;
+pub struct SourceFind;
 
-impl<const LINKED: bool> Route for SourceFind<LINKED> {
+impl Route for SourceFind {
   const METHOD: Method = Method::GET;
-  const PATH: &'static str = if LINKED { "/links/find" } else { "/project-source/find" };
-  const LINK_READ: bool = LINKED;
+  const PATH: &'static str = "/links/find";
+  const LINK_READ: bool = true;
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let reader = reader(&call)?;
@@ -74,8 +74,8 @@ impl<const LINKED: bool> Route for SourceFind<LINKED> {
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
     Operation {
-      id: if LINKED { "findLinks" } else { "findProjectSource" },
-      tag: if LINKED { "links" } else { "project-source" },
+      id: "findLinks",
+      tag: "links",
       summary: "The reader's documents saying the words, for a picker of links.",
       parameters: query::<SourceFindQuery>(generator),
       body: None,
@@ -85,8 +85,7 @@ impl<const LINKED: bool> Route for SourceFind<LINKED> {
   }
 }
 
-crate::route!(SourceFind::<false>);
-crate::route!(SourceFind::<true>);
+crate::route!(SourceFind);
 
 /// What a resolve asks.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -95,12 +94,12 @@ pub struct SourceResolving {
   pub refs: Vec<String>,
 }
 
-pub struct SourceResolve<const LINKED: bool>;
+pub struct SourceResolve;
 
-impl<const LINKED: bool> Route for SourceResolve<LINKED> {
+impl Route for SourceResolve {
   const METHOD: Method = Method::POST;
-  const PATH: &'static str = if LINKED { "/links/resolve" } else { "/project-source/resolve" };
-  const LINK_READ: bool = LINKED;
+  const PATH: &'static str = "/links/resolve";
+  const LINK_READ: bool = true;
   const READS: bool = true;
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
@@ -133,8 +132,8 @@ impl<const LINKED: bool> Route for SourceResolve<LINKED> {
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
     Operation {
-      id: if LINKED { "resolveLinks" } else { "resolveProjectSource" },
-      tag: if LINKED { "links" } else { "project-source" },
+      id: "resolveLinks",
+      tag: "links",
       summary: "Each document as the reader may see it, for the items that link it.",
       parameters: Vec::new(),
       body: json_body::<SourceResolving>(generator),
@@ -144,8 +143,7 @@ impl<const LINKED: bool> Route for SourceResolve<LINKED> {
   }
 }
 
-crate::route!(SourceResolve::<false>);
-crate::route!(SourceResolve::<true>);
+crate::route!(SourceResolve);
 
 /// What a read asks.
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -155,12 +153,12 @@ pub struct SourceReadQuery {
   pub reference: String,
 }
 
-pub struct SourceRead<const LINKED: bool>;
+pub struct SourceRead;
 
-impl<const LINKED: bool> Route for SourceRead<LINKED> {
+impl Route for SourceRead {
   const METHOD: Method = Method::GET;
-  const PATH: &'static str = if LINKED { "/links/read" } else { "/project-source/read" };
-  const LINK_READ: bool = LINKED;
+  const PATH: &'static str = "/links/read";
+  const LINK_READ: bool = true;
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     let reader = reader(&call)?;
@@ -196,8 +194,8 @@ impl<const LINKED: bool> Route for SourceRead<LINKED> {
 
   fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
     Operation {
-      id: if LINKED { "readLink" } else { "readProjectSource" },
-      tag: if LINKED { "links" } else { "project-source" },
+      id: "readLink",
+      tag: "links",
       summary: "A document's words as plain text, for an agent working from a link.",
       parameters: query::<SourceReadQuery>(generator),
       body: None,
@@ -207,5 +205,4 @@ impl<const LINKED: bool> Route for SourceRead<LINKED> {
   }
 }
 
-crate::route!(SourceRead::<false>);
-crate::route!(SourceRead::<true>);
+crate::route!(SourceRead);

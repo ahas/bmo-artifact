@@ -102,9 +102,6 @@ fn it_states_every_route_and_which_of_them_the_console_reaches() {
     "DELETE /accounts/{account}",
     "GET /org-units/{unit}/removal",
     "DELETE /org-units/{unit}",
-    "GET /project-source/find",
-    "POST /project-source/resolve",
-    "GET /project-source/read",
     "GET /links/find",
     "POST /links/resolve",
     "GET /links/read",
@@ -153,6 +150,6 @@ fn it_states_every_route_and_which_of_them_the_console_reaches() {
   assert_eq!(reach("/storage/{link}", "put"), "screen");
   assert_eq!(reach("/storage/{link}", "get"), "screen");
   assert_eq!(reach("/storage/{link}/delegation", "put"), "screen");
-  assert_eq!(document["x-calls"], serde_json::json!(["explorer", "node", "web"]));
+  assert_eq!(document["x-calls"], serde_json::json!(["pocket", "web"]));
   assert_eq!(document["x-harness"]["plugin"], "bmo-artifact");
 }

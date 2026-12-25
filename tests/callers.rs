@@ -113,10 +113,13 @@ fn the_declaration_names_the_callers_the_routes_judge() {
   assert!(holds("service:web", "act_for", &designed::people()));
   assert!(holds("service:agency", "editor", &designed::documents()));
   assert!(holds("service:agency", "act_for", &designed::people()));
-  // Every caller that names an organisation unit in Owner-Unit acts for it under its own key.
-  for caller in ["agency", "research", "voice", "paint", "news"] {
-    assert!(holds(&format!("service:{caller}"), "act_for", "artifact/unit:*"), "{caller}");
-  }
+  // Whoever files documents asks by the facet, and no line names a service that does.
+  assert!(holds("common/documents:unit", "act_for", "artifact/unit:*"));
+  let named = ["service:web", "service:agency", "service:testbed", "service:artifact", "service:*"];
+  assert!(
+    relations.iter().filter(|line| line.subject.starts_with("service:")).all(|line| named.contains(&line.subject.as_str())),
+    "{relations:?}"
+  );
   assert!(holds("service:testbed", "viewer", designed::HEALTH));
 }
 
@@ -258,32 +261,23 @@ async fn a_declared_key_reaches_the_routes_its_relations_ask_acting_only_for_who
 }
 
 #[tokio::test]
-async fn the_project_units_declared_lines_reach_the_source_reads_and_write_nothing() {
+async fn the_person_facet_alone_writes_no_document_and_the_old_source_path_answers_nothing() {
   let directory = directory_with_keys();
   let service = standing_for(&directory).await;
   let reader = [("owner-key", "5")];
 
-  directory.key("project-key", "project");
-  for line in declared().unwrap().iter().filter(|line| line.subject == "service:project") {
-    directory.relate(&line.subject, &line.relation, &line.object);
+  directory.key("asking-key", "asking");
+  for line in declared().unwrap().iter().filter(|line| line.subject == "common/documents:person") {
+    directory.relate("service:asking", &line.relation, &line.object);
   }
 
-  let find = call(&service, Some("project-key"), Method::GET, "/project-source/find", &reader).await;
-  let resolve = service
-    .call_by(
-      Some("project-key"),
-      Method::POST,
-      "/project-source/resolve",
-      Some(json!({ "refs": [] })),
-      &reader,
-    )
-    .await
-    .status;
-
-  assert_eq!((find, resolve), (StatusCode::OK, StatusCode::OK));
   assert_eq!(
-    call(&service, Some("project-key"), Method::POST, "/documents", &reader).await,
+    call(&service, Some("asking-key"), Method::POST, "/documents", &reader).await,
     StatusCode::FORBIDDEN
+  );
+  assert_eq!(
+    call(&service, Some(SERVICE_TOKEN), Method::GET, "/project-source/find", &reader).await,
+    StatusCode::NOT_FOUND
   );
 }
 
@@ -348,7 +342,7 @@ async fn any_registered_units_key_reads_the_named_readers_documents_under_links_
     );
   }
 
-  for path in ["/documents", "/project-source/find"] {
+  for path in ["/documents", "/links/find"] {
     assert_eq!(
       call(&service, Some("unnamed-key"), Method::GET, path, &reader).await,
       StatusCode::FORBIDDEN,
