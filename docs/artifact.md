@@ -580,7 +580,7 @@ place.
     loads what it is drawn with from inside itself or over https, opens no connection but to the address
     it was served from, which the policy names both as `'self'` and, where the settings give a public share
     address, as that address's origin, and where only what answers any origin can be read — a sound's bytes
-    for the player's waveform — and reaches nothing of the screen it was opened from.
+    for the player's waveform — and reaches nothing of the screen it was opened from. It may put what it shows on the full screen.
   - **Framing:** it may be framed by the screen that opened it, and by no other site.
   - **One sandbox for both.** The sandbox, the rest of the policy and the lines that go ahead of the page
     are kept in the design's files; the server sends the page under them, and the console bundle's frame
@@ -845,6 +845,8 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     other document; a page fills the window. With no row of the screen's over it, a markdown document's masthead
     holds on a row under its title the one action a holder of the link has, opening its referred pages where they
     do not stand beside it.
+- **A document's body stays one as the width changes,** between the side standing beside it and in the drawer, so
+  what is playing plays on and the reader stays at the same place in the text.
 - **A document open follows its changes.** The document's screen reads its event stream and a share page its link's
   (docs/api.md, 「Events」); on a change each reads the document again in place, with no reload. A markdown text changes block by block: a paragraph, picture or heading that did not change keeps its
   element and what was drawn into it, a block put in place of one that went lights up in the console's colour

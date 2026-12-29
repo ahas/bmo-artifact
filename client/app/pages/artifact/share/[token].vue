@@ -151,14 +151,9 @@ const bodyProps = computed(() => ({
   address: (attachment: ArtifactAttachment, download = false) => sharedAttachmentAddress(opener.value, attachment.id, download)
 }));
 
-// The last heading the text has been scrolled past, which the contents beside it mark the section of. A text drawn in
-// another box, as the width crosses, stands at its top again.
+// The last heading the text has been scrolled past, which the contents beside it mark the section of.
 const passed = ref<string | null>(null);
 let unfollowHeadings: (() => void) | null = null;
-
-watch(narrow, () => {
-  passed.value = null;
-});
 
 const sideProps = computed(() => ({
   contents: contents.value.entries,
