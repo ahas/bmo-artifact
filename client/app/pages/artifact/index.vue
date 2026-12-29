@@ -104,7 +104,7 @@
         <ContentSkeleton v-else-if="!loaded" :rows="4" listClass="flex flex-col gap-2" :label="$t('artifact.status.document_loading')">
           <ArtifactRowSkeleton />
         </ContentSkeleton>
-        <p v-else-if="items.length === 0 && !loading" class="text-sm text-muted">{{ emptyText }}</p>
+        <EmptyState v-else-if="items.length === 0 && !loading" :text="emptyText" />
 
         <ul :aria-busy="loading" class="flex flex-col gap-2">
           <!-- The whole row opens its document through the title's link stretched over it, and the number

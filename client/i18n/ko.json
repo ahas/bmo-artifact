@@ -192,9 +192,7 @@
       "most_read": "많이 본 문서",
       "most_read_span": "최근 7일",
       "kinds": "카테고리",
-      "all_kinds": "전체",
-      "no_reads": "최근 7일 동안 읽은 문서 없음",
-      "no_recent_reads": "최근 7일 동안 본 문서 없음"
+      "all_kinds": "전체"
     },
     "storage": {
       "title": "아티팩트 저장",

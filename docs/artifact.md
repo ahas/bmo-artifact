@@ -877,8 +877,8 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     「Recently read」 (`artifact.front.recent_read`); then the documents most read in the last seven days, five at
     most, each its rank and its title on one line, under the title 「Most read」 (`artifact.front.most_read`) and the
     caption 「Last 7 days」 (`artifact.front.most_read_span`). Each is a titled list with a line under its title and
-    no frame or ground of its own: cards are for the documents. With no read in the seven days, the recently read
-    and the most read each say so in one line.
+    no frame or ground of its own: cards are for the documents. A list with nothing to show is left out, title
+    and all.
   - The side column stays in view while the newest and the sections scroll: it holds to the top of the scrolling
     body as the body scrolls past it, and is never taller than the body's visible height, so its foot is never
     out of reach. Where what it holds is taller than that, its own content scrolls inside it.

@@ -49,7 +49,7 @@
            masthead rather than in the body. -->
       <ArtifactListen v-if="sounds.length > 0" :sounds="sounds" :address="props.address" />
 
-      <p v-if="props.markdown.trim() === ''" class="text-sm text-muted">{{ $t("artifact.status.empty") }}</p>
+      <EmptyState v-if="props.markdown.trim() === ''" :text="$t('artifact.status.empty')" />
       <ArtifactText v-else :markdown="props.markdown" :files="named" :kept="kept" :slugs="props.slugs" @named="namedInBody = $event" @pictures="showPictures" />
 
       <section v-if="after.length > 0" :aria-label="$t('artifact.label.attachments')" class="flex flex-col gap-4" data-files-after>

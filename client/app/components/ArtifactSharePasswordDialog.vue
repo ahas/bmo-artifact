@@ -11,7 +11,7 @@
       </div>
     </ContentSkeleton>
 
-    <p v-else-if="link === null && failed === ''" class="text-sm text-muted" data-no-link>{{ $t("artifact.status.no_link") }}</p>
+    <EmptyState v-else-if="link === null && failed === ''" data-no-link :text="$t('artifact.status.no_link')" />
 
     <UForm v-else-if="link !== null" id="artifact-link-password-form" :state="draft" class="flex flex-col gap-4" @submit="save">
       <UFormField :label="$t('artifact.label.password_guard')" name="guarded">

@@ -192,9 +192,7 @@
       "most_read": "阅读最多",
       "most_read_span": "最近 7 天",
       "kinds": "类型",
-      "all_kinds": "全部",
-      "no_reads": "最近 7 天内没有被阅读的文档",
-      "no_recent_reads": "最近 7 天内没有阅读过的文档"
+      "all_kinds": "全部"
     },
     "storage": {
       "title": "制品存储",

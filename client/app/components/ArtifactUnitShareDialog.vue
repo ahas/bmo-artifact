@@ -35,7 +35,7 @@
         </div>
       </ContentSkeleton>
 
-      <p v-else-if="rows.length === 0" class="text-sm text-muted" data-no-units>{{ $t("artifact.status.no_units") }}</p>
+      <EmptyState v-else-if="rows.length === 0" data-no-units :text="$t('artifact.status.no_units')" />
 
       <ul v-else class="flex flex-col gap-2" data-unit-list>
         <li v-for="row in rows" :key="row.id" class="flex items-center gap-2" :data-unit="row.id">

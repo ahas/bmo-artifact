@@ -29,7 +29,7 @@
             </div>
           </div>
         </SkeletonStatus>
-        <p v-else-if="newest !== null && newest.length === 0" class="text-sm text-muted">{{ $t("artifact.status.no_documents") }}</p>
+        <EmptyState v-else-if="newest !== null && newest.length === 0" :text="$t('artifact.status.no_documents')" />
         <div v-else-if="newest !== null" :class="NEWEST">
           <ArtifactCard :document="newest[0]!" :kind="kindOf(catalogue, newest[0]!.kind)" :kinds="catalogue" :public="isPublic(newest[0]!.id)" lead with-kind />
           <div v-if="newest.length > 1" class="@container/cards min-w-0">
@@ -52,7 +52,7 @@
            then the most read, each a titled list with no frame. It holds to the top of the scrolling body as the page
            scrolls, never taller than the body's visible room, and its own content scrolls where it is taller. Where
            there is no room for it, the recently and most read stand after the newest and scroll with the page. -->
-      <aside ref="side" :class="SIDE" data-side>
+      <aside ref="side" :class="[SIDE, { '@max-4xl/front:hidden': !recentReadShown && !mostReadShown }]" data-side>
         <nav class="hidden min-w-0 flex-col gap-2 @4xl/front:flex" :aria-labelledby="`${id}-kinds`" data-kinds>
           <header class="flex h-9 min-w-0 items-center border-b border-default">
             <h2 :id="`${id}-kinds`" class="min-w-0 truncate text-xl font-semibold text-highlighted">{{ $t("artifact.front.kinds") }}</h2>
@@ -60,7 +60,7 @@
           <UNavigationMenu orientation="vertical" :items="kindItems" class="w-full" />
         </nav>
 
-        <section class="flex min-w-0 flex-col gap-2" :aria-labelledby="`${id}-recent-read`" data-recent-read-part>
+        <section v-if="recentReadShown" class="flex min-w-0 flex-col gap-2" :aria-labelledby="`${id}-recent-read`" data-recent-read-part>
           <header class="flex h-9 min-w-0 items-center gap-2 border-b border-default">
             <h2 :id="`${id}-recent-read`" class="min-w-0 truncate text-xl font-semibold text-highlighted">{{ $t("artifact.front.recent_read") }}</h2>
           </header>
@@ -70,11 +70,10 @@
               <SkeletonLine width="w-3/4" class="flex-1" />
             </div>
           </SkeletonStatus>
-          <p v-else-if="recentRead !== null && recentRead.length === 0" class="text-sm text-muted" data-no-recent-reads>{{ $t("artifact.front.no_recent_reads") }}</p>
-          <ArtifactRecentRead v-else-if="recentRead !== null" :items="recentRead" />
+          <ArtifactRecentRead v-else-if="recentRead?.length" :items="recentRead" />
         </section>
 
-        <section class="flex min-w-0 flex-col gap-2" :aria-labelledby="`${id}-most-read`" data-most-read-part>
+        <section v-if="mostReadShown" class="flex min-w-0 flex-col gap-2" :aria-labelledby="`${id}-most-read`" data-most-read-part>
           <header class="flex h-9 min-w-0 items-center gap-2 border-b border-default">
             <h2 :id="`${id}-most-read`" class="min-w-0 truncate text-xl font-semibold text-highlighted">{{ $t("artifact.front.most_read") }}</h2>
             <span class="shrink-0 text-sm text-muted">{{ $t("artifact.front.most_read_span") }}</span>
@@ -86,8 +85,7 @@
               <SkeletonLine width="w-3/4" class="flex-1" />
             </div>
           </SkeletonStatus>
-          <p v-else-if="mostRead !== null && mostRead.length === 0" class="text-sm text-muted" data-no-reads>{{ $t("artifact.front.no_reads") }}</p>
-          <ArtifactMostRead v-else-if="mostRead !== null" :items="mostRead" />
+          <ArtifactMostRead v-else-if="mostRead?.length" :items="mostRead" />
         </section>
       </aside>
 
@@ -213,6 +211,10 @@ function stripPlace(index: number): string {
 
   return "";
 }
+
+// A side list that has read and holds nothing is left out with its title; its skeleton and failed read still stand.
+const recentReadShown = computed(() => failed.recentRead || recentRead.value?.length !== 0);
+const mostReadShown = computed(() => failed.mostRead || mostRead.value?.length !== 0);
 
 // The sections that stand: each kind of the catalogue, in its order, that the reader has a document of.
 const sections = computed(() =>

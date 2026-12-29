@@ -20,10 +20,9 @@
       </ul>
     </nav>
 
-    <section class="flex flex-col gap-1">
+    <section v-if="props.references.length > 0" class="flex flex-col gap-1">
       <h2 class="px-4 text-sm font-semibold text-muted">{{ $t("artifact.title.references_count", { n: countText(props.references.length) }) }}</h2>
-      <p v-if="props.references.length === 0" class="px-4 text-sm text-muted">{{ $t("artifact.status.no_references") }}</p>
-      <ul v-else class="flex flex-col px-2">
+      <ul class="flex flex-col px-2">
         <ArtifactReferenceItem
           v-for="reference in props.references"
           :key="reference.id"
@@ -33,6 +32,7 @@
         />
       </ul>
     </section>
+    <EmptyState v-else-if="props.contents.length <= 1" class="px-4" :text="$t('artifact.status.no_references')" />
   </aside>
 </template>
 

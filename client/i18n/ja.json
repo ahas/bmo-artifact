@@ -192,9 +192,7 @@
       "most_read": "よく読まれている文書",
       "most_read_span": "過去7日間",
       "kinds": "種類",
-      "all_kinds": "すべて",
-      "no_reads": "過去7日間に読まれた文書はありません",
-      "no_recent_reads": "過去7日間に読んだ文書はありません"
+      "all_kinds": "すべて"
     },
     "storage": {
       "title": "アーティファクトの保存",
