@@ -64,7 +64,7 @@ headers = "0.4.2"
 # A reading token's signature.
 hmac = "0.12.1"
 # An imported page's main content written as markdown.
-htmd = "0.5.6"
+htmd = "0.5.3"
 # A kept picture decoded, brought inside its largest side and written as AVIF.
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "gif", "webp", "tiff", "avif"] }
 # Each route, each tool and each command registers itself beside its own answer.
@@ -78,7 +78,7 @@ pulldown-cmark = { version = "0.13.6", default-features = false }
 # A share link's token's bytes.
 rand = "0.9.2"
 # The service's own client.
-reqwest = { version = "0.13.5", features = ["json", "query", "stream"] }
+reqwest = { version = "0.13.5", features = ["form", "json", "query", "stream"] }
 # The MCP server on standard input and output.
 rmcp = { version = "3.5.1", default-features = false, features = ["server", "transport-io"] }
 # The office engine's discovery, which is XML.
@@ -101,13 +101,13 @@ sqlx = { version = "0.8.6", default-features = false, features = ["postgres", "r
 # The digest a kept file's name carries.
 sha2 = "0.10.9"
 thiserror = "2.0.21"
-tokio = { version = "1.53.3", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
+tokio = { version = "1.54.1", features = ["fs", "io-std", "io-util", "macros", "net", "process", "rt", "rt-multi-thread", "signal", "sync", "test-util", "time"] }
 # The office engine's socket a browser's is handed on to.
 tokio-tungstenite = "0.29.0"
 # A settings file rewritten without the keys a release no longer reads, its comments as they stood.
-toml_edit = { version = "0.22.27", default-features = false, features = ["parse", "display"] }
+toml_edit = { version = "0.25.17", default-features = false, features = ["parse", "display"] }
 # The relations this service declares, read from `relations.toml`.
-toml = { version = "0.8.23", default-features = false, features = ["parse"] }
+toml = "1.2.3"
 # A kept file's name in its composed form.
 unicode-normalization = "0.1.25"
 # Whether a text reads as a web address, as a browser reads one; and a scratch database's address in the
