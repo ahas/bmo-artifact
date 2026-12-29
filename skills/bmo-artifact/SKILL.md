@@ -99,6 +99,10 @@ but the tool host refuses it: pass the words as `body`.
   say what the file is, so the reader knows which file is meant: `[the trained voice model](voice.pth)`, never
   "file" or "here". A link in a heading, a table or a fold gets no card. Never gather the files into a list at
   the end.
+- Attach a video as MP4 (H.264, `yuv420p`, faststart) and link it that way, so its player stands under the
+  paragraph or item; never draw it with `![…]`. Draw a GIF as a picture, and use GIFs to compare side by side in
+  a table. A `page` plays no attached video: write a document on motion in markdown, or, where it must be a
+  `page`, put a GIF in it as a `data:` address.
 - Keep the angle brackets around a name that holds a space: `[the signed quote](<price quote.pdf>)`.
 - Save a picture as a file before filing. Download one found on the web first and draw it from that file; put its
   source link, who made it and its licence beside it. A link never replaces the picture.
@@ -111,7 +115,8 @@ but the tool host refuses it: pass the words as `body`.
   (`narration-ko.ogg`, `narration-en.ogg`); one marked `head` brings the others beside it. A name the document
   already keeps is refused: attach a changed file under a new name. One file is at most 64 MiB.
 - A brief you write for a run that will file a document says this too: what it collected and made goes in the
-  document's body.
+  document's body. Where its result moves, the brief also asks it to make the video as it runs, or to keep a
+  record a video can be drawn from later.
 - From a shell, `bmo artifact doc` files the body and attaches each file named with `--file` in one call, and
   `bmo artifact doc --replace <id>` rewrites a document under its number.
 
@@ -119,6 +124,10 @@ but the tool host refuses it: pass the words as `body`.
 
 - Give each section one to three real pictures that show what it speaks of: photographs, screenshots, product
   pictures, illustrations, cutaways or drawings, of different views. A chart or a diagram never stands in for one.
+- A result that changes over time, such as a simulation, a physics or game test, an animation or how a screen
+  behaves, is shown in a video or GIF where the words speak of it; with numbers and tables alone the document is
+  not finished. It shows what the document concludes, failed runs included, and the words beside it say what it
+  shows and whether it is the real screen or redrawn from a record.
 - Draw numbers that are compared or that change as a `chart` block, values that belong to parts of a thing as a
   `figure` block over its picture, and how things are connected as a `mermaid` block. Never use Mermaid's
   `xychart-beta` or `pie`.
