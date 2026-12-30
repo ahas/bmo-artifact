@@ -27,6 +27,5 @@
 
   window.matchMedia = (query) => ask(answered(query));
 
-
   return (next) => { chosen = next; };
 })

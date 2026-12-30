@@ -43,6 +43,8 @@ interface Behind {
   asked: string[];
   // The bodies of the password's settings, in the order they came.
   set: unknown[];
+  // Whether the link has a password now.
+  locked: boolean;
 }
 
 interface Standing {
@@ -57,11 +59,11 @@ interface Standing {
 }
 
 // The stand-in behind the relay. A link with a password answers its document's reads on the pass alone and
-// `password-required` on its token; any other route is answered 404.
+// `password-required` on its token; one whose password was taken off takes no password and no earlier pass. Any
+// other route is answered 404.
 async function standBehind(context: BrowserContext, standing: Standing): Promise<Behind> {
-  const behind: Behind = { asked: [], set: [] };
+  const behind: Behind = { asked: [], set: [], locked: standing.locked };
   const refused = (route: Route, status: number, code: string) => json(route, { code, message: code }, status);
-  let locked = standing.locked;
 
   await context.route("**/relay/artifact/**", async (route) => {
     const url = new URL(route.request().url());
@@ -70,7 +72,7 @@ async function standBehind(context: BrowserContext, standing: Standing): Promise
     behind.asked.push(`${path}${url.search}`);
 
     if (path === "/document-kinds" || path === "/label-values") return json(route, NONE);
-    if (path === "/shares") return json(route, standing.linked === false ? NONE : { items: [linkOf(locked)], more: false });
+    if (path === "/shares") return json(route, standing.linked === false ? NONE : { items: [linkOf(behind.locked)], more: false });
     if (path === `/documents/${DOCUMENT.id}`) return json(route, DOCUMENT);
     if (path === `/documents/${DOCUMENT.id}/attachments` || path === `/documents/${DOCUMENT.id}/references`) return json(route, NONE);
     if (path === `/documents/${DOCUMENT.id}/content`) return route.fulfill({ status: 200, contentType: "text/markdown", body: "Body text." });
@@ -79,14 +81,15 @@ async function standBehind(context: BrowserContext, standing: Standing): Promise
       const body = route.request().postDataJSON() as { password: string | null };
 
       behind.set.push(body);
-      locked = body.password !== null;
+      behind.locked = body.password !== null;
 
-      return json(route, linkOf(locked));
+      return json(route, linkOf(behind.locked));
     }
 
-    if (path === `/shares/${TOKEN}`) return json(route, linkOf(locked));
+    if (path === `/shares/${TOKEN}`) return json(route, linkOf(behind.locked));
 
     if (path === `/shares/${TOKEN}/pass`) {
+      if (!behind.locked) return refused(route, 400, "bad-request");
       if (standing.pass === "wrong") return refused(route, 403, "wrong-password");
       if (typeof standing.pass === "number") return json(route, { code: "too-many-attempts", message: "held" }, 429, { "retry-after": String(standing.pass) });
 
@@ -96,8 +99,8 @@ async function standBehind(context: BrowserContext, standing: Standing): Promise
     const read = new RegExp(`^/shares/(${TOKEN}|${PASS})(/.*)$`).exec(path);
 
     if (read === null) return route.fulfill({ status: 404, body: "" });
-    if (read[1] === TOKEN && locked) return refused(route, 403, "password-required");
-    if (read[1] === PASS && standing.passStale === true) return refused(route, 403, "password-required");
+    if (read[1] === TOKEN && behind.locked) return refused(route, 403, "password-required");
+    if (read[1] === PASS && (!behind.locked || standing.passStale === true)) return refused(route, 403, "password-required");
 
     const rest = read[2];
 
@@ -266,6 +269,47 @@ describe.skipIf(!ready)("a share link with a password", () => {
         async (page) => {
           await page.goto(`${screen.origin}/artifact/share/${TOKEN}`);
           await page.locator("input[data-share-password-field]").waitFor();
+          expect(await page.evaluate((token) => sessionStorage.getItem(token), TOKEN)).toBe(null);
+        },
+        PASS
+      );
+    },
+    DRIVING_MS
+  );
+
+  test(
+    "a link whose password was taken off opens with no reload: on returning, on pressing open and on an earlier pass",
+    async () => {
+      // A mark on the window lasts only as long as the page is not loaded again.
+      const mark = (page: Page) => page.evaluate(() => Object.assign(window, { stood: true }));
+      const stood = (page: Page) => page.evaluate(() => (window as unknown as { stood?: boolean }).stood === true);
+
+      await onScreen({ locked: true }, async (page, behind) => {
+        await passwordForm(page);
+        await mark(page);
+        behind.locked = false;
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+        await page.getByText("The guarded text.").waitFor();
+        expect(await stood(page)).toBe(true);
+      });
+
+      await onScreen({ locked: true }, async (page, behind) => {
+        const form = await passwordForm(page);
+
+        await mark(page);
+        behind.locked = false;
+        await tryPassword(form, PASSWORD);
+        await page.getByText("The guarded text.").waitFor();
+        expect(behind.asked.some((one) => one.includes("/pass?"))).toBe(true);
+        expect(await stood(page)).toBe(true);
+      });
+
+      await onScreen(
+        { locked: false },
+        async (page, behind) => {
+          await page.goto(`${screen.origin}/artifact/share/${TOKEN}`);
+          await page.getByText("The guarded text.").waitFor();
+          expect(documentReads(behind).some((one) => one.startsWith(`/shares/${TOKEN}/`))).toBe(true);
           expect(await page.evaluate((token) => sessionStorage.getItem(token), TOKEN)).toBe(null);
         },
         PASS

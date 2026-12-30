@@ -78,6 +78,7 @@ import {
   readSharedLink,
   readSharedReference,
   readSharedReferences,
+  refusalCode,
   sharedAttachmentAddress,
   sharedContentAddress,
   sharedEventsAddress,
@@ -280,6 +281,31 @@ function ask(): void {
   pass.value = null;
   held.value = null;
   asking.value = true;
+  void readLinkAgain();
+}
+
+// The link read again while its password is asked: one whose password was taken off opens its document, and one
+// that has ended says so. A link still locked, or not read, leaves the screen as it stands.
+async function readLinkAgain(): Promise<void> {
+  if (!asking.value) return;
+
+  try {
+    const shared = await readSharedLink(token.value);
+
+    // Another read, or the right password, may have opened the document while this one was on its way.
+    if (gone || !asking.value || shared.password === true) return;
+
+    entry.password = "";
+    refusal.value = "";
+    asking.value = false;
+    begin();
+  } catch (error) {
+    if (!gone && asking.value && linkEnded(error)) failed.value = t("artifact.error.link_ended");
+  }
+}
+
+function onReturn(): void {
+  if (document.visibilityState === "visible") void readLinkAgain();
 }
 
 // A pass this tab already holds opens the document at once; otherwise the link is read first, so a link with a
@@ -358,7 +384,12 @@ async function unlock(): Promise<void> {
       refusal.value = heldText.value;
     } else if (passwordWrong(error)) refusal.value = t("artifact.error.wrong_password");
     else if (linkEnded(error)) failed.value = t("artifact.error.link_ended");
-    else refusal.value = t("artifact.error.open_failed");
+    else if (refusalCode(error) === "bad-request") {
+      // A link whose password was taken off takes none, so it is read again before the try is called failed.
+      await readLinkAgain();
+
+      if (asking.value) refusal.value = t("artifact.error.open_failed");
+    } else refusal.value = t("artifact.error.open_failed");
   } finally {
     opening.value = false;
   }
@@ -366,6 +397,8 @@ async function unlock(): Promise<void> {
 
 onMounted(() => {
   unfollowHeadings = followHeadings((slug) => (passed.value = slug));
+  document.addEventListener("visibilitychange", onReturn);
+  window.addEventListener("focus", onReturn);
   void start();
 });
 
@@ -373,5 +406,7 @@ onBeforeUnmount(() => {
   following?.stop();
   following = null;
   unfollowHeadings?.();
+  document.removeEventListener("visibilitychange", onReturn);
+  window.removeEventListener("focus", onReturn);
 });
 </script>

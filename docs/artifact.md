@@ -1036,7 +1036,9 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
   given: a password field with a toggle that shows what is typed, the open button, and under the field why a try
   was refused, the wait left where wrong passwords hold the link. The pass it is given is kept in the browser
   tab's session storage under the link's token, and every read of the page carries it in the token's place; a read
-  answered `password-required` drops it and asks again.
+  answered `password-required` drops it and asks again. While it asks, the page reads the link again when the
+  reader comes back to it, when a try is refused `bad-request` and when it drops a pass: a link whose password
+  was taken off opens its document with no reload, and one that has ended says so.
 - **A link's password** is set from the document's row, beside sharing, in a dialog of the screen's own built on
   bmo-ui's settings dialog, since bmo-ui's share dialog takes no part a host brings. It is offered only to a
   reader who holds the document whole, and reads the live link afresh each time it opens. With no link it says in
