@@ -41,7 +41,8 @@ impl DocumentScheme {
 pub enum PageDesign {
   /// It brings no stylesheet of its own, and is drawn wholly in the archive's design.
   Archive,
-  /// It brings its own, and keeps its layout under the archive's type.
+  /// It brings its own with no dark scheme declared: it keeps its layout under the archive's type, unless the
+  /// browser measures it as dark and leaves it to draw itself.
   Own,
   /// It brings its own with a dark scheme of its own, and draws itself.
   OwnDark,

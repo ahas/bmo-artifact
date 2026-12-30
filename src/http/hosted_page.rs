@@ -1,6 +1,7 @@
 //! A kept HTML page as it goes out to be opened (`docs/artifact.md`, "An HTML page" and "Pictures open whole"):
 //! the file as kept, with only a few lines put ahead of its own — the archive's sheet for the reader's scheme,
-//! the bridge that answers the page's scheme queries with the scheme it is drawn in, the clipboard, picture
+//! the bridge that answers the page's scheme queries with the scheme it is drawn in (on a page with its own
+//! sheet and no dark scheme, the one that measures how it is drawn first), the clipboard, picture
 //! and link bridges a page in a sandbox of its own origin needs, and for a page that writes a sound the
 //! player's script and the bridge that stands each sound in it. The file on the disk stays as it was handed
 //! over; only what is served carries the lines, and a download is the file itself. The sandbox, the policy
@@ -128,9 +129,10 @@ pub fn page_design(html: &str) -> PageDesign {
   }
 }
 
-/// The scheme a page's questions about the scheme are answered with: the reader's on a page in the design or
-/// with a dark scheme of its own, light on a page drawn inverted, which is drawn light and turned, and none
-/// where the reader's scheme is the system's and the page is not inverted, the system answering then.
+/// The scheme the server takes a page's questions about the scheme to be answered with: the reader's on a page
+/// in the design or with a dark scheme of its own, light on a page with its own sheet and no dark scheme, which
+/// is drawn light and turned unless the browser measures it as dark, and none where the reader's scheme is the
+/// system's on the other designs, the system answering then.
 pub fn answered_scheme(design: PageDesign, scheme: DocumentScheme) -> Option<DocumentScheme> {
   match (design, scheme) {
     (PageDesign::Own, _) => Some(DocumentScheme::Light),
@@ -148,6 +150,19 @@ pub fn scheme_bridge(scheme: DocumentScheme) -> String {
     "<script data-archive-prelude>{}({})</script>",
     include_str!("../../client/design/bridges/scheme.js").trim_end(),
     script_text(&scheme.word())
+  )
+}
+
+/// The bridge of a page with its own sheet and no dark scheme, which only the browser can tell light from
+/// dark: it answers the page's scheme queries as [`scheme_bridge`] does, light at first, and once it measures
+/// the page as dark it swaps the archive's sheet for one that leaves the page to draw itself, answers dark and
+/// marks the root with that scheme.
+pub fn ground_bridge() -> String {
+  format!(
+    "<script data-archive-prelude>{}({}, {})</script>",
+    include_str!("../../client/design/bridges/ground.js").trim_end(),
+    include_str!("../../client/design/bridges/scheme.js").trim_end(),
+    script_text(&page_sheet(DocumentScheme::Dark, PageDesign::OwnDark))
   )
 }
 
@@ -182,7 +197,7 @@ fn script_text(value: &impl Serialize) -> String {
 
 /// The lines that stand each of a page's sounds in the design's player: the player's script, deferred so
 /// the page is drawn first, the sheet that holds a waiting sound's place, and the design's sound bridge called with the page's sounds and the scheme the
-/// player is drawn in.
+/// player is drawn in where the page's root names none.
 pub fn sound_bridge(sounds: &PageSounds, scheme: Option<DocumentScheme>) -> String {
   let script = sounds.player.as_ref().map_or_else(String::new, |player| {
     let address = player.replace('&', "&amp;").replace('"', "&quot;");
@@ -202,13 +217,16 @@ pub fn sound_bridge(sounds: &PageSounds, scheme: Option<DocumentScheme>) -> Stri
 }
 
 /// What goes ahead of the page's own lines: the archive's sheet for the reader's scheme, first so the first
-/// paint is already in it, then the scheme bridge where the page's questions are answered, then the
-/// clipboard, picture and link bridges, and the sound lines where the page writes a sound and is handed its
+/// paint is already in it, then the ground bridge on a page with its own sheet and no dark scheme, else the
+/// scheme bridge where the page's questions are answered, then the clipboard, picture and link bridges, and the sound lines where the page writes a sound and is handed its
 /// sounds.
 pub fn page_prelude(html: &str, scheme: DocumentScheme, sounds: Option<&PageSounds>) -> String {
   let design = page_design(html);
   let answered = answered_scheme(design, scheme);
-  let questions = answered.map_or_else(String::new, scheme_bridge);
+  let questions = match design {
+    PageDesign::Own => ground_bridge(),
+    _ => answered.map_or_else(String::new, scheme_bridge),
+  };
   let heard = match sounds {
     Some(sounds) if writes_sound(html) => sound_bridge(sounds, answered),
     _ => String::new(),

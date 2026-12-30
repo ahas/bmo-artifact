@@ -93,7 +93,7 @@ client/                    the console bundle (see "The console bundle")
   design/                  the document design the server and the bundle both read
     document.json          the palettes, the page sheet's rules and which pictures open the viewer
     hosted-page.json       the sandbox a kept page runs in and the rest of the policy it is sent under
-    bridges/               the clipboard, link, picture, scheme and sound scripts written ahead of a kept page
+    bridges/               the clipboard, link, picture, scheme, ground and sound scripts written ahead of a kept page
   app/
     pages/artifact/        the front page and the list, one document, one office file in the office engine, and one shared document
     components/            the front page's parts, and the document body, its text, attachments, references, pictures and page frame

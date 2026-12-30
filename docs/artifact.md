@@ -521,7 +521,7 @@ place.
   - **It is named** by the element's `title` where the page gives one, else by the kept file's name, and
     downloads the kept file.
   - **It speaks the reader's language,** in the words the console bundle's pack gives the player, and is
-    drawn in the scheme the page is drawn in.
+    drawn in the scheme the page is drawn in, following it where a page is measured as dark.
   - **The address a sound plays from** is one the sandboxed page can load: on a share link, the share route
     of the attachment; on the console's own reading, a reading address (「Readings」). A name the document
     keeps no file under leaves the player saying it cannot be played.
@@ -544,18 +544,28 @@ place.
     masthead, the type, the tables, the boxes, and the palette of the reader's scheme.
   - **A style element marked `data-archive`:** an addition to the design, drawn in the design's colour
     variables, so it follows the scheme as well.
-  - **Its own stylesheet, with no dark scheme declared:** the page keeps its layout and every part it
-    names by a class or an id, and takes the design's type in the light palette over what it wrote for
-    bare elements; where the reader's scheme is dark, it is drawn inverted with its hues turned back, and
-    its pictures and films inverted again.
+  - **Its own stylesheet, with no dark scheme declared, drawn light:** the page keeps its layout and every
+    part it names by a class or an id, and takes the design's type in the light palette over what it wrote
+    for bare elements; where the reader's scheme is dark, it is drawn inverted with its hues turned back,
+    and its pictures and films inverted again.
+  - **Its own stylesheet, with no dark scheme declared, drawn dark:** the page is drawn as written in either
+    scheme, with none of the design's type or colours and nothing inverted.
+    - **The browser tells the two apart by what it has drawn,** the service's sheet set aside: a page is
+      dark where more of its text stands on a dark ground than on a light one. A ground is the nearest
+      background colour at least half opaque; over a picture or no colour, light ink counts as a dark
+      ground. Text in a `pre` is not counted, and at most 2,000 pieces of text are read.
+    - **It is measured again** as the page loads, takes in a stylesheet or changes an attribute of its
+      root or body; the changes a page goes on making itself are followed a bounded number of times.
   - **A dark scheme of its own:** the page draws itself in the reader's scheme.
   - **A page's questions about the scheme are answered with the scheme it is drawn in:** a rule asking
     `prefers-color-scheme` and a script's `matchMedia` asking it, a diagram's library choosing its theme
-    among them, read the reader's scheme on a page in the design or with a dark scheme of its own, and light
-    on a page drawn inverted, which is drawn light and turned. The root's `color-scheme` says the same. A
-    reader whose scheme is whatever the system asks leaves the questions to the system, but on a page drawn
-    inverted.
-  - The sheet stands before anything the page draws, so the first paint is already in the scheme.
+    among them, read the reader's scheme on a page in the design or with a dark scheme of its own. On a
+    page with its own stylesheet and no dark scheme they read light where it is drawn light, which is then
+    turned in a dark scheme, and dark where it is drawn dark. The root's `color-scheme` says the same. A
+    reader whose scheme is whatever the system asks leaves the questions to the system on a page in the
+    design or with a dark scheme of its own.
+  - The sheet stands before anything the page draws, so the first paint is already in the scheme; a page to
+    be measured is measured before its first frame.
   - **Exactly one sheet goes out, the reader's.** Lines an earlier serving put ahead of a page — the sheet,
     marked `data-archive-sheet`, and each line marked `data-archive-prelude` — are left out of what goes out
     where a page was filed carrying them, and are never read as the page's own design.
@@ -572,7 +582,8 @@ place.
   - a `footer`, which closes the page in the muted ink.
 - **Hosting it.** The page goes out on its document's content route, and an HTML attachment on its own.
   - What goes out is the file as kept, with only a few lines ahead of it: the sheet, the line answering its
-    questions about the scheme, one that lets its copy buttons work in the sandbox, one that hands a pressed
+    questions about the scheme (which on a page with its own stylesheet and no dark scheme also measures how
+    it is drawn), one that lets its copy buttons work in the sandbox, one that hands a pressed
     picture to its frame (「Pictures open whole」), one that opens a link the page opens in its own window
     in a tab of its own, and, where the page writes an `audio` element, the player's script and the lines
     that stand each sound in it. A download is the file itself.

@@ -86,6 +86,18 @@
 
     player.define({ words: sounds.words, locale: sounds.locale });
 
+    // A page measured as dark is marked on its root, which outranks the scheme the server handed.
+    const dress = (element) => {
+      const scheme = document.documentElement.getAttribute("data-archive-scheme") ?? sounds.scheme;
+
+      if (scheme === null) element.removeAttribute("scheme");
+      else element.setAttribute("scheme", scheme);
+    };
+
+    new MutationObserver(() => {
+      for (const element of document.querySelectorAll(player.AUDIO_PLAYER_TAG)) dress(element);
+    }).observe(document.documentElement, { attributeFilter: ["data-archive-scheme"] });
+
     const players = new WeakMap();
 
     const stand = (audio) => {
@@ -111,7 +123,7 @@
       const named = audio.getAttribute("title") ?? sound?.name ?? null;
 
       if (named !== null) element.setAttribute("name", named);
-      if (sounds.scheme !== null) element.setAttribute("scheme", sounds.scheme);
+      dress(element);
 
       // A script of the page's that still holds the element moves its player.
       audio.play = () => element.play();

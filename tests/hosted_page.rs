@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use bmo_artifact::design::{DocumentScheme, PageDesign, page_sheet};
 use bmo_artifact::http::hosted_page::{
-  LINK_BRIDGE, PageSounds, SoundFile, answered_scheme, hosted_page, hosted_page_policy, page_design,
-  page_prelude, picture_bridge, reader_scheme, scheme_bridge, sound_bridge, writes_sound,
+  LINK_BRIDGE, PageSounds, SoundFile, answered_scheme, ground_bridge, hosted_page, hosted_page_policy,
+  page_design, page_prelude, picture_bridge, reader_scheme, scheme_bridge, sound_bridge, writes_sound,
 };
 
 use DocumentScheme::{Dark, Light, System};
@@ -42,15 +42,19 @@ fn carries_it_first_where_the_page_has_no_doctype_or_no_element() {
 
 #[test]
 fn marks_every_line_it_writes_as_the_preludes() {
-  let prelude = page_prelude("<audio src=\"attachment:a.ogg\"></audio>", Dark, Some(&sounds()));
-  let page = scraper::Html::parse_fragment(&prelude);
-  let unmarked: Vec<String> = page
-    .select(&scraper::Selector::parse("style, script").expect("a selector"))
-    .filter(|line| line.attr("data-archive-sheet").is_none() && line.attr("data-archive-prelude").is_none())
-    .map(|line| line.html())
-    .collect();
+  for page in ["", "<style>b{}</style>"] {
+    let prelude =
+      page_prelude(&format!("{page}<audio src=\"attachment:a.ogg\"></audio>"), Dark, Some(&sounds()));
+    let unmarked: Vec<String> = scraper::Html::parse_fragment(&prelude)
+      .select(&scraper::Selector::parse("style, script").expect("a selector"))
+      .filter(|line| {
+        line.attr("data-archive-sheet").is_none() && line.attr("data-archive-prelude").is_none()
+      })
+      .map(|line| line.html())
+      .collect();
 
-  assert_eq!(unmarked, Vec::<String>::new());
+    assert_eq!(unmarked, Vec::<String>::new());
+  }
 }
 
 #[test]
@@ -172,8 +176,25 @@ fn puts_the_answer_ahead_of_the_pages_own_scripts_a_diagrams_theme_among_them() 
   assert!(page_prelude(page, Dark, None).contains(&scheme_bridge(Dark)));
   assert!(page_prelude(page, Light, None).contains(&scheme_bridge(Light)));
   assert!(!page_prelude(page, System, None).contains("((chosen)"));
-  assert!(page_prelude("<style>b{}</style>", Dark, None).contains(&scheme_bridge(Light)));
   assert!(scheme_bridge(Dark).ends_with("})(\"dark\")</script>"), "{}", scheme_bridge(Dark));
+}
+
+#[test]
+fn has_the_browser_measure_only_a_page_with_its_own_sheet_and_no_dark_scheme() {
+  let own = "<style>b{}</style>";
+  let bridge = ground_bridge();
+
+  assert!(bridge.ends_with(r#", ":root{color-scheme:dark}")</script>"#), "{bridge}");
+
+  for scheme in [Light, Dark, System] {
+    assert_eq!(page_prelude(own, scheme, None).matches(&bridge).count(), 1);
+    // A page filed carrying an earlier serving's lines goes out with one.
+    assert_eq!(hosted_page(&hosted_page(own, scheme, None), scheme, None).matches(&bridge).count(), 1);
+
+    for other in ["<p>x</p>", "<style>@media (prefers-color-scheme:dark){}</style>"] {
+      assert!(!page_prelude(other, scheme, None).contains(&bridge));
+    }
+  }
 }
 
 // ---------------------------------------------------------------- one sheet, the reader's
