@@ -269,7 +269,8 @@ the deployment's backup carries them. A backup of this unit must include the doc
 `events` and the `searches/` folder under the file root; the whole-data-root backup and its restore drill
 belong to the testbed.
 `deploy/bmo-artifact-office.service` runs the office engine through `bmo-artifact office-engine`, and a
-deployment links, enables and restarts it.
+deployment links, enables and restarts it. Where there is no Docker, or this account may not reach it, the unit
+rests, and the rest of the service runs without it.
 
 ## Tests
 

@@ -8,6 +8,9 @@ After=network-online.target docker.service
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/bmo-artifact/deploy
+# A machine with no Docker, or one this account may not reach, leaves the unit resting rather than failing over and
+# over. A daemon that is only down passes, so the unit goes on being retried until it answers.
+ExecCondition=/bin/sh -c 'command -v docker >/dev/null && { docker info >/dev/null 2>&1 || ! test -e /run/docker.sock || test -w /run/docker.sock; }'
 # A container left behind by a process that ended without stopping it is taken away before the next one starts.
 ExecStartPre=-/usr/bin/docker rm --force bmo-artifact-office
 ExecStart=%h/.local/share/bmo-artifact/deploy/bin/bmo-artifact office-engine

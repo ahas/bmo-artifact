@@ -17,7 +17,10 @@ what = "Builds the console bundle at every release; the Bun runtime from https:/
 
 [[needs]]
 check = "docker info"
-what = "Runs the office engine's container; the docker package, with this account in its group."
+name = "Docker"
+optional = true
+mend = 'sudo apt-get install -y docker.io && sudo usermod -aG docker "$USER" && sudo systemctl restart "user@$(id -u).service" && systemctl --user restart bmo-artifact-office.service'
+what = "Runs the office engine's container, which shows and changes office files; the docker.io package, with this account in its group."
 
 [[needs]]
 check = "pg_isready -q"
