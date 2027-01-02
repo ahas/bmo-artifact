@@ -51,7 +51,7 @@ describe("the reading of tags and projects", () => {
   };
 
   test("the projects linking a document include the archived ones", async () => {
-    relayed((_path, query) => ({ items: [{ id: query?.archived ? "shelved" : "live" }] }));
+    relayed((_path, query) => ({ items: [{ id: query?.archived === "true" ? "shelved" : "live" }] }));
 
     expect(await readLinkingProjects(7)).toEqual(["live", "shelved"]);
   });

@@ -119,7 +119,7 @@ export async function readProjectDocuments(project: string): Promise<number[]> {
 export async function readLinkingProjects(documentId: number): Promise<string[]> {
   // The project list answers either the live projects or the archived ones.
   const pages = await Promise.all(
-    [false, true].map((archived) =>
+    ["false", "true"].map((archived) =>
       read<{ items: { id: string }[] }>("/projects", { source: "artifact", kind: "artifact", ref: String(documentId), archived, limit: PAGE })
     )
   );
