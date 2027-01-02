@@ -96,6 +96,9 @@
       <ArtifactFront v-if="front" ref="frontPage" />
 
       <div v-else class="flex flex-col gap-3" data-documents-list>
+        <ArtifactTagLine v-if="tagLine.length > 0" :tags="tagLine" :pressed="pressed" @toggle="toggleTag" />
+        <p v-if="tagsFailed !== ''" role="alert" class="text-sm text-error">{{ tagsFailed }}</p>
+
         <div v-if="failed !== ''" role="alert" class="flex flex-wrap items-center gap-2">
           <p class="text-sm text-error">{{ failed }}</p>
           <UButton class="ms-auto" size="sm" color="neutral" variant="subtle" icon="i-material-symbols-refresh" :label="$t('artifact.action.refresh')" :loading="loading" @click="reread" />
@@ -150,6 +153,19 @@
                     data-category
                   />
                   <ArtifactLackMark :document="item" />
+                  <UTooltip v-if="book !== null && (item.permission ?? null) === null" :text="$t('artifact.tag.title')">
+                    <UButton
+                      class="relative"
+                      size="sm"
+                      color="neutral"
+                      variant="ghost"
+                      square
+                      icon="i-material-symbols-sell-outline"
+                      :aria-label="`${$t('artifact.tag.title')} ${numberText(item.id)}`"
+                      data-tag-edit
+                      @click="openTags(item)"
+                    />
+                  </UTooltip>
                   <span v-if="item.attachmentCount > 0" class="text-sm text-muted tabular-nums">
                     {{ $t("artifact.label.files_count", { n: countText(item.attachmentCount) }) }}
                   </span>
@@ -179,6 +195,9 @@
                     />
                   </span>
                 </span>
+                <span v-if="tagsOfDocument(item).length > 0" class="flex min-w-0 flex-wrap gap-1">
+                  <ArtifactTagChip v-for="tag in tagsOfDocument(item)" :key="tag.id" :tag="tag" />
+                </span>
               </div>
             </div>
           </li>
@@ -187,6 +206,8 @@
         <NextPageFoot v-if="loaded" inset="" :more="more" :busy="loading" :next="readMore" :failed-words="$t('artifact.error.list_failed')" :loading-label="$t('artifact.status.document_loading')" list-class="flex flex-col gap-2">
           <ArtifactRowSkeleton />
         </NextPageFoot>
+
+        <ArtifactTagPicker v-model:open="tagsOpen" :book="book" :document="tagged" @saved="tagsSaved" />
       </div>
     </template>
   </UDashboardPanel>
@@ -206,11 +227,13 @@ import { pictureAddress, readDocuments, readLabelValues, readLiveShares, useKind
 import { copyText } from "../../domain/copy";
 import { CATEGORY_LABEL, STANDING_CATEGORIES, categoryFilter, categoryOf, numberText } from "../../domain/document-view";
 import { useDocumentWords } from "../../domain/document-words";
+import { carriedTags, everyTag, listNarrowing, pressTag, readTagBook, releaseGone, tagIdsOf, tagsOf } from "../../domain/tags";
 
+import type { Narrowing, TagBook } from "../../domain/tags";
 import type { ArtifactDocument, ArtifactLabelValue, ArtifactShare } from "../../../shared/types";
 
 // The front page while the address narrows nothing (docs/artifact.md, 「The front page」), and otherwise the documents
-// the service keeps, newest first, narrowed by kind and by category, and found by a phrase; each narrowing is held in
+// the service keeps, newest first, narrowed by kind, category, project and tag, and found by a phrase; each narrowing is held in
 // the address, so a reload or a shared address shows the same list. The bar stands over both, so a phrase typed on
 // the front page turns it into the list with the field keeping the focus.
 
@@ -231,6 +254,14 @@ const typed = ref("");
 const searched = ref("");
 const kindChoice = ref(ALL);
 const categoryChoice = ref(ALL);
+const projectChoice = ref(ALL);
+// The reader's tags and projects, null until they are read and where no project service stands.
+const book = shallowRef<TagBook | null>(null);
+const tagsFailed = ref("");
+// The tags of the line that are on.
+const pressed = ref<string[]>([]);
+const tagged = ref<ArtifactDocument | null>(null);
+const tagsOpen = ref(false);
 // Whether the address names the list though it narrows nothing.
 const listView = ref(false);
 // The categories the documents carry, the most carried first; a list read with none of them offers the
@@ -307,7 +338,7 @@ const typeChoice = computed(() => {
 });
 
 // Whether a filter narrows the list, which the filter popover's button stands pressed for.
-const narrowed = computed(() => kindChoice.value !== ALL || categoryChoice.value !== ALL);
+const narrowed = computed(() => kindChoice.value !== ALL || categoryChoice.value !== ALL || projectChoice.value !== ALL);
 // Whether the front page stands: the address narrows nothing and names no list.
 const front = computed(() => !narrowed.value && searched.value === "" && !listView.value);
 const frontPage = useTemplateRef<{ read: () => Promise<void>; loading: boolean }>("frontPage");
@@ -317,14 +348,74 @@ const frontLoading = computed(() => frontPage.value?.loading ?? false);
 // scrolls, read by what it holds, since the panel stands as more than one element.
 useListPlace("artifact-documents", () => document.querySelector<HTMLElement>('[data-slot="body"]:has(> [data-front], > [data-documents-list])'));
 
-// The two filters, each a select of its choices named by its name, standing in the bar where it has the room and
+const projectChoices = computed(() => [
+  { label: t("artifact.label.all_projects"), value: ALL },
+  ...(book.value?.projects ?? []).map((one) => ({ label: one.name, value: one.project }))
+]);
+
+// The tags over the list: the reader's own, and those of the project the list is narrowed to.
+const tagLine = computed(() => (book.value === null ? [] : [...book.value.own, ...tagsOf(book.value, projectChoice.value)]));
+const knownTags = computed(() => everyTag(book.value));
+
+function tagsOfDocument(document: ArtifactDocument) {
+  return carriedTags(knownTags.value, tagIdsOf(document));
+}
+
+function openTags(document: ArtifactDocument): void {
+  tagged.value = document;
+  tagsOpen.value = true;
+}
+
+// The row takes the tags saved on it; a list narrowed by tags is read again, as the document may have left it.
+function tagsSaved(saved: ArtifactDocument): void {
+  items.value = items.value.map((item) => (item.id === saved.id ? { ...item, labels: saved.labels } : item));
+  if (pressed.value.length > 0) void read();
+}
+
+function toggleTag(id: string): void {
+  if (book.value === null) return;
+
+  pressTag(book.value, projectChoice.value === ALL ? null : projectChoice.value, id);
+  void read();
+}
+
+// The tags and projects, read once for the screen and again at a reread.
+let bookRead: Promise<TagBook | null> | null = null;
+
+function readBook(): Promise<TagBook | null> {
+  bookRead ??= readTagBook().then(
+    (read) => {
+      book.value = read;
+      tagsFailed.value = "";
+      if (read !== null) releaseGone(read);
+
+      return read;
+    },
+    (error: unknown) => {
+      bookRead = null;
+      tagsFailed.value = failureText(error, t("artifact.tag.read_failed"));
+      throw error;
+    }
+  );
+
+  return bookRead;
+}
+
+// The filters, each a select of its choices named by its name, standing in the bar where it has the room and
 // under their names in the filter popover where it gathers.
 const filters = computed(() => [
   { key: "kind", name: t("artifact.aria.kind"), choices: typeChoices.value, chosen: typeChoice.value, hold: holdToType },
-  { key: "category", name: t("artifact.aria.category"), choices: categoryChoices.value, chosen: categoryChoice.value, hold: holdToCategory }
+  { key: "category", name: t("artifact.aria.category"), choices: categoryChoices.value, chosen: categoryChoice.value, hold: holdToCategory },
+  ...(book.value === null || book.value.projects.length === 0
+    ? []
+    : [{ key: "project", name: t("artifact.aria.project"), choices: projectChoices.value, chosen: projectChoice.value, hold: holdToProject }])
 ]);
 
-const emptyText = computed(() => (searched.value === "" ? t("artifact.status.no_documents") : t("artifact.status.no_match", { phrase: searched.value })));
+const emptyText = computed(() => {
+  if (searched.value !== "") return t("artifact.status.no_match", { phrase: searched.value });
+
+  return pressed.value.length > 0 || projectChoice.value !== ALL ? t("artifact.status.no_filtered") : t("artifact.status.no_documents");
+});
 
 // The label the list is narrowed by: the category chosen, where one is.
 function listedLabel(): string | undefined {
@@ -352,7 +443,20 @@ async function read(): Promise<void> {
   );
 
   try {
-    const page = await readDocuments(listAsk());
+    const narrow = await listNarrowing(projectChoice.value === ALL ? null : projectChoice.value, readBook);
+
+    if (mine !== generation) return;
+
+    if (narrow === null) {
+      projectChoice.value = ALL;
+      hold();
+      return;
+    }
+
+    narrowedBy = narrow;
+    pressed.value = narrow.tags?.split(",") ?? [];
+    // A project that links no document has an empty list, which the service need not be asked for.
+    const page = narrow.ids === "" ? { items: [], more: false } : await readDocuments(listAsk());
 
     if (mine !== generation) return;
 
@@ -360,7 +464,14 @@ async function read(): Promise<void> {
     more.value = page.more;
     loaded.value = true;
   } catch (error) {
-    if (mine === generation) failed.value = failureText(error, t("artifact.error.list_failed"));
+    if (mine !== generation) return;
+
+    failed.value = failureText(error, t("artifact.error.list_failed"));
+    // What is shown was not narrowed to the project chosen, so none of it stands under its name.
+    if (projectChoice.value !== ALL) {
+      items.value = [];
+      more.value = false;
+    }
   } finally {
     if (mine === generation) loading.value = false;
   }
@@ -371,7 +482,8 @@ function hold(): void {
   const narrowing = {
     ...(searched.value === "" ? {} : { q: searched.value }),
     ...(kindChoice.value === ALL ? {} : { kind: kindChoice.value }),
-    ...(categoryChoice.value === ALL ? {} : { category: categoryChoice.value })
+    ...(categoryChoice.value === ALL ? {} : { category: categoryChoice.value }),
+    ...(projectChoice.value === ALL ? {} : { project: projectChoice.value })
   };
 
   void router.replace({ query: { ...narrowing, ...(listView.value ? { view: LIST_VIEW } : {}) } });
@@ -391,6 +503,7 @@ function fromAddress(): void {
 
   kindChoice.value = typeof query.kind === "string" ? query.kind : ALL;
   categoryChoice.value = typeof query.category === "string" ? query.category : ALL;
+  projectChoice.value = typeof query.project === "string" ? query.project : ALL;
   listView.value = query.view === LIST_VIEW;
 }
 
@@ -451,6 +564,11 @@ function holdToCategory(value: string): void {
   hold();
 }
 
+function holdToProject(value: string): void {
+  projectChoice.value = value;
+  hold();
+}
+
 // Whether the gathered bar's filter popover stands open.
 const filtersOpen = ref(false);
 
@@ -463,9 +581,13 @@ function fromPopover(choose: () => void): void {
 }
 
 function reread(): void {
+  bookRead = null;
   if (front.value) void frontPage.value?.read();
   else void read();
 }
+
+// The tags and numbers the first page was narrowed by, which every next page asks for too.
+let narrowedBy: Narrowing = {};
 
 // What the list asks of the service: the narrowing, and the document a page starts before where it is a next page.
 function listAsk(before?: number): Parameters<typeof readDocuments>[0] {
@@ -473,6 +595,7 @@ function listAsk(before?: number): Parameters<typeof readDocuments>[0] {
     kind: kindChoice.value === ALL ? undefined : kindChoice.value,
     label: listedLabel(),
     q: searched.value === "" ? undefined : searched.value,
+    ...narrowedBy,
     before,
     limit: DOCUMENTS_PAGE_SIZE
   };

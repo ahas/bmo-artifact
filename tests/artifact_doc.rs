@@ -134,7 +134,13 @@ async fn a_document_is_filed_its_link_printed_and_a_rewrite_keeps_the_link() {
   let address = service.listening().await;
   let root = tempfile::tempdir().expect("a folder");
   let body = file(&root, "note.md", "# Words\n\nThe first words.\n");
-  let filed = run(&address, &["--title", "A note", "--body", &body, "--chat", "56"]).await;
+  let filed = run(
+    &address,
+    &[
+      "--title", "A note", "--body", &body, "--chat", "56", "--tag", "tagone", "--tag", "tagtwo",
+    ],
+  )
+  .await;
 
   assert!(filed.ok, "{}", filed.err);
 
@@ -148,6 +154,7 @@ async fn a_document_is_filed_its_link_printed_and_a_rewrite_keeps_the_link() {
   assert_eq!(document["kind"], "record");
   assert_eq!(document["scope"], "56");
   assert_eq!(document["actorName"], "tester");
+  assert_eq!(document["labels"]["tags"], "tagone,tagtwo");
 
   let again = file(&root, "again.md", "# Words\n\nOther words.\n");
   let id_word = id.to_string();
@@ -160,6 +167,10 @@ async fn a_document_is_filed_its_link_printed_and_a_rewrite_keeps_the_link() {
     Some(link.as_str()),
     "the same link serves the newest words"
   );
+
+  let document: Value = service.call(Method::GET, &format!("/documents/{id}"), None).await.json();
+
+  assert_eq!(document["labels"]["tags"], "tagone,tagtwo");
 }
 
 // Whether a password guards the link of document `id`.

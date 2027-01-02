@@ -17,6 +17,9 @@ export function kindOf(kinds: readonly ArtifactKind[], name: string | null | und
 /** The label a document's category is kept under, the filer's own word for the work that made it (`docs/artifact.md`, "Where a person reads it"). */
 export const CATEGORY_LABEL = "category";
 
+/** The label a document's tags are kept under, their ids joined by commas. */
+export const TAG_LABEL = "tags";
+
 /** A document's category: its `category` label's word, null where it carries none. */
 export function categoryOf(document: Pick<ArtifactDocument, "labels">): string | null {
   const word = document.labels[CATEGORY_LABEL]?.trim() ?? "";
@@ -58,9 +61,12 @@ export function instructionOf(document: Pick<ArtifactDocument, "labels">): strin
   return words === "" ? null : words;
 }
 
-/** A document's labels but its instruction, which its screen offers behind an action of its own. */
+/**
+ * A document's labels read as words: but its instruction, which its screen offers behind an action of its own, and
+ * its tags, which hold ids and are drawn as the tags they name.
+ */
 export function labelsBesideInstruction(labels: Readonly<Record<string, string>>): Record<string, string> {
-  return Object.fromEntries(Object.entries(labels).filter(([name]) => name !== INSTRUCTION_LABEL));
+  return Object.fromEntries(Object.entries(labels).filter(([name]) => name !== INSTRUCTION_LABEL && name !== TAG_LABEL));
 }
 
 /** A document's number as a person reads, says and copies it. */

@@ -12,6 +12,9 @@
           <h1 class="artifact-title">{{ props.title }}</h1>
           <!-- What it still lacks, a still mark under the title (docs/artifact.md, 「A document that lacks a part」). -->
           <ArtifactLackMark v-if="props.labels !== null" class="self-start" :document="{ labels: props.labels }" />
+          <div v-if="props.tags.length > 0" class="flex min-w-0 flex-wrap gap-1" data-document-tags>
+            <ArtifactTagChip v-for="tag in props.tags" :key="tag.id" :tag="tag" />
+          </div>
           <!-- Its labels, the names a filer finds it by, on a secondary line that wraps (docs/artifact.md, 「Where a person
                reads it」). -->
           <p v-if="labelLine !== ''" class="text-sm break-words text-muted" data-document-labels>{{ labelLine }}</p>
@@ -77,6 +80,7 @@ import { VIEWER_PICTURES } from "../../shared/document-pictures";
 import { plainPress, pressedPictures } from "../domain/document-pictures";
 import { PENDING_LABEL, fileAddresses, filesAfterBody, headSounds } from "../domain/document-view";
 
+import type { Tag } from "../domain/tags";
 import type { BarAction } from "bmo-ui/app/domain/tabs";
 import type { PictureRun } from "../../shared/document-pictures";
 import type { DocumentReading } from "../domain/document-reading";
@@ -103,6 +107,8 @@ interface Props {
   // The document's labels, each name and value, shown on the masthead's secondary line; none where it stands for
   // somebody holding its link.
   labels?: Readonly<Record<string, string>> | null;
+  // The tags it carries that the reader knows; none where it stands for somebody holding its link.
+  tags?: readonly Tag[];
   // The pages it refers to, where they do not stand beside it and no row of the screen's offers them.
   references?: (() => void) | null;
   // The document read in its own language and in the reader's, where it is written in another; the title and
@@ -118,6 +124,7 @@ const props = withDefaults(defineProps<Props>(), {
   attachments: () => [],
   unnamed: false,
   labels: null,
+  tags: () => [],
   references: null,
   reading: null,
   opens: null

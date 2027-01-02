@@ -999,3 +999,68 @@ async fn a_document_whose_stored_labels_do_not_read_is_refused_naming_its_id() {
     read.json()
   );
 }
+
+// The titles a list answers, newest first.
+async fn titles(service: &Service, query: &str) -> Vec<String> {
+  let page = service.call(Method::GET, &format!("/documents?{query}"), None).await.json();
+
+  page["items"]
+    .as_array()
+    .expect("items")
+    .iter()
+    .filter_map(|item| item["title"].as_str().map(str::to_owned))
+    .collect()
+}
+
+async fn labelled(service: &Service, title: &str, labels: Value) -> i64 {
+  let mut body = record(title, "Words.");
+  body["labels"] = labels;
+
+  service.filed(body, &[]).await["id"].as_i64().expect("an id")
+}
+
+#[tokio::test]
+async fn the_list_is_narrowed_to_any_of_the_tags_and_to_the_numbers_asked_beside_its_other_filters() {
+  let service = Service::new().await;
+  let first = labelled(&service, "First", json!({ "tags": "tagone, tagtwo", "category": "audit" })).await;
+  let second = labelled(&service, "Second", json!({ "tags": "tagthree" })).await;
+
+  labelled(&service, "Bare", json!({})).await;
+
+  assert_eq!(titles(&service, "tags=tagtwo,tagthree").await, ["Second", "First"]);
+  assert_eq!(titles(&service, "tags=tagtwo,tagthree&label=category:audit&q=first").await, ["First"]);
+  assert_eq!(titles(&service, "tags=tag").await, Vec::<String>::new());
+  assert_eq!(titles(&service, "q=tagthree").await, Vec::<String>::new());
+  assert_eq!(titles(&service, &format!("ids={first},{second}")).await, ["Second", "First"]);
+  assert_eq!(titles(&service, &format!("ids={first},{second}&tags=tagthree")).await, ["Second"]);
+  assert_eq!(titles(&service, "ids=").await, Vec::<String>::new());
+
+  let refused = service.call(Method::GET, "/documents?ids=1,x", None).await;
+
+  assert_eq!(
+    (refused.status, refused.json()["code"].clone()),
+    (StatusCode::BAD_REQUEST, json!("bad-request"))
+  );
+}
+
+#[tokio::test]
+async fn a_rewrite_that_does_not_name_the_tags_keeps_them_and_an_empty_value_takes_them_off() {
+  let service = Service::new().await;
+  let id = labelled(&service, "Tagged", json!({ "tags": "tagone", "topic": "plans" })).await;
+  let rewritten = |labels: Value| {
+    let service = &service;
+
+    async move {
+      let change = Some(json!({ "labels": labels }));
+
+      service.call(Method::PATCH, &format!("/documents/{id}"), change).await.json()["labels"].clone()
+    }
+  };
+
+  assert_eq!(
+    rewritten(json!({ "category": "audit" })).await,
+    json!({ "category": "audit", "tags": "tagone" })
+  );
+  assert_eq!(rewritten(json!({ "tags": "" })).await, json!({}));
+  assert_eq!(rewritten(json!({})).await, json!({}));
+}

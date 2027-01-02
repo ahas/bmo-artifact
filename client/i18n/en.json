@@ -45,7 +45,8 @@
       "password_guard": "Password protection",
       "new_password": "New password",
       "wait_seconds": "{n} s",
-      "wait_minutes": "{n} min"
+      "wait_minutes": "{n} min",
+      "all_projects": "All projects"
     },
     "kind": {
       "import": "Original",
@@ -109,7 +110,8 @@
       "document_menu": "Document menu",
       "kind": "Kind",
       "opens_new_tab": "(opens in a new tab)",
-      "search": "Search the documents"
+      "search": "Search the documents",
+      "project": "Project"
     },
     "placeholder": {
       "search": "Search",
@@ -130,7 +132,8 @@
       "no_units": "Shared with no unit",
       "file_opening": "Opening the file…",
       "link_loading": "Loading the share link…",
-      "no_link": "Make a link in sharing first."
+      "no_link": "Make a link in sharing first.",
+      "no_filtered": "No document matches the filters."
     },
     "message": {
       "password_kept": "Leave it empty to keep the current password.",
@@ -226,6 +229,15 @@
       "error_forbidden": "You don't have permission to set this organization's artifact storage.",
       "error_bad_value": "The storage location setting isn't valid.",
       "error_unavailable": "Can't connect to the artifact service. Try again in a moment."
+    },
+    "tag": {
+      "title": "Tags",
+      "filter": "Tag filter",
+      "own": "My tags",
+      "none": "No tags",
+      "loading": "Reading the tags",
+      "read_failed": "The tags could not be read.",
+      "save_failed": "The tags could not be saved."
     }
   }
 }

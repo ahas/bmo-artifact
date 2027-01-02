@@ -6,7 +6,8 @@ Rewrite a filed document under its number. Its attachments and share links stay,
 
 - `documentId` (required): the document's `id`.
 - `labels` (required): the new labels, an object of strings; they replace the old ones whole, so pass every label
-  to keep. `{}` removes them all.
+  to keep. `tags` is the exception: left out it stays as it is, and `""` takes the tags off. `{}` removes every
+  other label.
 - `title`: the new title; default: unchanged. Not `""`.
 - `body`: the new markdown, for a markdown document; default: unchanged.
 - `html`: the new HTML, for a `page`; default: unchanged.

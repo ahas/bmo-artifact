@@ -803,23 +803,24 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
   console bundle」):
   - the front page at `/artifact`, the documents at a glance (「The front page」), standing while the address
     narrows nothing;
-  - the list at `/artifact` once the address narrows it, by kind, by category or by a phrase, or names the view
+  - the list at `/artifact` once the address narrows it, by kind, by category, by project or by a phrase, or names the view
     `list`, each narrowing held in the address. Its bar holds, at its leading end, the way back to the front page, an
     icon button named 「Back」 (`artifact.action.back`) in its tooltip, then the search, which takes the width the rest
-    leaves it, then the kind and category filters and the refresh. Each filter is bmo-ui's one select
+    leaves it, then the kind, category and project filters and the refresh; the project filter stands where the
+    reader reads a project (「Tags and projects」). Each filter is bmo-ui's one select
     (bmo-ui's `docs/components.md`, 「Choosing a value」), so its list offers a search once it holds more than
     seven choices and never with seven or fewer. The filters stand at the bar's trailing end, so each list opens
     against its select's trailing edge and stays on the screen. A bar short of the room every bar of the console
-    gathers under (bmo-ui's `actionbar`) keeps the search and the refresh standing and folds the two filters into
+    gathers under (bmo-ui's `actionbar`) keeps the search and the refresh standing and folds the filters into
     one filter popover at the row's end, against the button's trailing edge: each filter's select under its
     name. A choice made in the popover puts it away before the address takes the
     narrowing: the narrowing must land on the list's own history entry, never on the one the popover's back step
     stands on, which Back would take away with it. The popover's button is named in its tooltip by the pack's word for filters
-    (`artifact.label.filters`) and stands pressed while either narrows the list, so a phone's search
+    (`artifact.label.filters`) and stands pressed while one narrows the list, so a phone's search
     keeps the width to read what is typed in it. Each document stands with its cover
     picture at the row's leading edge where it keeps one, and alone where it keeps
     none. A row is the document's number as `#<id>`, its title, its description, how many files it keeps and
-    the day it was filed, and at most four badges: its kind, its category where it carries one (「A document's
+    the day it was filed, its tags on a row of their own, and at most four badges: its kind, its category where it carries one (「A document's
     category」), what it still lacks where it lacks something (「A document that lacks a part」), and,
     at the row's trailing edge right of the day, whether it is public: public while a link to it stands,
     naming the day the link ends where it has one, and private where none stands. The number
@@ -838,20 +839,20 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     document, so no
     action on it stands anywhere else on the screen: the translation toggle where a markdown document is written in
     another language than the reader's (「A document written in another language than the reader's」), then the
-    actions on the document as one group, opening its instruction where it carries one, then for a markdown
+    actions on the document as one group, its tags where the reader may change it, opening its instruction where it carries one, then for a markdown
     document its referred pages where they do not stand beside it, saving its file, sharing it and its
     properties, and for a page opening it in a tab of its own, saving it, sharing it and its properties; a group
     of four or more folds into one menu, and three or fewer stand as icon buttons named in their tooltips. Under a
     console that frames the screen (`bmo-console-framed`), neither the bar nor the row stands. Then a
     markdown document's masthead — its kind, its title, what it still lacks where it lacks something (「A document
-    that lacks a part」), its labels but its instruction and what it lacks on a secondary line under the title,
+    that lacks a part」), its tags, its labels but its instruction, its tags' ids and what it lacks on a secondary line under the title,
     each name and value, that wraps, and no action and no line under the title but these and what its translation
     says of itself — its file drawn as markdown with
     a table of contents of its kind's depth, whose entry for the section being read stands marked and moves with the text as it is scrolled either way, the card of each file it links where it links it and the files it names nowhere after it (「A file in the body」), its references beside it, each with the picture its preview declares; a page fills the screen in
     its frame, under the screen's row and a row holding its title bold, 18px on a phone and 20px wider, wrapping between words onto at
     most two lines; a title longer than that is cut at the end of the second line and shows whole in the
     console's tooltip for a cut line, and one shown whole carries no tooltip; under the title, what the page still
-    lacks where it lacks something (「A document that lacks a part」);
+    lacks where it lacks something (「A document that lacks a part」) and its tags;
   - one shared document at `/artifact/share/<token>`, alone: nothing of its state or the screens around it, and no
     other document; a page fills the window. With no row of the screen's over it, a markdown document's masthead
     holds on a row under its title the one action a holder of the link has, opening its referred pages where they
@@ -954,6 +955,18 @@ Collabora Online, where it is drawn as it is laid out and, for a reader who may,
     the same `label`.
   - A document without the label stands with no category badge, and is listed only while no category narrows
     the list.
+- **Tags and projects** are bmo-project's, read through the console's relay. A document's `tags` label holds the ids of
+  the tags the TODO list keeps: the reader's own and those of a project linking the document.
+  - The list stands a line of tags over its rows: the reader's own, and those of the project the list is narrowed
+    to. Each is pressed on and off; the rows are those carrying any of the ones on, and all with none on. The
+    ones on are kept in the browser, the reader's own and each project's apart.
+  - The project filter holds the list to the documents the project links, and is held in the address as
+    `project`.
+  - Whoever may change a document picks its tags from the row's tag button or the document screen's tag action:
+    their own and those of each project linking it. Saving sends the tags put on and taken off alone, and a tag
+    the reader does not know is neither drawn nor taken off.
+  - Where no project service answers the reader (403 or 404), no tag or project is offered and none narrows.
+    Another failure says the tags were not read; a list narrowed to a project is then shown empty.
 - **A document that lacks a part** is one carrying the label `pending`: what its filer has not yet given it,
   its words separated by commas, such as a research filer's `korean`, `narration-ko`, `narration-en`, `review`
   and `review-fixes` for a page it has not finished. The filer sets the label and takes it away once the part is

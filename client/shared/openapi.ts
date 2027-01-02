@@ -403,6 +403,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/documents/{documentId}/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Put tags on a document and take tags off it; every other label stays. */
+        patch: operations["changeDocumentsTagsByDocumentId"];
+        trace?: never;
+    };
     "/documents/{documentId}/units": {
         parameters: {
             query?: never;
@@ -720,6 +737,23 @@ export interface paths {
         };
         /** One attachment's bytes of the document a reading opens, with Range. */
         get: operations["readReadingsAttachmentsByTokenAttachmentId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/room-holdings/{room}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How many of the service's records name the room. */
+        get: operations["getRoomHoldingsByRoom"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1260,7 +1294,8 @@ export interface components {
         };
         /**
          * @description A document rewritten under its number: each field given replaces its own, and the labels replace the
-         *     labels whole.
+         *     labels whole, but for `tags`: labels that do not name it keep the tags the document holds, and an empty
+         *     value takes them off.
          */
         DocumentChange: {
             body?: string | null;
@@ -1357,6 +1392,13 @@ export interface components {
         DocumentReadsPage: {
             items: components["schemas"]["DocumentReads"][];
             more: boolean;
+        };
+        /** @description The tags put on a document and taken off it; every tag named in neither stays. */
+        DocumentTags: {
+            /** @default [] */
+            add: string[];
+            /** @default [] */
+            remove: string[];
         };
         /** @description A failure: its kebab-case code and its English sentence. */
         Error: {
@@ -1676,6 +1718,11 @@ export interface components {
         /** @description What a removal took. */
         Removed2: {
             removed: components["schemas"]["UnitHeld"];
+        };
+        /** @description How many of the service's records name a room. */
+        RoomHeld: {
+            /** Format: int64 */
+            rows: number;
         };
         /** @description How many members of each resource a scope holds. */
         ScopeCounts: {
@@ -2050,6 +2097,8 @@ export interface operations {
                 after?: number | null;
                 /** @description Only documents older than this one, by its id. */
                 before?: number | null;
+                /** @description Document numbers joined by commas, for those documents alone; an empty value names none. */
+                ids?: string | null;
                 /** @description One kind. */
                 kind?: string | null;
                 /** @description `key:value` for documents whose label `key` is `value`, or `key` alone for those carrying it. */
@@ -2058,10 +2107,12 @@ export interface operations {
                 limit?: number | null;
                 /** @description `true` for the documents keeping a picture alone, those `hasPicture` marks. */
                 picture?: boolean | null;
-                /** @description A phrase matched whole and without regard to case in the title, the labels and the body. */
+                /** @description A phrase matched whole and without regard to case in the title, the labels but `tags`, and the body. */
                 q?: string | null;
                 /** @description One scope. */
                 scope?: string | null;
+                /** @description Tag ids joined by commas, for the documents whose `tags` label holds any of them. */
+                tags?: string | null;
             };
             header?: never;
             path?: never;
@@ -2778,6 +2829,33 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    changeDocumentsTagsByDocumentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentTags"];
+            };
+        };
+        responses: {
+            /** @description Put tags on a document and take tags off it; every other label stays. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listDocumentsUnitsByDocumentId: {
         parameters: {
             query?: {
@@ -3326,6 +3404,29 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRoomHoldingsByRoom: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many of the service's records name the room. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoomHeld"];
                 };
             };
             default: components["responses"]["Error"];

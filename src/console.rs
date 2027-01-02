@@ -25,8 +25,16 @@ const WORDS_FILE: &str = "words.json";
 /// The locale a word is read in where the reader's holds none.
 pub const WORDS_LOCALE: &str = "en";
 
-/// Every manifest field this service decides, naming the other services the screens call as `calls` names them.
+// The unit the screens always call, for the tags and the projects they narrow the list by.
+const PROJECT_SERVICE: &str = "project";
+
+/// Every manifest field this service decides, naming the other services the screens call: the project unit, and
+/// those `calls` names.
 pub fn declaration(calls: &[String]) -> Value {
+  let calls: Vec<&str> = std::iter::once(PROJECT_SERVICE)
+    .chain(calls.iter().map(String::as_str).filter(|call| *call != PROJECT_SERVICE))
+    .collect();
+
   json!({
     "name": "artifact",
     "title": "artifact.title.screen",

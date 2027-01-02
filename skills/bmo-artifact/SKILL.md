@@ -83,9 +83,7 @@ but the tool host refuses it: pass the words as `body`.
   Make the change with `artifact/artifact_office_edit` instead.
 
 
-`artifact_publish` takes no labels. To give the document a `category` or `pending` label, call
-`artifact/artifact_rewrite` on the answered `document.id` with those labels, or file it with
-`artifact/artifact_file` and make its link with `artifact/artifact_share`.
+Give `artifact_publish` the `category` and `pending` labels in its `labels`.
 
 ## Pictures and files
 
@@ -169,6 +167,9 @@ shape is shown as code, and then draws no picture.
 
 - `artifact_file` takes the labels as `body.labels`, an object of strings; default: `{}`.
   `artifact_rewrite` takes `labels` required, and they replace the old labels whole: pass every label to keep.
+  `artifact_publish` takes `labels` the same way.
+- `tags` holds the ids of the document's tags, joined by commas, and `bmo artifact doc` takes each with `--tag`.
+  A rewrite whose labels do not name `tags` keeps them.
 - `category` is the document's category in the artifact list: one word naming the work that made it, such as
   `security-audit`, `security-patch` or `completion` for a report, or the research shape that wrote it. Set it on
   every document; the list shows it as a badge and filters by it.

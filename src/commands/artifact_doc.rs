@@ -17,7 +17,7 @@ use crate::kinds::{Kind, RecordKind};
 use crate::plumbing::verb::{Answer, Shell, Verb, VerbError};
 use crate::wire::{
   AttachmentInput, AttachmentReplacement, Document, DocumentChange, DocumentInput, Labels, PageQuery,
-  Share, ShareInput,
+  Share, ShareInput, TAG_LABEL,
 };
 
 // The most attachments one read of a document's files answers.
@@ -46,6 +46,9 @@ pub struct ArtifactDocArgs {
   /// replaces that file under its number.
   #[arg(long)]
   replace: Option<i64>,
+  /// A tag's id put on the new document; named again for each tag.
+  #[arg(long = "tag", conflicts_with = "replace")]
+  tags: Vec<String>,
   /// A file the document rewritten with --replace keeps, removed by its name; named again for each file.
   #[arg(long = "remove", requires = "replace")]
   removed: Vec<String>,
@@ -135,6 +138,10 @@ fn answered(document: &Document, url: &str, attached: Vec<String>) -> Vec<String
     .into_iter()
     .chain(attached)
     .collect()
+}
+
+fn tag_labels(tags: &[String]) -> Labels {
+  (!tags.is_empty()).then(|| (TAG_LABEL.to_owned(), tags.join(","))).into_iter().collect()
 }
 
 /// A file to attach, read whole before anything is filed: the name it is kept under and its bytes.
@@ -282,7 +289,8 @@ pub async fn artifact_doc(
   }
 
   if let Some(id) = args.replace {
-    // A rewrite names every label it keeps, so the labels it stands under are carried across.
+    // A rewrite names every label it keeps, so the labels it stands under are carried across; its tags are left
+    // unnamed, which keeps them as they stand when it is written.
     let standing = client.document(id).await.map_err(refused)?;
 
     // A file to remove is one the document keeps and none handed, which is settled before it is rewritten.
@@ -305,7 +313,7 @@ pub async fn artifact_doc(
       title: title.map(str::to_owned),
       body,
       html,
-      labels: standing.labels,
+      labels: standing.labels.into_iter().filter(|(name, _)| name != TAG_LABEL).collect(),
     };
     let document = client.rewrite(id, &change).await.map_err(refused)?;
     let share = client
@@ -351,7 +359,7 @@ pub async fn artifact_doc(
       html,
       scope: args.chat.map(|room| room.to_string()),
       actor_name: actor,
-      labels: Labels::default(),
+      labels: tag_labels(&args.tags),
       description: None,
     })
     .await

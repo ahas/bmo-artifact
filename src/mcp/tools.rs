@@ -56,6 +56,9 @@ pub struct PublishInput {
   pub scope: Option<String>,
   /// Who files it.
   pub actor_name: String,
+  /// Its labels: `tags` holds the ids of its tags, joined by commas.
+  #[serde(default)]
+  pub labels: Labels,
 }
 
 /// A document rewritten under its number.
@@ -238,7 +241,7 @@ async fn publish_input(ground: Option<&Ground>, input: PublishInput) -> Result<D
     html,
     scope: input.scope,
     actor_name: input.actor_name,
-    labels: Labels::default(),
+    labels: input.labels,
     description: input.description,
   })
 }

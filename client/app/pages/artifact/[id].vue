@@ -37,6 +37,7 @@
     </template>
 
     <template #body>
+      <p v-if="tagsFailed !== ''" role="alert" class="px-4 pt-2 text-sm text-error">{{ tagsFailed }}</p>
       <div v-if="failed !== ''" role="alert" class="flex flex-wrap items-center gap-2 p-4">
         <p class="text-sm text-error">{{ failed }}</p>
         <UButton class="ms-auto" size="sm" color="neutral" variant="subtle" icon="i-material-symbols-refresh" :label="$t('artifact.action.refresh')" @click="load()" />
@@ -46,7 +47,7 @@
         <SkeletonText :lines="8" size="base" lastWidth="w-2/5" />
       </ContentSkeleton>
 
-      <ArtifactPageFrame v-else-if="hosted" :key="held.document.changedAt" :title="held.document.title" :labels="held.document.labels" :page="page" />
+      <ArtifactPageFrame v-else-if="hosted" :key="held.document.changedAt" :title="held.document.title" :labels="held.document.labels" :tags="tags" :page="page" />
 
       <ArtifactPanes
         v-else
@@ -65,6 +66,8 @@
           <ArtifactReferences v-bind="sideProps" @go="goTo" />
         </template>
       </ArtifactPanes>
+
+      <ArtifactTagPicker v-if="shareable" v-model:open="tagsOpen" :book="book" :document="held?.document ?? null" @saved="tagsSaved" />
 
       <ArtifactInstruction v-if="instruction !== null" v-model:open="instructionOpen" :text="instruction" />
 
@@ -108,11 +111,13 @@ import { activeEntry, bodyWithoutRepeatedTitle, contentsOf, instructionOf, kindN
 import { usePageActions } from "../../domain/hosted-page";
 import { memberRoad, shareFailure, usePeopleDirectory } from "../../domain/members";
 import { officeMode, officePath, readOfficeFormats } from "../../domain/office";
+import { carriedTags, everyTag, readTagBook, tagIdsOf } from "../../domain/tags";
 import { useTranslationToggle, useWrittenActions } from "../../domain/written-document";
 
 import type { BarAction, BarProperty } from "bmo-ui/app/domain/tabs";
 import type { PageServed } from "../../domain/hosted-page";
 import type { Script } from "../../domain/document-reading";
+import type { TagBook } from "../../domain/tags";
 import type { ArtifactAttachment, ArtifactDocument, ArtifactKind, ArtifactOfficeFormats, ArtifactReference } from "../../../shared/types";
 
 // One document: its head, its file drawn as its kind reads it, the files it keeps and the pages it
@@ -132,6 +137,10 @@ const shareOpen = ref(false);
 const unitShareOpen = ref(false);
 const passwordOpen = ref(false);
 const instructionOpen = ref(false);
+const tagsOpen = ref(false);
+// The reader's tags and projects, null until they are read and where no project service stands.
+const book = shallowRef<TagBook | null>(null);
+const tagsFailed = ref("");
 
 const documentId = computed(() => Number(route.params.id));
 
@@ -258,6 +267,17 @@ const shareable = computed(() => held.value !== null && (held.value.document.per
 // (`docs/artifact.md`, "Unit shares").
 const unitShareable = computed(() => shareable.value && (held.value?.document.owner ?? null) !== null);
 
+// The tags the document carries, those the reader does not know passed over.
+const tags = computed(() => (held.value === null ? [] : carriedTags(everyTag(book.value), tagIdsOf(held.value.document))));
+
+function openTags(): void {
+  tagsOpen.value = true;
+}
+
+function tagsSaved(saved: ArtifactDocument): void {
+  if (held.value !== null) held.value = { ...held.value, document: { ...held.value.document, labels: saved.labels } };
+}
+
 // All the actions on the document the screen's row offers, so none stands anywhere else on it: its instruction where
 // it carries one, what its kind offers of its own, and its sharing, its link's password and its sharing with units
 // where the reader may share it; its properties close the group.
@@ -267,6 +287,7 @@ const actions = computed<BarAction[]>(() =>
     : [
         ...(instruction.value === null ? [] : [{ id: "instruction", label: t("artifact.action.instruction"), icon: "i-material-symbols-assignment-outline", onSelect: openInstruction }]),
         ...ownActions.value,
+        ...(shareable.value && book.value !== null ? [{ id: "tags", label: t("artifact.tag.title"), icon: "i-material-symbols-sell-outline", onSelect: openTags }] : []),
         ...(shareable.value
           ? [
               { id: "share", label: t("artifact.action.share"), icon: "i-material-symbols-share-outline", onSelect: openShare },
@@ -287,6 +308,7 @@ const bodyProps = computed(() => ({
   address: fileAddress,
   opens: officeAddress,
   unnamed: true,
+  tags: tags.value,
   labels: held.value === null ? null : labelsBesideInstruction(held.value.document.labels)
 }));
 
@@ -412,6 +434,10 @@ onMounted(() => {
   unfollowHeadings = followHeadings((slug) => (passed.value = slug));
   void load();
   void readOfficeFormats().then((formats) => (officeFormats.value = formats));
+  void readTagBook().then(
+    (read) => (book.value = read),
+    (error: unknown) => (tagsFailed.value = failureText(error, t("artifact.tag.read_failed")))
+  );
   follow();
 });
 </script>

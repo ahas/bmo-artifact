@@ -42,6 +42,9 @@ export function artifactAddress(path: string): string {
 export interface DocumentsAsked {
   kind?: string;
   label?: string;
+  // Tag ids and document numbers, each joined by commas.
+  tags?: string;
+  ids?: string;
   q?: string;
   picture?: boolean;
   before?: number;

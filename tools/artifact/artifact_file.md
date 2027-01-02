@@ -12,7 +12,8 @@ File a document without making a link. All its fields go inside one `body` objec
   - `html`: the HTML, for `page` only.
   - `labels`: an object of strings; default: `{}`. Set `category` to one word naming the work that made the
     document (`security-audit`, `completion`, ...); the archive shows it as a badge and filters by it. Set
-    `pending` to comma-separated words naming parts still to come, and drop it once they are given.
+    `pending` to comma-separated words naming parts still to come, and drop it once they are given. `tags` holds
+    the ids of its tags, joined by commas.
   - `description`: a line or two shown before the document is opened; default: read out of the body.
   - `scope`: your own grouping string, such as a project; default: none.
 

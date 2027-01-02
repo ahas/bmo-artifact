@@ -45,7 +45,8 @@
       "password_guard": "パスワードで保護",
       "new_password": "新しいパスワード",
       "wait_seconds": "{n}秒",
-      "wait_minutes": "{n}分"
+      "wait_minutes": "{n}分",
+      "all_projects": "すべてのプロジェクト"
     },
     "kind": {
       "import": "原文",
@@ -109,7 +110,8 @@
       "document_menu": "文書メニュー",
       "kind": "種類",
       "opens_new_tab": "(新しいタブで開きます)",
-      "search": "文書を検索"
+      "search": "文書を検索",
+      "project": "プロジェクト"
     },
     "placeholder": {
       "search": "検索",
@@ -130,7 +132,8 @@
       "no_units": "共有先の組織なし",
       "file_opening": "ファイルを開いています…",
       "link_loading": "共有リンクを読み込み中…",
-      "no_link": "先に共有でリンクを作成してください。"
+      "no_link": "先に共有でリンクを作成してください。",
+      "no_filtered": "条件に合う文書はありません。"
     },
     "message": {
       "password_kept": "空欄のままにすると現在のパスワードを使い続けます。",
@@ -226,6 +229,15 @@
       "error_forbidden": "この組織のアーティファクトの保存を設定する権限がありません。",
       "error_bad_value": "保存先の設定が正しくありません。",
       "error_unavailable": "アーティファクトサービスに接続できません。しばらくしてからもう一度お試しください。"
+    },
+    "tag": {
+      "title": "タグ",
+      "filter": "タグ絞り込み",
+      "own": "自分のタグ",
+      "none": "タグなし",
+      "loading": "タグを読み込み中",
+      "read_failed": "タグを読み込めませんでした。",
+      "save_failed": "タグを保存できませんでした。"
     }
   }
 }

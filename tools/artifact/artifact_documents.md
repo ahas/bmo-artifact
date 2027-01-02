@@ -7,7 +7,9 @@ List documents, newest first, filtered and paged. Every argument is optional.
 - `kind`: one kind, such as `record`, `learning`, `page` or `import`.
 - `scope`: one scope.
 - `label`: `key:value` for documents whose label `key` is `value`, or `key` alone for those carrying it.
-- `q`: a phrase matched whole and without regard to case in the title, labels and body.
+- `tags`: tag ids joined by commas; documents holding any of them.
+- `ids`: document numbers joined by commas; those documents alone, an empty value none.
+- `q`: a phrase matched whole and without regard to case in the title, the labels but `tags`, and the body.
 - `picture`: `true` for only the documents that keep a picture.
 - `before`: a document's `id`; only older documents.
 - `after`: a document's `id`; only newer documents.

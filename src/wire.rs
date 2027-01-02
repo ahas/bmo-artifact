@@ -15,6 +15,9 @@ pub const OWNER_UNIT_HEADER: &str = "Owner-Unit";
 /// The caller's own metadata: an object of strings.
 pub type Labels = BTreeMap<String, String>;
 
+/// The label holding a document's tags, their ids joined by commas.
+pub const TAG_LABEL: &str = "tags";
+
 /// A failure: its kebab-case code and its English sentence.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -331,7 +334,13 @@ pub struct DocumentsQuery {
   /// `key:value` for documents whose label `key` is `value`, or `key` alone for those carrying it.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub label: Option<String>,
-  /// A phrase matched whole and without regard to case in the title, the labels and the body.
+  /// Tag ids joined by commas, for the documents whose `tags` label holds any of them.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub tags: Option<String>,
+  /// Document numbers joined by commas, for those documents alone; an empty value names none.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub ids: Option<String>,
+  /// A phrase matched whole and without regard to case in the title, the labels but `tags`, and the body.
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub q: Option<String>,
   /// `true` for the documents keeping a picture alone, those `hasPicture` marks.
@@ -373,7 +382,8 @@ pub struct DocumentInput {
 }
 
 /// A document rewritten under its number: each field given replaces its own, and the labels replace the
-/// labels whole.
+/// labels whole, but for `tags`: labels that do not name it keep the tags the document holds, and an empty
+/// value takes them off.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentChange {
@@ -384,6 +394,16 @@ pub struct DocumentChange {
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub html: Option<String>,
   pub labels: Labels,
+}
+
+/// The tags put on a document and taken off it; every tag named in neither stays.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct DocumentTags {
+  #[serde(default)]
+  pub add: Vec<String>,
+  #[serde(default)]
+  pub remove: Vec<String>,
 }
 
 /// One change made in place to a document's words: words that stand exactly once in them are replaced, or new

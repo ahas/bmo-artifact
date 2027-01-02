@@ -302,3 +302,58 @@ async fn the_routes_that_reach_every_document_are_the_administrators_alone() {
     assert_ne!(administrator.status, StatusCode::FORBIDDEN, "{path}");
   }
 }
+
+#[tokio::test]
+async fn the_screens_change_a_documents_tags_for_its_editor_alone_and_keep_every_other_label() {
+  let service = service().await;
+  let mut body = record("Tagged");
+  body["labels"] = json!({ "topic": "plans", "tags": "kept,gone" });
+  let id = service.filed(body, &[("owner-key", CALLER)]).await["id"].as_i64().expect("an id");
+  let shared = service
+    .call(
+      Method::POST,
+      &format!("/documents/{id}/members"),
+      Some(json!({ "users": [MEMBER], "permission": "read" })),
+    )
+    .await;
+
+  assert_eq!(shared.status, StatusCode::OK, "{}", shared.json());
+
+  let tagged = |reader: &'static str, change: Value| {
+    let service = &service;
+
+    async move {
+      let headers = [("owner-role", "member"), ("owner-key", reader)];
+
+      service
+        .call_by(
+          Some(CONSOLE_TOKEN),
+          Method::PATCH,
+          &format!("/documents/{id}/tags"),
+          Some(change),
+          &headers,
+        )
+        .await
+    }
+  };
+  let read_alone = tagged(MEMBER, json!({ "add": ["mine"] })).await;
+
+  assert_eq!(read_alone.status, StatusCode::FORBIDDEN, "{}", read_alone.json());
+
+  for refused in ["", "a,b"] {
+    assert_eq!(
+      tagged(CALLER, json!({ "add": [refused] })).await.status,
+      StatusCode::BAD_REQUEST,
+      "{refused:?}"
+    );
+  }
+
+  let changed = tagged(CALLER, json!({ "add": ["mine", "kept"], "remove": ["gone"] })).await;
+
+  assert_eq!(changed.status, StatusCode::OK, "{}", changed.json());
+  assert_eq!(changed.json()["labels"], json!({ "topic": "plans", "tags": "kept,mine" }));
+
+  let bare = tagged(CALLER, json!({ "remove": ["kept", "mine"] })).await;
+
+  assert_eq!(bare.json()["labels"], json!({ "topic": "plans" }));
+}

@@ -45,7 +45,8 @@
       "password_guard": "密码保护",
       "new_password": "新密码",
       "wait_seconds": "{n} 秒",
-      "wait_minutes": "{n} 分钟"
+      "wait_minutes": "{n} 分钟",
+      "all_projects": "所有项目"
     },
     "kind": {
       "import": "原文",
@@ -109,7 +110,8 @@
       "document_menu": "文档菜单",
       "kind": "类型",
       "opens_new_tab": "（在新标签页中打开）",
-      "search": "搜索文档"
+      "search": "搜索文档",
+      "project": "项目"
     },
     "placeholder": {
       "search": "搜索",
@@ -130,7 +132,8 @@
       "no_units": "未共享给任何组织",
       "file_opening": "正在打开文件…",
       "link_loading": "正在加载共享链接…",
-      "no_link": "请先在共享中创建链接。"
+      "no_link": "请先在共享中创建链接。",
+      "no_filtered": "没有符合条件的文档。"
     },
     "message": {
       "password_kept": "留空则继续使用当前密码。",
@@ -226,6 +229,15 @@
       "error_forbidden": "你没有权限设置此组织的制品存储。",
       "error_bad_value": "存储位置设置无效。",
       "error_unavailable": "无法连接到制品服务。请稍后再试。"
+    },
+    "tag": {
+      "title": "标签",
+      "filter": "标签筛选",
+      "own": "我的标签",
+      "none": "无标签",
+      "loading": "正在读取标签",
+      "read_failed": "无法读取标签。",
+      "save_failed": "无法保存标签。"
     }
   }
 }

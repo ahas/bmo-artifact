@@ -13,6 +13,9 @@
            tooltip for a cut line shows it whole (docs/artifact.md, 「Where a person reads it」). -->
       <h1 class="line-clamp-2 text-lg font-semibold break-keep text-highlighted [overflow-wrap:anywhere] sm:text-xl" data-page-title>{{ props.title }}</h1>
       <ArtifactLackMark v-if="props.labels !== null" class="mt-2" :document="{ labels: props.labels }" />
+      <div v-if="props.tags.length > 0" class="mt-2 flex min-w-0 flex-wrap gap-1" data-document-tags>
+        <ArtifactTagChip v-for="tag in props.tags" :key="tag.id" :tag="tag" />
+      </div>
     </header>
 
     <ArtifactHostedFrame :src="framed" :title="props.title" />
@@ -24,17 +27,20 @@ import { DOCUMENT_PALETTE } from "../../shared/document-design";
 import { useFramedPage } from "../domain/hosted-page";
 
 import type { PageServed } from "../domain/hosted-page";
+import type { Tag } from "../domain/tags";
 
 interface Props {
   title: string;
   page: PageServed;
   // The page's labels, read for what it still lacks; none where it stands for somebody holding its link.
   labels?: Readonly<Record<string, string>> | null;
+  // The tags it carries that the reader knows; none where it stands for somebody holding its link.
+  tags?: readonly Tag[];
   // Whether the page stands under its title, or fills the window alone.
   chrome?: boolean;
 }
 
-const props = withDefaults(defineProps<Props>(), { chrome: true, labels: null });
+const props = withDefaults(defineProps<Props>(), { chrome: true, labels: null, tags: () => [] });
 
 useHead({ style: [{ key: "document-palette", innerHTML: DOCUMENT_PALETTE }] });
 

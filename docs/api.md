@@ -121,8 +121,8 @@ key holding one on the screens (「Callers」).
     live links alone, and the reads (「Reads」) hold those alone;
   - `GET /documents/{documentId}` and every route under it answer a document it does not reach 404 `not-found`, in
     the sentence of a document that does not stand, and so does every route that changes one;
-  - a route that changes a document or how it is shared — `PATCH` and `DELETE /documents/{documentId}`, `POST
-    /documents/{documentId}/attachments`, `PUT` and `DELETE /documents/{documentId}/attachments/{attachmentId}`,
+  - a route that changes a document or how it is shared — `PATCH` and `DELETE /documents/{documentId}`, `PATCH
+    /documents/{documentId}/tags`, `POST /documents/{documentId}/attachments`, `PUT` and `DELETE /documents/{documentId}/attachments/{attachmentId}`,
     `POST /shares`, `DELETE /shares/{token}`, and every route of 「Member
     shares」 and 「Unit shares」 — is refused 403 `forbidden` on a document it reads alone;
   - `GET /imports/{importId}` answers the imports its owner asked for alone, any other 404 `not-found`;
@@ -220,10 +220,11 @@ blank `key` is refused `bad-request`. The values are the callers' own strings, m
 
 | Route | Takes | Answers |
 |---|---|---|
-| `GET /documents` | query `kind?`, `scope?`, `label?`, `q?`, `picture?`, `before?`, `after?`, `limit?` | 200, a page of documents |
+| `GET /documents` | query `kind?`, `scope?`, `label?`, `tags?`, `ids?`, `q?`, `picture?`, `before?`, `after?`, `limit?` | 200, a page of documents |
 | `POST /documents` | `kind`, `title`, `body?`, `html?`, `scope?`, `actorName`, `labels`, `description?` | 201, the document |
 | `GET /documents/{documentId}` | | 200, the document |
 | `PATCH /documents/{documentId}` | `title?`, `body?`, `html?`, `labels` | 200, the document |
+| `PATCH /documents/{documentId}/tags` | `add?`, `remove?`, lists of tag ids | 200, the document |
 | `POST /documents/{documentId}/edits` | `edits` | 200, the document |
 | `DELETE /documents/{documentId}` | | 204 |
 | `GET /documents/{documentId}/content` | query `scheme?`, `download?` | 200, the file |
@@ -236,8 +237,10 @@ blank `key` is refused `bad-request`. The values are the callers' own strings, m
 
 - **`GET /documents` filters in the reading itself,** so a filtered page is a full one. `kind` holds it to
   one kind and `scope` to one scope; `label` is `key:value` for documents whose label `key` is `value`, or
-  `key` alone for those carrying it; `q`, cut to 200 characters, holds it to documents saying the phrase,
-  matched whole and without regard to case in the title, the labels and the body, and, where the phrase is a
+  `key` alone for those carrying it; `tags`, ids joined by commas, holds it to documents whose `tags` label holds
+  any of them; `ids`, numbers joined by commas, holds it to those documents, an empty value to none; `q`, cut to
+  200 characters, holds it to documents saying the phrase,
+  matched whole and without regard to case in the title, the labels but `tags` and the body, and, where the phrase is a
   number with or without a leading `#`, to the document of that number as well. A blank `q` is no search.
   `picture` set to `true` holds it to the documents keeping a picture, those `hasPicture` marks.
 - **`POST /documents` files a document.** `page` takes `html` and nothing in `body`; every other kind takes
@@ -250,9 +253,13 @@ blank `key` is refused `bad-request`. The values are the callers' own strings, m
   every route under it: none was filed under it, or its row left no document (docs/artifact.md, 「Where it
   lives」).
 - **`PATCH /documents/{documentId}` rewrites it under its number;** its attachments and share links stay.
-  `labels` replaces the labels whole; a `title`, `body` or `html` given replaces that one, and its
+  `labels` replaces the labels whole, but for `tags`: labels not naming it keep the tags the document holds, and
+  `""` takes them off; a `title`, `body` or `html` given replaces that one, and its
   references are read again from a new body. A body for a page or HTML for any other kind is refused
   409 `conflict`.
+- **A document's tags** are the ids its `tags` label holds, joined by commas; `PATCH /documents/{documentId}/tags`
+  puts the ids of `add` on and takes those of `remove` off, every other tag and label and `changedAt` kept. An id
+  that is empty or holds a comma is refused `bad-request`.
 - **`POST /documents/{documentId}/edits` changes part of its file in place,** title, labels, attachments and
   share links kept. Each edit is `replace` (`find`, `with`), `insertBefore` or `insertAfter` (`anchor`, `text`)
   or `append` (`text`), made in order on the words the one before left; the words `find` or `anchor` names
@@ -895,7 +902,7 @@ person runs.
 
 ## The artifact verb
 
-`bmo artifact doc --title <words> (--body <file> | --html <file>) [--file <path>]... [--replace <id> [--remove <name>]...] [--password-file <path> | --no-password] [--chat <room>] [--by <name>]`
+`bmo artifact doc --title <words> (--body <file> | --html <file>) [--file <path>]... [--replace <id> [--remove <name>]...] [--password-file <path> | --no-password] [--chat <room>] [--by <name>] [--tag <id>]...`
 files a document from a shell and prints its number and the permanent link to hand to a reader, a line each,
 then a line for each file it attached, replaced or removed, naming the attachment's number and its name, with
 `replaced` or `removed` after it for those.
@@ -910,6 +917,7 @@ then a line for each file it attached, replaced or removed, naming the attachmen
 | `--remove <name>` | With `--replace`, removes the file the document keeps under that name; named again for each file |
 | `--password-file <path>` | Guards the document's link with the password the file's first line holds, its line end left off |
 | `--no-password` | Takes the password off the document's link; not named with `--password-file` |
+| `--tag <id>` | A tag's id put on the new document; named again for each; not with `--replace`, which keeps the tags |
 | `--chat <room>` | The room it is held under as its `scope`; it is the owner's own where left out |
 | `--by <name>` | Who files it: the supervisor of the turn the call runs in where left out, then `USER`; where none of the three names one, the verb refuses |
 
@@ -1122,8 +1130,8 @@ flowchart TD
 - **The share reads** are the share link's own read, `GET /shares/{token}`, and every read of what it opens
   under it (「Share links」), the reading's attachment read and the player's script (「Readings」); the share
   head is `GET /shares/{token}/head`, which is no share read.
-- **The calls** are the other services the settings' `console.calls` names (「What this service calls」), none
-  where they name none; the service names no other service itself.
+- **The calls** are bmo-project, which the screens always call, and the other services the settings'
+  `console.calls` names (「What this service calls」).
 - **The bundle folder** is the one the settings' `console.bundle` names, holding the module `bundle.js`, the
   stylesheet `bundle.css` and the words `words.json` beside what bmo-ui's bundle build writes there.
 - **Where no face stands.** With no console token set, or where the face refuses the folder or the
@@ -1213,10 +1221,11 @@ else:
   The filler judges every one of them (a file the node does not hold is its own 404 `not-found`, answered here
   as absent); any other refusal is said back as 502 `upstream-failed` with its sentence.
 
-The console bundle makes two calls of its own, through the console rather than through this service:
+The console bundle makes three calls of its own, through the console rather than through this service:
 
 | Unit | Through | For |
 |---|---|---|
+| bmo-project, relayed by the console | `GET /tags`, `GET /projects`, `GET /projects/tags`, `GET /projects/{projectId}/items` | the tags a document takes and the projects the list is narrowed by (`docs/artifact.md`, 「Where a person reads it」) |
 | the console's translator, the gate | bmo-ui's `translation` module, relayed by the console | a document's reading in the reader's language (`docs/artifact.md`, 「Where a person reads it」) |
 | the console's people directory | the object the console provides under `bmo-console-people` (bmo-ui's `docs/console-bundles.md`, 「How a bundle mounts」) | the people a document may be shared with, and the name, organization and job title each member stands by (`docs/artifact.md`, 「Member shares」) |
 

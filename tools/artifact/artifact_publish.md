@@ -12,10 +12,8 @@ File a document and get back a share link to hand to a reader, in one call.
 - `description`: a line or two shown before the document is opened; default: read out of the body.
 - `kind`: `record`, `learning` or `page`; default: `record`.
 - `scope`: your own grouping string, such as a project; default: none.
-
-It takes no labels. To give the document a `category` or other labels, call `artifact/artifact_rewrite` on the
-answered `document.id` afterwards, or file it with `artifact/artifact_file` and share it with
-`artifact/artifact_share`.
+- `labels`: an object of strings; default: `{}`. `category` is one word naming the work that made the document;
+  `tags` holds the ids of its tags, joined by commas.
 
 ```
 bmo use artifact/artifact_publish --json '{"title": "<title>", "description": "<one line>", "body": "# <title>\n\n<markdown>", "actorName": "<your name>"}'

@@ -346,7 +346,7 @@
         "type": "object"
       },
       "DocumentChange": {
-        "description": "A document rewritten under its number: each field given replaces its own, and the labels replace the\nlabels whole.",
+        "description": "A document rewritten under its number: each field given replaces its own, and the labels replace the\nlabels whole, but for `tags`: labels that do not name it keep the tags the document holds, and an empty\nvalue takes them off.",
         "properties": {
           "body": {
             "type": [
@@ -641,6 +641,31 @@
         "required": [
           "items",
           "more"
+        ],
+        "type": "object"
+      },
+      "DocumentTags": {
+        "additionalProperties": false,
+        "description": "The tags put on a document and taken off it; every tag named in neither stays.",
+        "properties": {
+          "add": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "remove": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "add",
+          "remove"
         ],
         "type": "object"
       },
@@ -2348,6 +2373,19 @@
             }
           },
           {
+            "description": "Document numbers joined by commas, for those documents alone; an empty value names none.",
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "description": "Document numbers joined by commas, for those documents alone; an empty value names none.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
             "description": "One kind.",
             "in": "query",
             "name": "kind",
@@ -2401,12 +2439,12 @@
             }
           },
           {
-            "description": "A phrase matched whole and without regard to case in the title, the labels and the body.",
+            "description": "A phrase matched whole and without regard to case in the title, the labels but `tags`, and the body.",
             "in": "query",
             "name": "q",
             "required": false,
             "schema": {
-              "description": "A phrase matched whole and without regard to case in the title, the labels and the body.",
+              "description": "A phrase matched whole and without regard to case in the title, the labels but `tags`, and the body.",
               "type": [
                 "string",
                 "null"
@@ -2420,6 +2458,19 @@
             "required": false,
             "schema": {
               "description": "One scope.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "description": "Tag ids joined by commas, for the documents whose `tags` label holds any of them.",
+            "in": "query",
+            "name": "tags",
+            "required": false,
+            "schema": {
+              "description": "Tag ids joined by commas, for the documents whose `tags` label holds any of them.",
               "type": [
                 "string",
                 "null"
@@ -3933,6 +3984,59 @@
           "not-found",
           "upstream-failed",
           "forbidden"
+        ],
+        "x-console": "screen"
+      }
+    },
+    "/documents/{documentId}/tags": {
+      "patch": {
+        "operationId": "changeDocumentsTagsByDocumentId",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "documentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentTags"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Document"
+                }
+              }
+            },
+            "description": "Put tags on a document and take tags off it; every other label stays."
+          },
+          "default": {
+            "$ref": "#/components/responses/Error"
+          }
+        },
+        "summary": "Put tags on a document and take tags off it; every other label stays.",
+        "tags": [
+          "documents"
+        ],
+        "x-codes": [
+          "unauthorized",
+          "bad-request",
+          "forbidden",
+          "not-found",
+          "upstream-failed"
         ],
         "x-console": "screen"
       }
@@ -6815,6 +6919,13 @@
               "null"
             ]
           },
+          "ids": {
+            "description": "Document numbers joined by commas, for those documents alone; an empty value names none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kind": {
             "description": "One kind.",
             "type": [
@@ -6845,7 +6956,7 @@
             ]
           },
           "q": {
-            "description": "A phrase matched whole and without regard to case in the title, the labels and the body.",
+            "description": "A phrase matched whole and without regard to case in the title, the labels but `tags`, and the body.",
             "type": [
               "string",
               "null"
@@ -6853,6 +6964,13 @@
           },
           "scope": {
             "description": "One scope.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tags": {
+            "description": "Tag ids joined by commas, for the documents whose `tags` label holds any of them.",
             "type": [
               "string",
               "null"
@@ -7026,6 +7144,14 @@
               "null"
             ]
           },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "default": {},
+            "description": "Its labels: `tags` holds the ids of its tags, joined by commas.",
+            "type": "object"
+          },
           "path": {
             "default": null,
             "description": "A file on this machine whose whole text is the body, or the HTML of a page, given instead of `body`.",
@@ -7054,7 +7180,8 @@
           "path",
           "kind",
           "scope",
-          "actorName"
+          "actorName",
+          "labels"
         ],
         "type": "object"
       },

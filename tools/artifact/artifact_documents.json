@@ -17,6 +17,13 @@
         "null"
       ]
     },
+    "ids": {
+      "description": "Document numbers joined by commas, for those documents alone; an empty value names none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "kind": {
       "description": "One kind.",
       "type": [
@@ -47,7 +54,7 @@
       ]
     },
     "q": {
-      "description": "A phrase matched whole and without regard to case in the title, the labels and the body.",
+      "description": "A phrase matched whole and without regard to case in the title, the labels but `tags`, and the body.",
       "type": [
         "string",
         "null"
@@ -55,6 +62,13 @@
     },
     "scope": {
       "description": "One scope.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "tags": {
+      "description": "Tag ids joined by commas, for the documents whose `tags` label holds any of them.",
       "type": [
         "string",
         "null"

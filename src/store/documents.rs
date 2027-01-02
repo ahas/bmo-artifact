@@ -8,7 +8,7 @@ use super::reach::{Owner, Reader};
 use super::{all, now_ms, one, page, run};
 use crate::kinds;
 use crate::plumbing::refusal::Refusal;
-use crate::wire::{Document, DocumentsQuery, LabelValue, Labels};
+use crate::wire::{Document, DocumentsQuery, LabelValue, Labels, TAG_LABEL};
 
 /// The longest phrase a search reads.
 pub const PHRASE_LENGTH: usize = 200;
@@ -152,6 +152,16 @@ pub async fn list<C: ConnectionTrait>(
     }
   }
 
+  if let Some(tags) = query.tags.as_deref().filter(|tags| !tags.is_empty()) {
+    filters.push(tagged(&bind(tag_ids(tags).join(",").into(), &mut values)));
+  }
+
+  if let Some(ids) = query.ids.as_deref() {
+    let at = bind(numbers(ids)?.into(), &mut values);
+
+    filters.push(format!(r#"d."id" = ANY(string_to_array({at}, ',')::bigint[])"#));
+  }
+
   let phrase: String = query.q.as_deref().unwrap_or_default().trim().chars().take(PHRASE_LENGTH).collect();
 
   if !phrase.is_empty() {
@@ -165,7 +175,7 @@ pub async fn list<C: ConnectionTrait>(
     filters.push(format!(
       r#"(strpos(lower(COALESCE(d."title", '') || ' ' || d."query"), {at}) > 0
           OR strpos(lower(COALESCE(d."topic", '') || ' ' || COALESCE(d."keywords", '')), {at}) > 0
-          OR EXISTS (SELECT 1 FROM jsonb_each_text(d."labels") l WHERE strpos(lower(l."value"), {at}) > 0)
+          OR EXISTS (SELECT 1 FROM jsonb_each_text(d."labels") l WHERE l."key" <> '{TAG_LABEL}' AND strpos(lower(l."value"), {at}) > 0)
           OR EXISTS (SELECT 1 FROM "search_findings" f WHERE f."search_id" = d."id" AND strpos(lower(f."text"), {at}) > 0){numbered})"#
     ));
   }
@@ -203,6 +213,52 @@ pub async fn list<C: ConnectionTrait>(
     })
     .collect::<Result<Vec<_>, _>>()?;
   Ok(page(documents, limit))
+}
+
+/// The ids a `tags` value holds, joined by commas.
+pub fn tag_ids(value: &str) -> Vec<&str> {
+  value.split(',').map(str::trim).filter(|id| !id.is_empty()).collect()
+}
+
+// Whether the document `d` holds any of the tags bound at `at`.
+fn tagged(at: &str) -> String {
+  format!(
+    r#"EXISTS (SELECT 1 FROM unnest(string_to_array(d."labels" ->> '{TAG_LABEL}', ',')) t("id")
+               WHERE BTRIM(t."id") = ANY(string_to_array({at}, ',')))"#
+  )
+}
+
+// The document numbers a list asks for, joined by commas.
+fn numbers(value: &str) -> Result<String, Refusal> {
+  if value.is_empty() {
+    return Ok(String::new());
+  }
+
+  value
+    .split(',')
+    .map(|id| {
+      id.parse::<i64>()
+        .map(|number| number.to_string())
+        .map_err(|_| Refusal::bad(format!("ids holds document numbers joined by commas, not {id:?}")))
+    })
+    .collect::<Result<Vec<_>, _>>()
+    .map(|numbers| numbers.join(","))
+}
+
+/// A document's `tags` label set, and gone where no tag is left; nothing else of the row changes.
+pub async fn set_tags<C: ConnectionTrait>(db: &C, id: i64, tags: &[&str]) -> Result<(), Refusal> {
+  run(
+    db,
+    &format!(
+      r#"UPDATE "searches"
+            SET "labels" = CASE WHEN $2 = '' THEN "labels" - '{TAG_LABEL}'
+                                ELSE "labels" || jsonb_build_object('{TAG_LABEL}', $2::text) END
+          WHERE "id" = $1"#
+    ),
+    vec![id.into(), tags.join(",").into()],
+  )
+  .await
+  .map(drop)
 }
 
 /// The document number a phrase names: its digits alone, a leading `#` aside.
@@ -309,8 +365,8 @@ fn labels_text(labels: &Labels) -> String {
   serde_json::to_string(labels).unwrap_or_else(|_| "{}".to_owned())
 }
 
-/// A row rewritten: its title where one is given, its labels whole, its description where one is given, and
-/// its change time now.
+/// A row rewritten: its title where one is given, its labels whole but for the tags it holds where the new ones
+/// do not name `tags`, its description where one is given, and its change time now.
 pub async fn rewrite<C: ConnectionTrait>(
   db: &C,
   id: i64,
@@ -320,10 +376,15 @@ pub async fn rewrite<C: ConnectionTrait>(
 ) -> Result<(), Refusal> {
   run(
     db,
-    r#"UPDATE "searches"
-          SET "title" = COALESCE($1, "title"), "query" = COALESCE($1, "query"), "labels" = $2::jsonb,
-              "description" = CASE WHEN $3 THEN $4 ELSE "description" END, "changed_at" = $5
-        WHERE "id" = $6"#,
+    &format!(
+      r#"UPDATE "searches"
+            SET "title" = COALESCE($1, "title"), "query" = COALESCE($1, "query"),
+                "labels" = CASE WHEN BTRIM($2::jsonb ->> '{TAG_LABEL}') = '' THEN $2::jsonb - '{TAG_LABEL}'
+                                ELSE jsonb_strip_nulls(jsonb_build_object('{TAG_LABEL}', "labels" ->> '{TAG_LABEL}'))
+                                     || $2::jsonb END,
+                "description" = CASE WHEN $3 THEN $4 ELSE "description" END, "changed_at" = $5
+          WHERE "id" = $6"#
+    ),
     vec![
       title.map(str::to_owned).into(),
       labels_text(labels).into(),

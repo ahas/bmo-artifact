@@ -17,7 +17,7 @@ use crate::places::{Located, Places};
 use crate::store::documents::{self, NewRow};
 use crate::store::reach::Owner;
 use crate::store::references;
-use crate::wire::{DocumentChange, DocumentEdit, DocumentInput};
+use crate::wire::{DocumentChange, DocumentEdit, DocumentInput, DocumentTags, TAG_LABEL};
 
 /// The file a markdown document reads from, under its folder.
 pub const MARKDOWN_FILE: &str = "document.md";
@@ -230,7 +230,7 @@ async fn file_written(
 }
 
 /// A document rewritten under its number: the title, the body or the HTML given replace their own, the labels
-/// replace the labels whole; its attachments and links stay. A body for a page or HTML for any other kind is
+/// replace the labels whole but for tags they do not name; its attachments and links stay. A body for a page or HTML for any other kind is
 /// refused as the kind's conflict.
 pub async fn rewrite(
   db: &DatabaseConnection,
@@ -298,6 +298,45 @@ pub async fn rewrite(
   tx.commit().await?;
 
   Ok(())
+}
+
+/// A document's tags put on and taken off under its number, its row held so no other change comes between the
+/// reading and the writing; whether they changed. Nothing else of it changes, its change time neither.
+pub async fn retag(db: &DatabaseConnection, id: i64, change: &DocumentTags) -> Result<bool, Refusal> {
+  if let Some(id) = change
+    .add
+    .iter()
+    .chain(&change.remove)
+    .find(|id| id.trim().is_empty() || id.contains(','))
+  {
+    return Err(Refusal::bad(format!("a tag id is not empty and holds no comma, not {id:?}")));
+  }
+
+  let tx = db.begin().await?;
+
+  documents::hold(&tx, id).await?;
+
+  let row = documents::read(&tx, id)
+    .await?
+    .ok_or_else(|| Refusal::absent(format!("there is no document {id}")))?;
+  let held = documents::tag_ids(row.document.labels.get(TAG_LABEL).map_or("", String::as_str));
+  let removed: Vec<&str> = change.remove.iter().map(|id| id.trim()).collect();
+  let mut tags: Vec<&str> = held.iter().copied().filter(|id| !removed.contains(id)).collect();
+
+  for id in change.add.iter().map(|id| id.trim()) {
+    if !tags.contains(&id) {
+      tags.push(id);
+    }
+  }
+
+  if tags == held {
+    return Ok(false);
+  }
+
+  documents::set_tags(&tx, id, &tags).await?;
+  tx.commit().await?;
+
+  Ok(true)
 }
 
 /// A document's words changed in place under its number: the changes made on its file as it stands, in their

@@ -42,10 +42,10 @@ async fn the_manifest_served_keeps_the_contract_and_names_the_vendored_layer() {
   assert_eq!(read["apiPrefix"], "/");
   assert_eq!(read["shareReads"], json!(SHARE_READS));
   assert_eq!(read["shareHead"], "/shares/{token}/head");
-  assert_eq!(read["calls"], json!([]));
+  assert_eq!(read["calls"], json!(["project"]));
 }
 
-// The services the screens call through the console are the deployment's to name (docs/api.md, "The console").
+// The screens always call the project unit, beside what the deployment names (docs/api.md, "The console").
 #[test]
 fn the_manifest_names_the_calls_the_settings_name() {
   let folder = tempfile::tempdir().expect("a folder");
@@ -58,7 +58,7 @@ fn the_manifest_names_the_calls_the_settings_name() {
     &Console {
       token: CONSOLE_TOKEN.to_owned(),
       bundle: folder.path().to_path_buf(),
-      calls: vec!["gate".to_owned()],
+      calls: vec!["gate".to_owned(), "project".to_owned()],
     },
     &Accounts::of(&settings::Accounts::default()),
     TOKEN,
@@ -66,7 +66,7 @@ fn the_manifest_names_the_calls_the_settings_name() {
   .expect("the face stands")
   .expect("a face");
 
-  assert_eq!(face.manifest()["calls"], json!(["gate"]));
+  assert_eq!(face.manifest()["calls"], json!(["project", "gate"]));
 }
 
 #[test]

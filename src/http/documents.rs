@@ -25,8 +25,8 @@ use crate::plumbing::http::{Call, ConsoleReach, Refused, Route, Standing, answer
 use crate::plumbing::openapi::{Operation, bytes_answer, id_parameter, json_answer, json_body, query};
 use crate::store::{attachments, documents, page_limit};
 use crate::wire::{
-  ContentQuery, Document, DocumentChange, DocumentEdits, DocumentInput, DocumentPage, DocumentsQuery,
-  PictureQuery,
+  ContentQuery, Document, DocumentChange, DocumentEdits, DocumentInput, DocumentPage, DocumentTags,
+  DocumentsQuery, PictureQuery,
 };
 
 /// What a document that does not stand answers.
@@ -176,6 +176,46 @@ impl Route for ChangeDocument {
 }
 
 crate::route!(ChangeDocument);
+
+pub struct TagDocument;
+
+impl Route for TagDocument {
+  const METHOD: Method = Method::PATCH;
+  const PATH: &'static str = "/documents/{documentId}/tags";
+  const CONSOLE: ConsoleReach = ConsoleReach::Screen;
+
+  async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
+    let id = kept(&mut call).await?;
+    let change: DocumentTags = call.json().await?;
+    let standing = call.standing();
+    let db = standing.db()?;
+    let moved = filing::retag(db, id, &change).await?;
+    let held = document(standing, id).await?.document;
+
+    if moved {
+      standing
+        .events
+        .publish(db, EventKind::DocumentChanged, held.scope.as_deref(), &held)
+        .await?;
+    }
+
+    Ok(answer(StatusCode::OK, &held))
+  }
+
+  fn operation(&self, generator: &mut SchemaGenerator) -> Operation {
+    Operation {
+      id: "changeDocumentsTagsByDocumentId",
+      tag: "documents",
+      summary: "Put tags on a document and take tags off it; every other label stays.",
+      parameters: vec![id_parameter("documentId")],
+      body: json_body::<DocumentTags>(generator),
+      answers: vec![(200, json_answer::<Document>(generator))],
+      codes: &["unauthorized", "bad-request", "forbidden", "not-found", "upstream-failed"],
+    }
+  }
+}
+
+crate::route!(TagDocument);
 
 pub struct EditDocument;
 

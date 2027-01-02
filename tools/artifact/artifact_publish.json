@@ -30,6 +30,14 @@
         "null"
       ]
     },
+    "labels": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {},
+      "description": "Its labels: `tags` holds the ids of its tags, joined by commas.",
+      "type": "object"
+    },
     "path": {
       "default": null,
       "description": "A file on this machine whose whole text is the body, or the HTML of a page, given instead of `body`.",

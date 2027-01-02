@@ -175,6 +175,14 @@ async fn a_harness_files_a_document_finds_it_and_shares_it_through_the_tools() {
       json!({ "body": { "kind": "record", "title": "Harness notes", "body": "What the harness *found*.", "actorName": "tester", "labels": {} } }),
     );
     let id = filed["structuredContent"]["id"].clone();
+    let published = server.call(
+      6,
+      "artifact_publish",
+      json!({ "title": "Published", "body": "Words.", "actorName": "tester", "labels": { "tags": "tagone" } }),
+    );
+
+    assert_eq!(published["structuredContent"]["document"]["labels"]["tags"], "tagone", "{published}");
+
     let found = server.call(3, "artifact_search", json!({ "q": "harness" }));
     let content = server.call(4, "artifact_content", json!({ "documentId": id }));
     let shared = server.call(5, "artifact_share", json!({ "documentId": id }));
