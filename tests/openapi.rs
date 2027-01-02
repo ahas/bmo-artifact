@@ -46,6 +46,7 @@ fn it_states_every_route_and_which_of_them_the_console_reaches() {
     "POST /documents/{documentId}/edits",
     "GET /documents/{documentId}/events",
     "DELETE /documents/{documentId}",
+    "PATCH /documents/{documentId}/tags",
     "GET /documents/{documentId}/content",
     "GET /documents/{documentId}/picture",
     "POST /documents/{documentId}/reads",
