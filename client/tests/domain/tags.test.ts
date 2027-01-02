@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { labelsBesideInstruction } from "../../app/domain/document-view";
-import { carriedTags, listNarrowing, pressTag, pressedTags, readProjectDocuments, readTagBook, releaseGone, tagChanges, tagIdsOf } from "../../app/domain/tags";
+import { carriedTags, listNarrowing, pressTag, pressedTags, readLinkingProjects, readProjectDocuments, readTagBook, releaseGone, tagChanges, tagIdsOf } from "../../app/domain/tags";
 
 import type { Tag, TagBook } from "../../app/domain/tags";
 
@@ -49,6 +49,12 @@ describe("the reading of tags and projects", () => {
   const refused = (statusCode: number) => () => {
     throw Object.assign(new Error("refused"), { statusCode });
   };
+
+  test("the projects linking a document include the archived ones", async () => {
+    relayed((_path, query) => ({ items: [{ id: query?.archived ? "shelved" : "live" }] }));
+
+    expect(await readLinkingProjects(7)).toEqual(["live", "shelved"]);
+  });
 
   test("no project service means no tags, and any other failure is a failure", async () => {
     for (const status of [403, 404]) {

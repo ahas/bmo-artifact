@@ -115,11 +115,16 @@ export async function readProjectDocuments(project: string): Promise<number[]> {
   }
 }
 
-/** The ids of the projects the reader reads that link a document. */
+/** The ids of the projects the reader reads that link a document, archived ones too. */
 export async function readLinkingProjects(documentId: number): Promise<string[]> {
-  const page = await read<{ items: { id: string }[] }>("/projects", { source: "artifact", kind: "artifact", ref: String(documentId), limit: PAGE });
+  // The project list answers either the live projects or the archived ones.
+  const pages = await Promise.all(
+    [false, true].map((archived) =>
+      read<{ items: { id: string }[] }>("/projects", { source: "artifact", kind: "artifact", ref: String(documentId), archived, limit: PAGE })
+    )
+  );
 
-  return page.items.map((project) => project.id);
+  return pages.flatMap((page) => page.items.map((project) => project.id));
 }
 
 /** Puts tags on a document and takes tags off it; every other tag it holds stays. */
